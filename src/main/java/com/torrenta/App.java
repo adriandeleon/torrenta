@@ -105,6 +105,8 @@ public final class App extends Application {
         // except where something AWT is wanted: the tray icon on Windows and macOS, the dock
         // badge and the open-file handlers on macOS. Linux's tray and badge are D-Bus and need
         // no AWT. The settings are read here, once, which is why those apply on restart.
+        // The keychain before the settings are read, and before the toolkit: it may ask to be unlocked.
+        Startup.secrets(configDir);
         Settings early = new Settings(configDir.resolve(Settings.FILE_NAME));
         early.load();
         boolean headful =
@@ -180,6 +182,7 @@ public final class App extends Application {
         }
         Settings saved = settings;
         if (saved != null) saved.flush();
+        com.torrenta.secrets.Secrets.flush();
         if (instance != null) instance.close();
         // Both tray backends leave non-daemon threads behind (the AWT event thread, D-Bus workers),
         // so a quit JVM would otherwise stay alive with no window. The engine has stopped and

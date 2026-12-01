@@ -16,6 +16,7 @@ import com.torrenta.automation.AutomationSettings;
 import com.torrenta.engine.EngineEvent;
 import com.torrenta.engine.EngineSettings;
 import com.torrenta.engine.ShareLimit;
+import com.torrenta.secrets.Secrets;
 import com.torrenta.webapi.WebApiConfig;
 import org.jspecify.annotations.Nullable;
 
@@ -430,6 +431,7 @@ public final class Settings {
 
     private final Path file;
     private final Properties properties = new Properties();
+    private volatile boolean adoptedSecret;
     private @Nullable Runnable onSaved;
     /**
      * Every torrent's own share limit, parsed: the poll thread reads it each second, so it is not
@@ -481,8 +483,38 @@ public final class Settings {
             ConfigBackup.keepCorrupt(file, e);
             properties.clear();
         } finally {
+            adoptProxyPassword();
             rebuildTorrentMarks();
         }
+    }
+
+    /**
+     * A proxy password an older build wrote into the file goes to the keychain (SET-13, Pauta
+     * 6.2.0), and out of the properties, so the next save writes the file without it.
+     */
+    private void adoptProxyPassword() {
+        Object legacy = properties.remove(PROXY_PASSWORD);
+        adoptedSecret = legacy != null;
+        if (legacy instanceof String text && !text.isEmpty()) secrets().put(Secrets.PROXY, text);
+    }
+
+    /** Whether the last load found a secret in the file, which the next save leaves out. */
+    public boolean adoptedSecret() {
+        return adoptedSecret;
+    }
+
+    /**
+     * Whether a secret typed now is kept for this session only, because no keychain answers (or
+     * one failed): what the rows that take one say (SET-13, Pauta 6.2.0).
+     */
+    public boolean secretsForSessionOnly() {
+        return secrets().sessionOnly();
+    }
+
+    /** The vault of this file's folder: the proxy password lives there, never in the file. */
+    private Secrets secrets() {
+        Path dir = file.toAbsolutePath().getParent();
+        return Secrets.of(dir == null ? Path.of(".") : dir);
     }
 
     /**
@@ -684,15 +716,28 @@ public final class Settings {
 
     /** A raw value, for keys whose shape another class owns. */
     public String get(String key, String fallback) {
+        if (key.equals(PROXY_PASSWORD)) {
+            String secret = secrets().get(Secrets.PROXY);
+            return secret.isEmpty() ? fallback : secret;
+        }
         return properties.getProperty(key, fallback);
     }
 
     /** A raw value, or null when the file has none. */
     public @Nullable String raw(String key) {
+        if (key.equals(PROXY_PASSWORD)) {
+            String secret = secrets().get(Secrets.PROXY);
+            return secret.isEmpty() ? null : secret;
+        }
         return properties.getProperty(key);
     }
 
+    /** {@link #PROXY_PASSWORD} goes to the keychain ({@link Secrets}), never into the file. */
     public void set(String key, String value) {
+        if (key.equals(PROXY_PASSWORD)) {
+            secrets().put(Secrets.PROXY, value);
+            return;
+        }
         properties.setProperty(key, value);
         if (isMarkKey(key)) rebuildTorrentMarks();
     }
@@ -1322,7 +1367,7 @@ public final class Settings {
                 properties.getProperty(PROXY_HOST, "").trim(),
                 readInt(PROXY_PORT, d.proxyPort(), 1, 65535),
                 properties.getProperty(PROXY_USERNAME, ""),
-                properties.getProperty(PROXY_PASSWORD, ""),
+                secrets().get(Secrets.PROXY),
                 readBoolean(PROXY_PEERS, d.proxyPeers()),
                 protocol,
                 speed,
@@ -1459,6 +1504,7 @@ public final class Settings {
     public void reset(String... keys) {
         boolean share = false;
         for (String key : keys) {
+            if (key.equals(PROXY_PASSWORD)) secrets().put(Secrets.PROXY, "");
             properties.remove(key);
             share |= isMarkKey(key);
         }

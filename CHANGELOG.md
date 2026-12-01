@@ -38,6 +38,14 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
 
 ### Changed
 
+- **Passwords and API keys are kept in the system's keychain.** The proxy's password, a remote
+  engine profile's password and a Torznab server's API key now go to the Secret Service on Linux
+  (GNOME Keyring, KWallet), the macOS Keychain or the Windows Credential Manager, and no longer sit
+  in `settings.properties`, `profiles.json` or `search-providers.json`. The first start of this
+  version moves them there and writes the files again without them. Where no keychain answers, as
+  on a server or a Linux session without one, they are kept for that session only, the field says
+  so, and a headless run says it on standard error.
+
 - **The macOS app is signed and notarized.** The dmg is now signed with a Developer ID certificate
   and notarized by Apple, so Torrenta opens on first launch with no Gatekeeper warning and no trip
   to System Settings → Privacy & Security, and the Homebrew cask no longer carries that caveat. The

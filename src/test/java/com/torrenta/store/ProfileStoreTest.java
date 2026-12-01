@@ -110,7 +110,10 @@ class ProfileStoreTest {
         assertEquals(EngineProfile.Kind.REMOTE, parsed.get(0).kind());
         assertEquals("[]\n", ProfileStore.format(List.of()));
         assertEquals("[]\n", ProfileStore.format(List.of(EngineProfile.LOCAL)));
-        assertEquals(List.of(BOX), ProfileStore.parse(ProfileStore.format(List.of(BOX))));
+        assertEquals(
+                List.of(BOX.withPassword("")),
+                ProfileStore.parse(ProfileStore.format(List.of(BOX))),
+                "never the password: the keychain's");
         org.junit.jupiter.api.Assertions.assertThrows(
                 java.io.IOException.class, () -> ProfileStore.parse("{\"not\":\"a list\"}"));
     }
@@ -125,5 +128,30 @@ class ProfileStoreTest {
         settings.setEngineProfile(EngineProfile.LOCAL_ID);
         assertEquals(EngineProfile.LOCAL_ID, settings.engineProfile());
         assertEquals("", settings.get(Settings.ENGINE_PROFILE, ""), "local is the absence of the key");
+    }
+
+    /** SET-13 (Pauta 6.2.0): a password an older build wrote moves to the keychain and out of the file. */
+    @Test
+    void aPasswordInTheFileMovesToTheVaultAndOutOfTheFile(@TempDir Path dir) throws Exception {
+        Files.writeString(
+                dir.resolve(ProfileStore.FILE),
+                "[{\"id\":\"k7x\",\"name\":\"Box\",\"kind\":\"remote\",\"url\":\"http://box:9091\","
+                        + "\"username\":\"alice\",\"password\":\"s3cret\"}]");
+        ProfileStore store = new ProfileStore(dir);
+        store.load();
+        assertEquals("s3cret", store.entries().get(0).password());
+        assertEquals("s3cret", com.torrenta.secrets.Secrets.of(dir).get(com.torrenta.secrets.Secrets.profile("k7x")));
+        String file = Files.readString(dir.resolve(ProfileStore.FILE));
+        assertFalse(file.contains("s3cret"), file);
+        assertEquals(List.of("k7x"), ProfileStore.ids(dir));
+
+        ProfileStore again = new ProfileStore(dir);
+        again.load();
+        assertEquals("s3cret", again.entries().get(0).password(), "read back from the vault");
+        again.set(List.of());
+        assertEquals(
+                "",
+                com.torrenta.secrets.Secrets.of(dir).get(com.torrenta.secrets.Secrets.profile("k7x")),
+                "a profile removed takes its password with it");
     }
 }
