@@ -2244,7 +2244,7 @@ final class SettingsWindow {
         // Not offered on macOS: the menu belongs to the system menu bar there, so the setting could
         // only ever be a switch that does nothing. Disabled rather than hidden, so the note still
         // explains why.
-        extendedWindow.setDisable(!ExtendedWindow.supportedOn(System.getProperty("os.name")));
+        extendedWindow.setDisable(!ExtendedWindow.supportedOn(com.torrenta.Os.name()));
         row(
                 Category.GENERAL,
                 appearance,
@@ -4494,16 +4494,17 @@ final class SettingsWindow {
                 tr("settings.speed.onBattery.keywords"),
                 Engine.Capability.SPEED_CONDITIONS);
         onMetered = ruleChoice(Settings.SPEED_ON_METERED);
-        if (com.torrenta.os.Conditions.seesMetered(System.getProperty("os.name", ""))) {
-            row(
-                    Category.SPEED,
-                    conditions,
-                    tr("settings.speed.onMetered"),
-                    tr("settings.speed.onMetered.desc"),
-                    onMetered,
-                    tr("settings.speed.onMetered.keywords"),
-                    Engine.Capability.SPEED_CONDITIONS);
-        }
+        // On every OS (OS-01): macOS says nothing of a metered network, so there the row is
+        // disabled, and its note says why, rather than hidden.
+        onMetered.setDisable(!com.torrenta.os.Conditions.seesMetered(com.torrenta.Os.name()));
+        row(
+                Category.SPEED,
+                conditions,
+                tr("settings.speed.onMetered"),
+                tr("settings.speed.onMetered.desc"),
+                onMetered,
+                tr("settings.speed.onMetered.keywords"),
+                Engine.Capability.SPEED_CONDITIONS);
 
         VBox options = section(page, tr("settings.speed.options"));
         countOverhead = bool(Settings.SPEED_COUNT_OVERHEAD);

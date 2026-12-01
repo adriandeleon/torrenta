@@ -1,7 +1,6 @@
 package com.torrenta.secrets;
 
 import java.nio.file.Path;
-import java.util.Locale;
 
 /** Picks the keychain of the machine Torrenta runs on. */
 public final class SecretStores {
@@ -38,10 +37,10 @@ public final class SecretStores {
     /** The same under another service name: the keychain test files its items apart from the app's. */
     public static SecretStore forThisMachine(String service) {
         if ("none".equalsIgnoreCase(System.getProperty(PROPERTY, ""))) return SecretStore.NONE;
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        com.torrenta.Os.Kind os = com.torrenta.Os.kind();
         try {
-            if (os.startsWith("mac")) return new MacKeychainStore(service);
-            if (os.startsWith("windows")) return new WindowsCredentialStore(service);
+            if (os == com.torrenta.Os.Kind.MAC) return new MacKeychainStore(service);
+            if (os == com.torrenta.Os.Kind.WINDOWS) return new WindowsCredentialStore(service);
             return new LibSecretStore(service);
         } catch (LinkageError | RuntimeException e) {
             return SecretStore.NONE; // native access refused, or the linker has no such platform

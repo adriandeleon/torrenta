@@ -51,6 +51,9 @@ anything user-visible.
 
 ### Changed
 
+- **The same window on every system.** The "on a metered network" speed rule is now shown on macOS
+  too, disabled with the reason (macOS does not say whether a network is metered), and Windows
+  writes a folder under your home as `~\Downloads`, as macOS and Linux write `~/Downloads`.
 - **No desktop notification while Torrenta is in front.** A finished download or an error you can
   already see in the window is not also posted to the desktop; every notification that fails is
   now in the Debug Log, not only the first.

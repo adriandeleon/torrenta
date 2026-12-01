@@ -1,7 +1,6 @@
 package com.torrenta.tray;
 
 import java.awt.GraphicsEnvironment;
-import java.util.Locale;
 import java.util.Optional;
 
 import com.torrenta.AppInfo;
@@ -48,16 +47,16 @@ public final class Trays {
      * login); AWT's tray is there from the start or never.
      */
     public static boolean canComeLater() {
-        return isLinux(System.getProperty("os.name", ""));
+        return com.torrenta.Os.isLinux();
     }
 
     private static boolean isLinux(String osName) {
-        return osName != null && osName.toLowerCase(Locale.ROOT).contains("linux");
+        return com.torrenta.Os.parse(osName) == com.torrenta.Os.Kind.LINUX;
     }
 
     /** May block briefly (D-Bus/AWT init): call from a background thread. */
     public static Attempt create(Runnable onActivate, Runnable onQuit) {
-        String os = System.getProperty("os.name", "");
+        String os = com.torrenta.Os.name();
         if (isLinux(os)) {
             try {
                 return Attempt.of(new SniTray(onActivate, onQuit));

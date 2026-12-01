@@ -36,7 +36,7 @@ public record Conditions(boolean onBattery, boolean metered) {
      * not on macOS, which has no command for Low Data Mode. Pure.
      */
     public static boolean seesMetered(String osName) {
-        return !osName.toLowerCase(Locale.ROOT).contains("mac");
+        return com.torrenta.Os.parse(osName) != com.torrenta.Os.Kind.MAC;
     }
 
     /**

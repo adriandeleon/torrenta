@@ -6,7 +6,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -151,7 +150,7 @@ final class Subprocess {
     }
 
     private static boolean onWindows() {
-        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        return com.torrenta.Os.isWindows();
     }
 
     /** The JDK escapes embedded quotes itself only when its ambiguous-commands mode is off. */
@@ -160,6 +159,6 @@ final class Subprocess {
     }
 
     static String nullDevice() {
-        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win") ? "NUL" : "/dev/null";
+        return com.torrenta.Os.nullDevice().getPath();
     }
 }

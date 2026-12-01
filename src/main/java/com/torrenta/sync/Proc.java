@@ -69,10 +69,6 @@ final class Proc {
     }
 
     static String nullDevice() {
-        return System.getProperty("os.name", "")
-                        .toLowerCase(java.util.Locale.ROOT)
-                        .contains("win")
-                ? "NUL"
-                : "/dev/null";
+        return com.torrenta.Os.nullDevice().getPath();
     }
 }

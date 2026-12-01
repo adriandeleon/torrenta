@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -34,8 +33,7 @@ final class Keybindings {
     private Keybindings() {}
 
     /** Read once: what Shortcut means. */
-    static final boolean MAC =
-            System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac");
+    static final boolean MAC = com.torrenta.Os.isMac();
 
     /**
      * One rebindable command, as the Keyboard page lists it.

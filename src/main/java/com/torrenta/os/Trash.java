@@ -2,7 +2,6 @@ package com.torrenta.os;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Locale;
 
 /**
  * The desktop's trash, where Remove with files puts a torrent's data so a mistake can be taken
@@ -17,9 +16,7 @@ public interface Trash {
     /** This machine's trash. */
     static Trash forPlatform() {
         return forPlatform(
-                System.getProperty("os.name", ""),
-                Path.of(System.getProperty("user.home")),
-                System.getenv("XDG_DATA_HOME"));
+                com.torrenta.Os.name(), Path.of(System.getProperty("user.home")), System.getenv("XDG_DATA_HOME"));
     }
 
     /**
@@ -27,9 +24,9 @@ public interface Trash {
      * freedesktop.org one (GNOME's, KDE's, every other desktop's) on the rest.
      */
     static Trash forPlatform(String osName, Path home, String xdgDataHome) {
-        String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
-        if (os.contains("win")) return new WindowsTrash();
-        if (os.contains("mac") || os.contains("darwin")) return new MacTrash(home);
+        com.torrenta.Os.Kind os = com.torrenta.Os.parse(osName);
+        if (os == com.torrenta.Os.Kind.WINDOWS) return new WindowsTrash();
+        if (os == com.torrenta.Os.Kind.MAC) return new MacTrash(home);
         Path dataHome = xdgDataHome == null
                         || xdgDataHome.isBlank()
                         || !Path.of(xdgDataHome).isAbsolute()

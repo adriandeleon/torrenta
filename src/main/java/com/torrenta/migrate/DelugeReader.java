@@ -57,16 +57,16 @@ public final class DelugeReader {
      * {@code %APPDATA%}.
      */
     public static List<Path> knownLocations(String osName, Path home, Map<String, String> env) {
-        String os = osName.toLowerCase(Locale.ROOT);
+        com.torrenta.Os.Kind os = com.torrenta.Os.parse(osName);
         List<Path> out = new ArrayList<>();
-        if (os.contains("win")) {
+        if (os == com.torrenta.Os.Kind.WINDOWS) {
             String appData = env.get("APPDATA");
             if (appData != null && !appData.isBlank()) out.add(Path.of(appData, "deluge"));
             return out;
         }
         String config = env.getOrDefault("XDG_CONFIG_HOME", "");
         out.add((config.isBlank() ? home.resolve(".config") : Path.of(config)).resolve("deluge"));
-        if (!os.contains("mac")) {
+        if (os != com.torrenta.Os.Kind.MAC) {
             out.add(home.resolve(".var/app/org.deluge_torrent.deluge/config/deluge"));
             out.add(Path.of("/var/lib/deluged/config"));
         }

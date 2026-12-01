@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -45,12 +44,12 @@ public final class QbittorrentReader {
 
     /** The {@code BT_backup} folders qBittorrent keeps on this kind of machine, Flatpak's included. */
     public static List<Path> knownLocations(String osName, Path home, Map<String, String> env) {
-        String os = osName.toLowerCase(Locale.ROOT);
+        com.torrenta.Os.Kind os = com.torrenta.Os.parse(osName);
         List<Path> out = new ArrayList<>();
-        if (os.contains("win")) {
+        if (os == com.torrenta.Os.Kind.WINDOWS) {
             String local = env.get("LOCALAPPDATA");
             if (local != null && !local.isBlank()) out.add(Path.of(local, "qBittorrent", "BT_backup"));
-        } else if (os.contains("mac")) {
+        } else if (os == com.torrenta.Os.Kind.MAC) {
             out.add(home.resolve("Library/Application Support/qBittorrent/BT_backup"));
         } else {
             String data = env.getOrDefault("XDG_DATA_HOME", "");
