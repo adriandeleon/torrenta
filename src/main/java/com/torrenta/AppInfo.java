@@ -31,6 +31,10 @@ public final class AppInfo {
     public static final String HOMEPAGE = "https://github.com/" + GITHUB_REPO;
     public static final String RELEASES_PAGE = HOMEPAGE + "/releases";
     public static final String WEBSITE = "https://torrenta-project.dev";
+
+    /** The user documentation on the website, which Help → Documentation opens (DOCS-06). */
+    public static final String DOCS = WEBSITE + "/docs/";
+
     public static final String LATEST_RELEASE_API = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
 
     private AppInfo() {}

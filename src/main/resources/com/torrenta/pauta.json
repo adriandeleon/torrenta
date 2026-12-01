@@ -97,30 +97,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "DOCS-06",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-06",
-      "kind": "pending",
-      "reason": "There is no command that opens the user documentation.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DOCS-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-07",
-      "kind": "pending",
-      "reason": "The Help menu does not yet offer the palette, the documentation or the logs.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DOCS-08",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-08",
-      "kind": "pending",
-      "reason": "The Help menu does not yet open a keyboard reference.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DOCS-13",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/documentation/#docs-13",

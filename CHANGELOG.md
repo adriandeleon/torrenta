@@ -8,6 +8,11 @@ anything user-visible.
 
 ### Added
 
+- **The Help menu has the documentation and the keys.** Help → Documentation opens the guides on
+  torrenta-project.dev, and Help → Keyboard Shortcuts opens the searchable list of every key in
+  Settings. The Command Palette, Messages and Debug Log moved from View to Help, in the order every
+  adl app uses.
+
 - **`--dev` keeps a second set of settings.** `torrenta --dev` uses `~/.torrenta-dev`, apart from
   your real settings and torrents; `--config-dir` still wins over it, and both win over
   `TORRENTA_CONFIG_DIR`. A lone `-`, and anything after `--`, is now a torrent file whatever its name

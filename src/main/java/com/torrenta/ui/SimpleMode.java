@@ -56,6 +56,8 @@ final class SimpleMode {
             "edit.selectAll",
             "view.messageLog",
             // Help
+            "palette.show",
+            "help.documentation",
             "help.checkForUpdates",
             "help.reportProblem",
             "help.pauta",
