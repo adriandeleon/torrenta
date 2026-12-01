@@ -1,9 +1,11 @@
 # Testing
 
 - **`./mvnw verify`** runs Spotless (Palantir), NullAway, every test and the coverage floor (0.90 of
-  lines for the bundle). `./mvnw spotless:apply` fixes the formatting.
+  lines and of methods for the bundle, PLAT-12). `./mvnw spotless:apply` fixes the formatting.
 - **One test:** `./mvnw test -Dtest=CommandLineTest -Djacoco.skip=true`.
-- **Window tests** run on JavaFX's own headless platform through `@ExtendWith(FxToolkit.class)`:
+- **The pure suite alone**, without the tests that start the toolkit: `./mvnw test -DexcludedGroups=fx
+  -Djacoco.skip=true`.
+- **Window tests** run on JavaFX's own headless platform through `@FxTest` (`@ExtendWith(FxToolkit.class)` and the `fx` tag, QUAL-06; `FxTestTagTest` fails on a toolkit test without it):
   `Fx.call`/`Fx.run` hand the FX thread work and wait, `Fx.pulse()` waits a frame, `Fx.waitUntil`
   looks once a pulse and never sleeps, and `WindowFixture.open(dir, engine)` is the real `MainWindow`
   on a `FakeEngine`, whose `action(...)` runs any capture action below. How that harness came to be

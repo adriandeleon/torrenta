@@ -156,6 +156,10 @@ public final class Session {
     private final IpFilterController ipFilter;
     private final RssService rss;
     private volatile @Nullable EngineFactory engineFactory;
+
+    /** Whether the window is in front, for the automation's notifications (TRAY-10); never, headless. */
+    private volatile java.util.function.BooleanSupplier windowInFront = () -> false;
+
     private volatile EngineProfile profile = EngineProfile.LOCAL;
     /** The engine started last and not yet stopped: what {@link #stopEngine} and {@link #switchTo} end. */
     private volatile @Nullable Engine running;
@@ -276,6 +280,11 @@ public final class Session {
         return watcher;
     }
 
+    /** The window says how to tell whether it is in front; asked on the automation's threads. */
+    public void setWindowInFront(java.util.function.BooleanSupplier inFront) {
+        this.windowInFront = inFront;
+    }
+
     public void setEngineFactory(EngineFactory factory) {
         this.engineFactory = factory;
     }
@@ -303,7 +312,12 @@ public final class Session {
             host.engineFailed(new EngineException(e.getMessage() == null ? e.toString() : e.getMessage(), e));
             return;
         }
-        Automation a = new Automation(fresh, settings::automation, Notifiers.forPlatform(), this::tellReport);
+        Automation a = new Automation(
+                fresh,
+                settings::automation,
+                Notifiers.forPlatform(),
+                this::tellReport,
+                () -> windowInFront.getAsBoolean());
         automation = a;
         fresh.addListener(event -> {
             // The automation decides on the alert thread and does its work on threads of its own.

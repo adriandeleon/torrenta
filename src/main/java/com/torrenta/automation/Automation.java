@@ -5,7 +5,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import com.torrenta.engine.Engine;
 import com.torrenta.engine.EngineEvent;
@@ -64,11 +67,29 @@ public final class Automation {
     private final java.util.concurrent.ConcurrentHashMap<String, String> lastErrors =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    private static final Logger LOG = Logger.getLogger(Automation.class.getName());
+
+    /**
+     * Whether the window is the one in front: a notification is for what happened while it was
+     * away (TRAY-10, Pauta 6.2.0), so none is posted while it is. Never, with no window.
+     */
+    private final BooleanSupplier windowInFront;
+
     public Automation(Engine engine, Supplier<AutomationSettings> settings, Notifier notifier, Host host) {
+        this(engine, settings, notifier, host, () -> false);
+    }
+
+    public Automation(
+            Engine engine,
+            Supplier<AutomationSettings> settings,
+            Notifier notifier,
+            Host host,
+            BooleanSupplier windowInFront) {
         this.engine = engine;
         this.settings = settings;
         this.notifier = notifier;
         this.host = host;
+        this.windowInFront = windowInFront;
     }
 
     /** What an event calls for under these settings. */
@@ -121,6 +142,9 @@ public final class Automation {
     public void handle(EngineEvent event, @Nullable Torrent known) {
         if (event == null || event.kind() == EngineEvent.Kind.OTHER) return;
         Plan planned = plan(event, settings.get());
+        // The window in front already shows what happened: no notification over it (TRAY-10).
+        if (planned.notification().isPresent() && windowInFront.getAsBoolean())
+            planned = new Plan(planned.command(), Optional.empty());
         Plan plan =
                 event.kind() == EngineEvent.Kind.ERROR && planned.notification().isPresent() && repeated(event)
                         ? new Plan(planned.command(), Optional.empty())
@@ -177,7 +201,9 @@ public final class Automation {
 
     private void notify(String text) {
         Optional<String> problem = notifier.show(TITLE, text);
-        // Said once: a machine without notify-send would otherwise hear about it on every event.
+        // Every failure is in the log (TRAY-09); the status bar hears it once, or a machine without
+        // notify-send would hear about it on every event.
+        problem.ifPresent(p -> LOG.log(Level.WARNING, "A desktop notification failed: {0}", p));
         if (problem.isPresent() && notifierReported.compareAndSet(false, true)) {
             host.report(EngineEvent.session(EngineEvent.Level.WARNING, tr("automation.unavailable", problem.get())));
         }

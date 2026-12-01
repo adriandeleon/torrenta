@@ -6,7 +6,6 @@ import java.util.List;
 import com.torrenta.AppInfo;
 import com.torrenta.engine.FakeEngine;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -14,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The Help menu: Pauta's order, the documentation and the keyboard reference (DOCS-06, -07, -08). */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class HelpMenuTest {
 
     @Test

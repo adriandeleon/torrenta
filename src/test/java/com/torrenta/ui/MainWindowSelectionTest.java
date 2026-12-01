@@ -5,13 +5,12 @@ import java.nio.file.Path;
 import com.torrenta.engine.FakeEngine;
 import com.torrenta.engine.TorrentState;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** The list's selection through the omnibox: what a typed command is for. */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowSelectionTest {
 
     @Test

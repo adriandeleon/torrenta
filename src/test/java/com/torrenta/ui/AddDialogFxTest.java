@@ -30,7 +30,6 @@ import com.torrenta.engine.TorrentPreview;
 import com.torrenta.engine.TorrentPreview.FileEntry;
 import com.torrenta.session.AddDefaults;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -44,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ticks and keys, the content card, the folder and its category, the buttons for a magnet on its
  * way, the files found on disk, and the choice it hands back.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class AddDialogFxTest {
 
     private static final String ROOT_A = "a".repeat(64);

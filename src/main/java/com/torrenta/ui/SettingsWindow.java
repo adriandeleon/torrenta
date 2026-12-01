@@ -534,7 +534,9 @@ final class SettingsWindow {
     private boolean loading;
 
     private ChoiceBox<String> language;
-    private ChoiceBox<Theme> theme;
+    /** Theme ids, {@link Theme#SYSTEM} first. */
+    private ChoiceBox<String> theme;
+
     private TextField downloadDir;
     private CheckBox incompleteEnabled;
     private TextField incompleteDir;
@@ -1482,7 +1484,7 @@ final class SettingsWindow {
         Set<ResetHook> hooks = resetHooks(before, ownedValues());
         reload();
         if (hooks.contains(ResetHook.THEME)) {
-            Theme.byId(settings.theme(), Theme.DEFAULT).apply();
+            Theme.forSetting(settings.theme()).apply();
         }
         onAppearanceChanged.run();
         onKeysChanged.run();
@@ -2143,13 +2145,24 @@ final class SettingsWindow {
                 simple,
                 tr("settings.general.simple.keywords"));
         theme = new ChoiceBox<>();
-        theme.getItems().addAll(Theme.values());
+        theme.getItems().addAll(Theme.settingValues());
+        theme.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(@Nullable String id) {
+                return id == null ? "" : Theme.label(id);
+            }
+
+            @Override
+            public String fromString(String label) {
+                return label;
+            }
+        });
         theme.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
-            settings.setTheme(now.id());
+            settings.setTheme(now);
             settings.saveLater();
             // Global: every open window restyles, this one included, its frame and buttons too.
-            now.apply();
+            Theme.forSetting(now).apply();
             onAppearanceChanged.run();
         });
         row(
@@ -4696,7 +4709,10 @@ final class SettingsWindow {
             rssMinutes.getValueFactory().setValue(settings.rssRefreshMinutes());
             rssAutoDownload.setSelected(settings.rssAutoDownload());
             language.setValue(settings.uiLanguage());
-            theme.setValue(Theme.byId(settings.theme(), Theme.DEFAULT));
+            theme.setValue(
+                    Theme.SYSTEM.equals(settings.theme())
+                            ? Theme.SYSTEM
+                            : Theme.byId(settings.theme(), Theme.DEFAULT).id());
             downloadDir.setText(settings.downloadDir().toString());
             incompleteEnabled.setSelected(settings.incompleteEnabled());
             incompleteDir.setText(settings.incompleteDir().toString());

@@ -8,6 +8,8 @@ anything user-visible.
 
 ### Added
 
+- **The theme can follow the system.** Settings → General → Theme → Follow the system uses
+  Editora's light or dark theme as the desktop is, and switches when the desktop does.
 - **The Help menu has the documentation and the keys.** Help → Documentation opens the guides on
   torrenta-project.dev, and Help → Keyboard Shortcuts opens the searchable list of every key in
   Settings. The Command Palette, Messages and Debug Log moved from View to Help, in the order every
@@ -49,6 +51,12 @@ anything user-visible.
 
 ### Changed
 
+- **No desktop notification while Torrenta is in front.** A finished download or an error you can
+  already see in the window is not also posted to the desktop; every notification that fails is
+  now in the Debug Log, not only the first.
+- **Numbers in messages follow your region.** With the interface in another language than the
+  system's, counts and sizes in the status bar and dialogs are written as your system's region
+  writes them.
 - **The status bar's error count is the message history's.** It counts the errors the status bar
   has said since you last looked, a click opens the history (it used to open the event log), and
   opening or clearing the history sets it back to nothing. An error that scrolls out of the history

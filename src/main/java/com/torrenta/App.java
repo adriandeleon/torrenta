@@ -135,7 +135,7 @@ public final class App extends Application {
 
         // Applied before any window is built, so the first frame is already themed, the window
         // chrome JavaFX draws included (every window is told the theme's light or dark as it opens).
-        Theme theme = Theme.byId(settings.theme(), Theme.DEFAULT);
+        Theme theme = Theme.forSetting(settings.theme());
         WindowColorScheme.install(theme.isDark());
         theme.apply();
 

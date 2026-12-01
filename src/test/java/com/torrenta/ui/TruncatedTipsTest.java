@@ -13,14 +13,13 @@ import javafx.stage.Stage;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@ExtendWith(FxToolkit.class)
+@FxTest
 class TruncatedTipsTest {
 
     private static final String LONG = "Fight.Club.1999.REMASTERED.1080p.BluRay.x264-SOMETHING";

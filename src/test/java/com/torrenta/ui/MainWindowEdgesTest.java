@@ -25,7 +25,6 @@ import com.torrenta.engine.TorrentPreview;
 import com.torrenta.store.Settings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -38,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * offers elsewhere, refusals, the clipboard, saved views edited from the sidebar, and the detail
  * pane's own buttons and menus.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowEdgesTest {
 
     private static final String MAGNET = "magnet:?xt=urn:btih:" + "3".repeat(40) + "&dn=Three";

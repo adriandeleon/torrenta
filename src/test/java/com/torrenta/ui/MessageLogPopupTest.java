@@ -10,14 +10,13 @@ import javafx.stage.Stage;
 
 import com.torrenta.engine.EngineEvent;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The message history card works from the keyboard alone (KBD-15, Pauta 6.2.0). */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MessageLogPopupTest {
 
     @Test

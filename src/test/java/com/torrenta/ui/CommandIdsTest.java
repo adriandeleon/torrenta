@@ -9,14 +9,13 @@ import com.torrenta.engine.FakeEngine;
 import com.torrenta.store.CommandRenames;
 import com.torrenta.store.Settings;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Command ids are dotted and grouped by area, and the family's own are there (KBD-02, Pauta 6.2.0). */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class CommandIdsTest {
 
     /** An area, then one or more camel-case names: {@code torrent.queue.top}, {@code filter.show.all}. */

@@ -14,7 +14,6 @@ import com.torrenta.engine.TorrentPreview;
 import com.torrenta.engine.TorrentState;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -27,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and what it asked of the engine checked. A dialog's {@code showAndWait} runs a nested event loop,
  * so the action that opens one is posted ({@link WindowFixture#actionLater}) when it would block.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowDialogsTest {
 
     private static final String HASH = "0123456789abcdef0123456789abcdef01234567";

@@ -13,7 +13,6 @@ import javafx.scene.control.TextField;
 import com.torrenta.webapi.Passwords;
 import com.torrenta.webapi.WebApiService;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -26,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * when the chosen one is taken, the password kept only as its hash, and typed fields applied once
  * the typing pauses. The service is a stand-in that records each apply.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsRemoteFxTest {
 
     private record Remote(SettingsFixture f, List<String> applied) {}

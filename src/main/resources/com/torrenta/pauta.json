@@ -57,14 +57,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PLAT-12",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/platform/#plat-12",
-      "kind": "pending",
-      "reason": "The build's coverage floor is still below nine tenths of lines and methods.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PLAT-14",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/platform/#plat-14",
@@ -126,14 +118,6 @@
       "url": "https://pauta-project.dev/6.2.0/quality/#qual-03",
       "kind": "pending",
       "reason": "Coverage floors per area have not been set yet.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "QUAL-06",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/quality/#qual-06",
-      "kind": "pending",
-      "reason": "The tests that start the toolkit are not yet tagged so they can run apart.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -489,14 +473,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "ICON-16",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-16",
-      "kind": "pending",
-      "reason": "The theme setting has no follow-the-system choice yet.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "ICON-18",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-18",
@@ -673,22 +649,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "TRAY-09",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/tray-and-background/#tray-09",
-      "kind": "pending",
-      "reason": "Desktop notifications do not yet all go through one notifier.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TRAY-10",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/tray-and-background/#tray-10",
-      "kind": "pending",
-      "reason": "A notification may be posted while the window is in front.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "SET-03",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/settings/#set-03",
@@ -854,14 +814,6 @@
       "url": "https://pauta-project.dev/6.2.0/i18n/#intl-13",
       "kind": "pending",
       "reason": "A few chord names are translated.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "INTL-14",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/i18n/#intl-14",
-      "kind": "pending",
-      "reason": "With no language chosen, the start language does not follow every family rule.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

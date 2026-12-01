@@ -3,13 +3,12 @@ package com.torrenta.ui;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** macOS's application menu items (ABOUT-01, WIN-15): the title rule, and nothing done elsewhere. */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MacAppMenuTest {
 
     @Test

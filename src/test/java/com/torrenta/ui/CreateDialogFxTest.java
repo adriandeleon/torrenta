@@ -28,7 +28,6 @@ import com.torrenta.engine.Publication;
 import com.torrenta.session.Session;
 import com.torrenta.store.Settings;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -42,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The Create Torrent dialog on a fake engine whose {@code create} the test answers: the source
  * sized live, a run hashed, saved and shown, a failure, a cancel, and publishing as updatable.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class CreateDialogFxTest {
 
     private static final byte[] BYTES = {'d', '4', ':', 'i', 'n', 'f', 'o', 'd', 'e', 'e'};
