@@ -4,8 +4,8 @@ import static com.torrenta.i18n.Messages.tr;
 
 /**
  * The views that share the window's centre, in the order the strip shows them, Ctrl+Tab walks
- * them and the numerals reach them: Ctrl+1 is the first. The id is the command that shows the
- * view, and what the capture hook says.
+ * them and the numerals reach them: Ctrl+1 is the first. The id is what the capture hook says; the
+ * command that shows the view is {@code view.<id>}.
  */
 public enum View {
     TRANSFERS("transfers", "view.transfers"),
@@ -20,7 +20,7 @@ public enum View {
         this.key = key;
     }
 
-    /** The command id that shows this view, and the capture hook's name for it. */
+    /** The capture hook's name for this view; {@code view.} and it is the command that shows it. */
     public String id() {
         return id;
     }

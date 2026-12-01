@@ -393,14 +393,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "KBD-02",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-02",
-      "kind": "pending",
-      "reason": "Command ids are not yet dotted and grouped by area.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "KBD-03",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-03",
@@ -569,14 +561,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "WIN-14",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/window-shell/#win-14",
-      "kind": "pending",
-      "reason": "Quit is not yet a command with its family name in the palette.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "WIN-15",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/window-shell/#win-15",
@@ -694,14 +678,6 @@
       "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-15",
       "kind": "pending",
       "reason": "The toolbar has no pinned tail that stays in reach.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TABS-13",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/tabs-and-panels/#tabs-13",
-      "kind": "pending",
-      "reason": "The detail pane has no show-and-hide command of the family's kind.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -993,14 +969,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PAL-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-01",
-      "kind": "pending",
-      "reason": "The palette is not yet opened by the family's command.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PAL-02",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-02",
@@ -1053,7 +1021,7 @@
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/templates/about/#about-01",
       "kind": "pending",
-      "reason": "About is not yet reached by the family's command name.",
+      "reason": "On macOS, About is not yet in the application menu.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -1181,7 +1149,7 @@
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/templates/message-log/#mlog-02",
       "kind": "pending",
-      "reason": "No command of the family's name opens the message history.",
+      "reason": "The status bar's error count opens the event log rather than the message history.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

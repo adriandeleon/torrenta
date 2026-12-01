@@ -22,20 +22,20 @@ final class CapabilityRules {
 
     /** Commands that need a capability; any other command is for every engine. */
     private static final Map<String, Capability> COMMANDS = Map.ofEntries(
-            Map.entry("create", Capability.CREATE_TORRENT),
-            Map.entry("open-folder", Capability.LOCAL_FILES),
-            Map.entry("sequential", Capability.SEQUENTIAL_DOWNLOAD),
-            Map.entry("super-seed", Capability.SUPER_SEEDING),
-            Map.entry("queue-top", Capability.QUEUE_ORDER),
-            Map.entry("queue-up", Capability.QUEUE_ORDER),
-            Map.entry("queue-down", Capability.QUEUE_ORDER),
-            Map.entry("queue-bottom", Capability.QUEUE_ORDER),
-            Map.entry("set-location", Capability.MOVE_STORAGE),
-            Map.entry("export-torrent", Capability.EXPORT_TORRENT),
-            Map.entry("new-version", Capability.MUTABLE),
-            Map.entry("copy-updatable-link", Capability.MUTABLE),
-            Map.entry("import-from-client", Capability.IMPORT_RESUME),
-            Map.entry("rename", Capability.RENAME_TORRENT));
+            Map.entry("file.create", Capability.CREATE_TORRENT),
+            Map.entry("torrent.openFolder", Capability.LOCAL_FILES),
+            Map.entry("torrent.sequential", Capability.SEQUENTIAL_DOWNLOAD),
+            Map.entry("torrent.superSeed", Capability.SUPER_SEEDING),
+            Map.entry("torrent.queue.top", Capability.QUEUE_ORDER),
+            Map.entry("torrent.queue.up", Capability.QUEUE_ORDER),
+            Map.entry("torrent.queue.down", Capability.QUEUE_ORDER),
+            Map.entry("torrent.queue.bottom", Capability.QUEUE_ORDER),
+            Map.entry("torrent.setLocation", Capability.MOVE_STORAGE),
+            Map.entry("torrent.export", Capability.EXPORT_TORRENT),
+            Map.entry("torrent.newVersion", Capability.MUTABLE),
+            Map.entry("torrent.copyUpdatableLink", Capability.MUTABLE),
+            Map.entry("file.importFromClient", Capability.IMPORT_RESUME),
+            Map.entry("torrent.rename", Capability.RENAME_TORRENT));
 
     /** Settings pages that need one of a set of capabilities; the rest are for every engine. */
     private static final Map<String, Set<Capability>> PAGES =

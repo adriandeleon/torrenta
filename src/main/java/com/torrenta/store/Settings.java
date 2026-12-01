@@ -177,7 +177,7 @@ public final class Settings {
      */
     public static final String UI_PALETTE_KEY = "ui.paletteKey";
     /**
-     * The user's key bindings, one line per command: {@code keys.recheck=Shortcut+Shift+K}, in
+     * The user's key bindings, one line per command: {@code keys.torrent.recheck=Shortcut+Shift+K}, in
      * {@code KeyCombination} notation. Termina's format; see {@link #keyBindings()}.
      */
     public static final String KEYS_PREFIX = "keys.";
@@ -872,8 +872,8 @@ public final class Settings {
     }
 
     /**
-     * The user's key bindings, by command id with the prefix stripped: {@code recheck ->
-     * Shortcut+Shift+K}, or {@code recheck -> none} for a command the user has unbound. A command
+     * The user's key bindings, by command id with the prefix stripped: {@code torrent.recheck ->
+     * Shortcut+Shift+K}, or {@code torrent.recheck -> none} for a command the user has unbound. A command
      * that is absent, or whose line is blank, keeps its default.
      *
      * <p>Strings rather than chords, because this class knows nothing of the toolkit. Nothing is
@@ -882,20 +882,28 @@ public final class Settings {
      * dropped there, clamped on read like every other setting.
      *
      * <p>{@code ui.paletteKey=shortcut-shift-p}, the first releases' palette choice, reads as {@code
-     * palette -> Shortcut+Shift+P} while there is no {@code keys.palette} line.
+     * palette.show -> Shortcut+Shift+P} while there is no {@code keys.palette.show} line. A line under
+     * an id from before the ids were dotted ({@code keys.recheck}) reads under its new id ({@link
+     * CommandRenames}); the next edit writes it so.
      */
     public Map<String, String> keyBindings() {
         Map<String, String> bindings = new java.util.TreeMap<>();
         for (String name : properties.stringPropertyNames()) {
             if (!name.startsWith(KEYS_PREFIX) || name.length() == KEYS_PREFIX.length()) continue;
             String value = properties.getProperty(name).trim();
-            if (!value.isEmpty()) bindings.put(name.substring(KEYS_PREFIX.length()), value);
+            // A line an older build wrote under the id the command had then (KBD-02's renames).
+            // A line under the id itself wins over one under the id the command used to have.
+            if (value.isEmpty()) continue;
+            String id = name.substring(KEYS_PREFIX.length());
+            String now = CommandRenames.current(id);
+            if (now.equals(id)) bindings.put(id, value);
+            else bindings.putIfAbsent(now, value);
         }
-        if (!bindings.containsKey("palette")
+        if (!bindings.containsKey("palette.show")
                 && "shortcut-shift-p"
                         .equalsIgnoreCase(
                                 properties.getProperty(UI_PALETTE_KEY, "").trim())) {
-            bindings.put("palette", "Shortcut+Shift+P");
+            bindings.put("palette.show", "Shortcut+Shift+P");
         }
         return bindings;
     }

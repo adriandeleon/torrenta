@@ -72,12 +72,12 @@ class ShortcutCaptureTest {
     @Test
     void selectAllIsFixedAndNoRowMayTakeIt() {
         assertEquals(
-                "select-all",
+                "edit.selectAll",
                 ShortcutCapture.fixedOwner(new KeyCodeCombination(KeyCode.A, KeyCombination.CONTROL_DOWN), false));
         assertEquals(
-                "select-all",
+                "edit.selectAll",
                 ShortcutCapture.fixedOwner(new KeyCodeCombination(KeyCode.A, KeyCombination.META_DOWN), true));
         assertNull(ShortcutCapture.fixedOwner(new KeyCodeCombination(KeyCode.A, KeyCombination.CONTROL_DOWN), true));
-        assertNull(ShortcutCapture.fixedOwner(Chords.of("recheck"), false));
+        assertNull(ShortcutCapture.fixedOwner(Chords.of("torrent.recheck"), false));
     }
 }

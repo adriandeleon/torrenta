@@ -282,9 +282,9 @@ final class DetailPane extends VBox {
      */
     void setCommands(Function<String, Optional<Command>> lookup) {
         commands = lookup;
-        pauseButton.setGraphic(actionGraphic(pauseButton, pauseGlyph, "pause-resume"));
-        reannounceButton.setGraphic(actionGraphic(reannounceButton, Icons.broadcast(), "reannounce"));
-        openButton.setGraphic(actionGraphic(openButton, Icons.open(), "open-folder"));
+        pauseButton.setGraphic(actionGraphic(pauseButton, pauseGlyph, "torrent.pauseResume"));
+        reannounceButton.setGraphic(actionGraphic(reannounceButton, Icons.broadcast(), "torrent.reannounce"));
+        openButton.setGraphic(actionGraphic(openButton, Icons.open(), "torrent.openFolder"));
     }
 
     /** The ··· button's menu: the Torrent menu's items, as the list's context menu has them. */
@@ -710,9 +710,9 @@ final class DetailPane extends VBox {
         openButton.getStyleClass().add("action-open");
         moreButton.getStyleClass().add("detail-more");
         moreButton.setTooltip(new javafx.scene.control.Tooltip(tr("detail.action.more")));
-        pauseButton.setOnAction(e -> runCommand("pause-resume"));
-        reannounceButton.setOnAction(e -> runCommand("reannounce"));
-        openButton.setOnAction(e -> runCommand("open-folder"));
+        pauseButton.setOnAction(e -> runCommand("torrent.pauseResume"));
+        reannounceButton.setOnAction(e -> runCommand("torrent.reannounce"));
+        openButton.setOnAction(e -> runCommand("torrent.openFolder"));
         actions.setAlignment(Pos.CENTER_LEFT);
         actionsRow.setAlignment(Pos.CENTER_RIGHT);
         actionsRow.setMinWidth(Region.USE_PREF_SIZE);
@@ -835,7 +835,7 @@ final class DetailPane extends VBox {
         Hyperlink copy = new Hyperlink(tr("detail.overview.copy"));
         copy.getStyleClass().add("overview-copy");
         copy.setFocusTraversable(false);
-        copy.setOnAction(e -> runCommand("copy-hash"));
+        copy.setOnAction(e -> runCommand("torrent.copyHash"));
         HBox hash = new HBox(10, hashValue, copy);
         hash.setAlignment(Pos.CENTER_LEFT);
         // The five a glance wants first, as the mockup has them; the General tab's others after a gap.

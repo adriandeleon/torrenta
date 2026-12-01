@@ -26,9 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SettingsKeyboardFxTest {
 
     private static final List<Keybindings.Command> COMMANDS = List.of(
-            new Keybindings.Command("recheck", "Torrent", "Force Recheck", KeyCombination.keyCombination("Shortcut+R")),
-            new Keybindings.Command("limits", "Torrent", "Limits…", null),
-            new Keybindings.Command("palette", "View", "Command Palette", KeyCombination.keyCombination("Shortcut+K")));
+            new Keybindings.Command(
+                    "torrent.recheck", "Torrent", "Force Recheck", KeyCombination.keyCombination("Shortcut+R")),
+            new Keybindings.Command("torrent.limits", "Torrent", "Limits…", null),
+            new Keybindings.Command(
+                    "palette.show", "View", "Command Palette", KeyCombination.keyCombination("Shortcut+K")));
 
     private static SettingsFixture open(Path dir, AtomicInteger changed) {
         SettingsFixture f = SettingsFixture.open(dir);
@@ -47,7 +49,7 @@ class SettingsKeyboardFxTest {
         SettingsFixture f = open(dir, changed);
         String said = press(f, "limits:Shortcut+Shift+L");
         assertTrue(said.contains("(reset on)"), said);
-        assertEquals("Shortcut+Shift+L", f.settings.keyBindings().get("limits"));
+        assertEquals("Shortcut+Shift+L", f.settings.keyBindings().get("torrent.limits"));
         assertEquals(1, changed.get(), "the window moves its chords once");
 
         // Backspace takes the chord off; a command with no default then has nothing stored.
@@ -57,7 +59,7 @@ class SettingsKeyboardFxTest {
         assertEquals(2, changed.get());
 
         press(f, "recheck:BS");
-        assertEquals("none", f.settings.keyBindings().get("recheck"), "a default taken off is stored as none");
+        assertEquals("none", f.settings.keyBindings().get("torrent.recheck"), "a default taken off is stored as none");
         List<Button> resets = Fx.call(
                 () -> Modals.all(f.root(), Button.class, b -> b.getText().equals(tr("settings.keys.reset"))));
         assertEquals(3, resets.size());
@@ -74,8 +76,8 @@ class SettingsKeyboardFxTest {
         assertEquals(Map.of(), f.settings.keyBindings(), "the first press asks");
 
         press(f, "limits:Shortcut+R|Shortcut+R");
-        assertEquals("Shortcut+R", f.settings.keyBindings().get("limits"));
-        assertEquals("none", f.settings.keyBindings().get("recheck"), "recheck is left with none");
+        assertEquals("Shortcut+R", f.settings.keyBindings().get("torrent.limits"));
+        assertEquals("none", f.settings.keyBindings().get("torrent.recheck"), "recheck is left with none");
 
         // Reset on recheck would take the chord back from limits: it asks first.
         Button resetRecheck = Fx.call(() -> Modals.all(
@@ -83,12 +85,12 @@ class SettingsKeyboardFxTest {
                 .getFirst());
         Modals.later(resetRecheck::fire);
         Modals.answer(tr("settings.keys.reset"), false);
-        assertEquals("Shortcut+R", f.settings.keyBindings().get("limits"), "a no keeps it where it is");
+        assertEquals("Shortcut+R", f.settings.keyBindings().get("torrent.limits"), "a no keeps it where it is");
         Modals.later(resetRecheck::fire);
         Modals.answer(tr("settings.keys.reset"), true);
         Fx.pulse();
-        assertEquals(null, f.settings.keyBindings().get("recheck"), "recheck is on its default again");
-        assertEquals("none", f.settings.keyBindings().get("limits"), "and limits has none");
+        assertEquals(null, f.settings.keyBindings().get("torrent.recheck"), "recheck is on its default again");
+        assertEquals("none", f.settings.keyBindings().get("torrent.limits"), "and limits has none");
     }
 
     @Test
@@ -136,7 +138,7 @@ class SettingsKeyboardFxTest {
         Button resetAll = f.button("settings.keys.resetAll");
         Modals.later(resetAll::fire);
         Modals.answer(tr("settings.keys.resetAll"), false);
-        assertEquals("Shortcut+Shift+L", f.settings.keyBindings().get("limits"));
+        assertEquals("Shortcut+Shift+L", f.settings.keyBindings().get("torrent.limits"));
         Modals.later(resetAll::fire);
         Modals.answer(tr("settings.keys.resetAll"), true);
         Fx.pulse();

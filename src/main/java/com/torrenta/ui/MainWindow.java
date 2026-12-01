@@ -111,6 +111,7 @@ import com.torrenta.session.IpFilterController;
 import com.torrenta.session.RuleAdd;
 import com.torrenta.session.Session;
 import com.torrenta.session.SpeedHistory;
+import com.torrenta.store.CommandRenames;
 import com.torrenta.store.DefinitionStore;
 import com.torrenta.store.LabelStore;
 import com.torrenta.store.ProfileStore;
@@ -556,7 +557,8 @@ public final class MainWindow {
         detail.setFilesToChoose(settings::filesToPick);
         // The rows' sentence reads the mark; equal snapshots redraw nothing, so a change of it does.
         pickFilesMarks.addListener(o -> table.refresh());
-        palette = new CommandPalette(host, this::focusList, Chords.of("palette").getDisplayText());
+        palette = new CommandPalette(
+                host, this::focusList, Chords.of("palette.show").getDisplayText());
         palette.setResolver(this::typedCommand);
         logWindow = new LogWindow(stage, log);
         statsWindow = new StatisticsWindow(stage, settings.statsWindowSeconds(), this::rememberStatsWindow);
@@ -645,7 +647,7 @@ public final class MainWindow {
         scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (scene.getFocusOwner() instanceof javafx.scene.control.TextInputControl) return;
             for (int n = 1; n <= 9; n++) {
-                if (matches("saved-view-" + n, e)) {
+                if (matches("filter.savedView." + n, e)) {
                     chooseSavedView(n);
                     e.consume();
                     return;
@@ -656,7 +658,7 @@ public final class MainWindow {
         // it is the field's own undo, which a scene accelerator would steal.
         scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (scene.getFocusOwner() instanceof javafx.scene.control.TextInputControl) return;
-            if (matches("undo", e)) {
+            if (matches("edit.undo", e)) {
                 undoNewest();
                 e.consume();
             }
@@ -665,8 +667,8 @@ public final class MainWindow {
         // would otherwise take Ctrl+Tab out of the table; Control on every platform, since Cmd+Tab
         // is macOS's own application switcher and never reaches the window.
         scene.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            boolean next = matches("view-next", e);
-            if (next || matches("view-previous", e)) {
+            boolean next = matches("view.next", e);
+            if (next || matches("view.previous", e)) {
                 show(next ? ViewSwitch.next(view) : ViewSwitch.previous(view));
                 e.consume();
             }
@@ -1670,7 +1672,7 @@ public final class MainWindow {
             searchPane.runSearch();
         } else if (action.equals("search-clear")) {
             // After the running search, if any, so the shot is of a tab that had rows.
-            searchPane.afterSearchForCapture(() -> command("search-clear").run().run());
+            searchPane.afterSearchForCapture(() -> command("search.clear").run().run());
         } else if (action.startsWith("search-filter:")) {
             // The results filter typed once the search has ended, '~' for a space.
             showSearch();
@@ -1953,12 +1955,14 @@ public final class MainWindow {
         } else if (action.startsWith("palette:")) {
             palette.show(offeredCommands());
             palette.setQueryForCapture(action.substring("palette:".length()));
-        } else if (action.equals("remove") || action.equals("remove-data")) {
+        } else if (List.of("torrent.remove", "torrent.removeWithData").contains(CommandRenames.current(action))) {
             // Its question is a modal showAndWait, which a capture's timeline may not open.
-            Platform.runLater(command(action).run());
+            Platform.runLater(command(CommandRenames.current(action)).run());
         } else {
+            // A command by its id, or by the id it had before the ids were dotted.
+            String id = CommandRenames.current(action);
             commands.stream()
-                    .filter(c -> c.id().equals(action))
+                    .filter(c -> c.id().equals(id))
                     .findFirst()
                     .ifPresentOrElse(c -> c.run().run(), () -> System.err.println("capture: no command " + action));
         }
@@ -3186,7 +3190,7 @@ public final class MainWindow {
         // The welcome's card says it already, with the link's name.
         if (welcome != null && welcome.isVisible()) return;
         // The offer is a key to press; with Add from Clipboard on none, there is nothing to offer.
-        String key = chordText("add-clipboard");
+        String key = chordText("file.addFromClipboard");
         if (key.isEmpty()) return;
         clipboardCandidate().ifPresent(text -> {
             if (text.equals(lastClipboardOffer)) return;
@@ -4041,7 +4045,7 @@ public final class MainWindow {
 
     /** Ctrl+Shift+G: the chooser, when the command is live and no Add dialog is up. */
     private void chooseCategoryByChord() {
-        if (currentDialog != null || !command("set-category").enabled().get()) return;
+        if (currentDialog != null || !command("torrent.setCategory").enabled().get()) return;
         chooseCategory();
     }
 
@@ -4555,7 +4559,8 @@ public final class MainWindow {
         return row == null ? null : row.torrent();
     }
     /** The Queue submenu's commands, top to bottom. */
-    private static final List<String> QUEUE_COMMANDS = List.of("queue-top", "queue-up", "queue-down", "queue-bottom");
+    private static final List<String> QUEUE_COMMANDS =
+            List.of("torrent.queue.top", "torrent.queue.up", "torrent.queue.down", "torrent.queue.bottom");
 
     private List<Command> buildCommands() {
         BooleanBinding selection = Bindings.isNotEmpty(table.getSelectionModel().getSelectedItems());
@@ -4581,201 +4586,227 @@ public final class MainWindow {
                 publicationMarks);
         List<Command> all = new ArrayList<>(List.of(
                 new Command(
-                        "new-version",
+                        "torrent.newVersion",
                         tr("command.newVersion"),
                         null,
-                        gate("new-version", published),
+                        gate("torrent.newVersion", published),
                         this::newVersion),
                 new Command(
-                        "copy-updatable-link",
+                        "torrent.copyUpdatableLink",
                         tr("command.copyUpdatableLink"),
                         null,
-                        gate("copy-updatable-link", published),
+                        gate("torrent.copyUpdatableLink", published),
                         this::copyUpdatableLink),
                 new Command(
-                        "create",
+                        "file.create",
                         tr("command.create"),
-                        Chords.of("create"),
-                        gate("create", always),
+                        Chords.of("file.create"),
+                        gate("file.create", always),
                         this::createTorrent),
-                new Command("add-file", tr("command.addFile"), Chords.of("add-file"), always, this::addTorrentFile),
+                new Command("file.open", tr("command.addFile"), Chords.of("file.open"), always, this::addTorrentFile),
                 new Command(
-                        "add-magnet", tr("command.addMagnet"), Chords.of("add-magnet"), always, this::addMagnetLink),
+                        "file.addMagnet",
+                        tr("command.addMagnet"),
+                        Chords.of("file.addMagnet"),
+                        always,
+                        this::addMagnetLink),
                 // The chord is a scene accelerator, not a menu one: Ctrl+V in a text field must paste.
                 new Command(
-                        "add-clipboard",
+                        "file.addFromClipboard",
                         tr("command.addClipboard"),
                         null,
-                        Chords.of("add-clipboard").getDisplayText(),
+                        Chords.of("file.addFromClipboard").getDisplayText(),
                         always,
                         this::addFromClipboard),
                 new Command(
-                        "pause-resume", tr("command.pauseResume"), null, tr("key.space"), selection, this::togglePause),
+                        "torrent.pauseResume",
+                        tr("command.pauseResume"),
+                        null,
+                        tr("key.space"),
+                        selection,
+                        this::togglePause),
                 new Command(
-                        "force-resume",
+                        "torrent.forceResume",
                         tr("command.forceResume"),
-                        Chords.of("force-resume"),
+                        Chords.of("torrent.forceResume"),
                         selection,
                         () -> onSelection(tr("actions.verb.forced"), (e, t) -> e.forceResume(t.id()))),
                 new Command(
-                        "recheck",
+                        "torrent.recheck",
                         tr("command.recheck"),
-                        Chords.of("recheck"),
+                        Chords.of("torrent.recheck"),
                         torrents,
                         () -> onTorrents(
                                 tr("actions.verb.rechecking"), torrentsSelected(), (e, t) -> e.recheck(t.id()))),
                 new Command(
-                        "reannounce",
+                        "torrent.reannounce",
                         tr("command.reannounce"),
-                        Chords.of("reannounce"),
+                        Chords.of("torrent.reannounce"),
                         torrents,
                         () -> onTorrents(
                                 tr("actions.verb.reannounced"), torrentsSelected(), (e, t) -> e.reannounce(t.id()))),
                 new Command(
-                        "sequential",
+                        "torrent.sequential",
                         tr("command.sequential"),
-                        Chords.of("sequential"),
-                        gate("sequential", torrents),
+                        Chords.of("torrent.sequential"),
+                        gate("torrent.sequential", torrents),
                         this::toggleSequential),
                 new Command(
-                        "super-seed",
+                        "torrent.superSeed",
                         tr("command.superSeed"),
                         null,
-                        gate("super-seed", torrents),
+                        gate("torrent.superSeed", torrents),
                         this::toggleSuperSeeding),
-                new Command("limits", tr("command.limits"), Chords.of("limits"), selection, this::editLimits),
+                new Command(
+                        "torrent.limits",
+                        tr("command.limits"),
+                        Chords.of("torrent.limits"),
+                        selection,
+                        this::editLimits),
                 // The four chords are also taken on the table itself (onTableChord): its own
                 // Ctrl+Shift+arrow bindings would consume them before the accelerators saw them.
                 new Command(
-                        "queue-top",
+                        "torrent.queue.top",
                         tr("command.queueTop"),
-                        Chords.of("queue-top"),
-                        gate("queue-top", torrents),
+                        Chords.of("torrent.queue.top"),
+                        gate("torrent.queue.top", torrents),
                         () -> queueMove(Engine.QueueMove.TOP)),
                 new Command(
-                        "queue-up",
+                        "torrent.queue.up",
                         tr("command.queueUp"),
-                        Chords.of("queue-up"),
-                        gate("queue-up", torrents),
+                        Chords.of("torrent.queue.up"),
+                        gate("torrent.queue.up", torrents),
                         () -> queueMove(Engine.QueueMove.UP)),
                 new Command(
-                        "queue-down",
+                        "torrent.queue.down",
                         tr("command.queueDown"),
-                        Chords.of("queue-down"),
-                        gate("queue-down", torrents),
+                        Chords.of("torrent.queue.down"),
+                        gate("torrent.queue.down", torrents),
                         () -> queueMove(Engine.QueueMove.DOWN)),
                 new Command(
-                        "queue-bottom",
+                        "torrent.queue.bottom",
                         tr("command.queueBottom"),
-                        Chords.of("queue-bottom"),
-                        gate("queue-bottom", torrents),
+                        Chords.of("torrent.queue.bottom"),
+                        gate("torrent.queue.bottom", torrents),
                         () -> queueMove(Engine.QueueMove.BOTTOM)),
                 new Command(
-                        "set-location",
+                        "torrent.setLocation",
                         tr("command.setLocation"),
-                        Chords.of("set-location"),
-                        gate("set-location", selection),
+                        Chords.of("torrent.setLocation"),
+                        gate("torrent.setLocation", selection),
                         this::setLocation),
                 new Command(
-                        "choose-files",
+                        "torrent.chooseFiles",
                         tr("command.chooseFiles"),
                         null,
                         filesToChoose,
                         () -> selectedTorrents().stream().findFirst().ifPresent(t -> chooseFiles(t.id()))),
                 new Command(
-                        "set-category",
+                        "torrent.setCategory",
                         tr("command.setCategory"),
-                        Chords.of("set-category"),
+                        Chords.of("torrent.setCategory"),
                         selection,
                         this::chooseCategory),
-                new Command("edit-tags", tr("command.editTags"), Chords.of("edit-tags"), selection, this::editTags),
-                new Command("manage-categories", tr("command.manageCategories"), null, always, () -> {
+                new Command(
+                        "torrent.editTags",
+                        tr("command.editTags"),
+                        Chords.of("torrent.editTags"),
+                        selection,
+                        this::editTags),
+                new Command("torrent.manageCategories", tr("command.manageCategories"), null, always, () -> {
                     settingsWindow.show(stage);
                     settingsWindow.selectPageForCapture("LABELS");
                 }),
                 new Command(
-                        "copy-name",
+                        "torrent.copyName",
                         tr("command.copyName"),
-                        Chords.of("copy-name"),
+                        Chords.of("torrent.copyName"),
                         selection,
                         () -> copyToClipboard("status.copied.name", Torrent::name)),
                 new Command(
-                        "copy-hash",
+                        "torrent.copyHash",
                         tr("command.copyHash"),
-                        Chords.of("copy-hash"),
+                        Chords.of("torrent.copyHash"),
                         torrents,
                         () -> copyToClipboard("status.copied.infoHash", torrentsSelected(), Torrent::id)),
                 new Command(
-                        "copy-magnet",
+                        "torrent.copyMagnet",
                         tr("command.copyMagnet"),
-                        Chords.of("copy-magnet"),
+                        Chords.of("torrent.copyMagnet"),
                         torrents,
                         this::copyMagnetLinks),
                 // F2 is handled on the table, like Space and Delete: a text field takes it too.
-                new Command("rename", tr("command.rename"), null, "F2", gate("rename", selection), this::renameTorrent),
                 new Command(
-                        "undo",
+                        "torrent.rename",
+                        tr("command.rename"),
+                        null,
+                        "F2",
+                        gate("torrent.rename", selection),
+                        this::renameTorrent),
+                new Command(
+                        "edit.undo",
                         tr("command.undo"),
                         null,
-                        Chords.of("undo").getDisplayText(),
+                        Chords.of("edit.undo").getDisplayText(),
                         canUndo,
                         this::undoNewest),
                 new Command(
-                        "export-torrent",
+                        "torrent.export",
                         tr("command.exportTorrent"),
-                        Chords.of("export-torrent"),
-                        gate("export-torrent", torrents),
+                        Chords.of("torrent.export"),
+                        gate("torrent.export", torrents),
                         this::exportTorrents),
                 new Command(
-                        "open-folder",
+                        "torrent.openFolder",
                         tr("command.openFolder"),
-                        Chords.of("open-folder"),
-                        gate("open-folder", selection),
+                        Chords.of("torrent.openFolder"),
+                        gate("torrent.openFolder", selection),
                         this::openFolder),
-                new Command("remove", tr("command.remove"), null, tr("key.delete"), selection, () -> remove(false)),
                 new Command(
-                        "remove-data",
+                        "torrent.remove", tr("command.remove"), null, tr("key.delete"), selection, () -> remove(false)),
+                new Command(
+                        "torrent.removeWithData",
                         tr("command.removeData"),
                         null,
                         tr("key.shiftDelete"),
                         selection,
                         () -> remove(true)),
                 new Command(
-                        "alt-speed",
+                        "speed.toggleAlternative",
                         tr("command.altSpeed"),
-                        Chords.of("alt-speed"),
+                        Chords.of("speed.toggleAlternative"),
                         always,
                         this::toggleAlternativeSpeed),
-                new Command("quit", tr("menu.file.quit"), Chords.of("quit"), always, this::quit),
-                new Command("check-updates", tr("command.checkUpdates"), null, always, this::checkForUpdatesNow),
-                new Command("about", tr("command.about", AppInfo.NAME), null, always, this::showAbout),
+                new Command("app.quit", tr("menu.file.quit"), Chords.of("app.quit"), always, this::quit),
+                new Command("help.checkForUpdates", tr("command.checkUpdates"), null, always, this::checkForUpdatesNow),
+                new Command("help.about", tr("command.about", AppInfo.NAME), null, always, this::showAbout),
                 new Command("help.pauta", tr("command.pauta"), null, always, this::showPauta),
                 new Command(
-                        "settings",
+                        "app.settings",
                         tr("command.settings"),
-                        Chords.of("settings"),
+                        Chords.of("app.settings"),
                         always,
                         () -> settingsWindow.show(stage)),
-                new Command("switch-profile", tr("command.switchProfile"), null, always, this::chooseProfile),
+                new Command("engine.switchProfile", tr("command.switchProfile"), null, always, this::chooseProfile),
                 new Command(
-                        "import-from-client",
+                        "file.importFromClient",
                         tr("command.importFromClient"),
                         null,
-                        gate("import-from-client", always),
+                        gate("file.importFromClient", always),
                         this::importFromClient),
-                new Command("retry-engine", tr("command.retryEngine"), null, engineDown, () -> startEngine(profile)),
-                new Command("search", tr("command.search"), Chords.of("search"), always, this::showSearch),
+                new Command("engine.retry", tr("command.retryEngine"), null, engineDown, () -> startEngine(profile)),
+                new Command("view.search", tr("command.search"), Chords.of("view.search"), always, this::showSearch),
                 new Command(
-                        "search-clear",
+                        "search.clear",
                         tr("command.searchClear"),
                         null,
                         tr("dialog.common.key.esc"),
                         searchPane.clearableProperty(),
                         this::clearSearch),
-                new Command("rss", tr("command.rss"), Chords.of("rss"), always, this::showRss),
-                new Command("rss-run-rules", tr("command.rssRunRules"), null, always, rss::runRulesNow),
+                new Command("view.rss", tr("command.rss"), Chords.of("view.rss"), always, this::showRss),
+                new Command("rss.runRules", tr("command.rssRunRules"), null, always, rss::runRulesNow),
                 new Command(
-                        "transfers",
+                        "view.transfers",
                         tr("command.transfers"),
                         null,
                         tr("dialog.common.key.esc"),
@@ -4784,96 +4815,109 @@ public final class MainWindow {
                 // The cycling chords are a scene filter, not accelerators: Ctrl+Tab is focus
                 // traversal's key, and an accelerator would lose it to the focused control.
                 new Command(
-                        "view-next",
+                        "view.next",
                         tr("command.viewNext"),
                         null,
-                        Chords.of("view-next").getDisplayText(),
+                        Chords.of("view.next").getDisplayText(),
                         always,
                         () -> show(ViewSwitch.next(view))),
                 new Command(
-                        "view-previous",
+                        "view.previous",
                         tr("command.viewPrevious"),
                         null,
-                        Chords.of("view-previous").getDisplayText(),
+                        Chords.of("view.previous").getDisplayText(),
                         always,
                         () -> show(ViewSwitch.previous(view))),
                 new Command(
-                        "filter",
+                        "filter.focus",
                         tr("command.filter"),
                         null,
-                        Chords.of("filter").getDisplayText(),
+                        Chords.of("filter.focus").getDisplayText(),
                         always,
                         this::focusFilter),
                 new Command(
-                        "save-view", tr("command.saveView"), Chords.of("save-view"), filterSaveable, this::saveView),
+                        "filter.saveView",
+                        tr("command.saveView"),
+                        Chords.of("filter.saveView"),
+                        filterSaveable,
+                        this::saveView),
                 new Command(
-                        "toggle-density",
+                        "view.toggleDensity",
                         tr("command.toggleDensity"),
                         null,
                         always,
                         () -> chooseDensity(density.other())),
                 new Command(
-                        "select-all",
+                        "edit.selectAll",
                         tr("command.selectAll"),
                         null,
-                        Chords.of("select-all").getDisplayText(),
+                        Chords.of("edit.selectAll").getDisplayText(),
                         always,
                         () -> table.getSelectionModel().selectAll()),
+                // Its chord is the scene's (palette.show in sceneActions), like the logs' below.
                 new Command(
-                        "event-log",
+                        "palette.show",
+                        tr("menu.view.commandPalette").replace("…", ""),
+                        null,
+                        Chords.of("palette.show").getDisplayText(),
+                        always,
+                        () -> palette.show(offeredCommands())),
+                new Command(
+                        "view.eventLog",
                         tr("command.eventLog"),
                         null,
-                        Chords.of("event-log").getDisplayText(),
+                        Chords.of("view.eventLog").getDisplayText(),
                         always,
                         () -> logWindow.show()),
                 new Command(
-                        "statistics",
+                        "view.statistics",
                         tr("command.statistics"),
                         null,
-                        Chords.of("statistics").getDisplayText(),
+                        Chords.of("view.statistics").getDisplayText(),
                         always,
                         () -> statsWindow.show()),
                 new Command(
-                        "message-log",
+                        "view.messageLog",
                         tr("command.messageLog"),
                         null,
-                        Chords.of("message-log").getDisplayText(),
+                        Chords.of("view.messageLog").getDisplayText(),
                         always,
                         () -> messagePopup.toggle()),
-                new Command("debug-log", tr("command.debugLog"), null, always, this::showDebugLog),
-                new Command("report-problem", tr("command.reportProblem"), null, always, this::showReportProblem),
+                new Command("view.debugLog", tr("command.debugLog"), null, always, this::showDebugLog),
+                new Command("help.reportProblem", tr("command.reportProblem"), null, always, this::showReportProblem),
                 new Command(
-                        "toggle-toolbar",
+                        "view.toggleToolbar",
                         tr("command.toggleToolbar"),
                         null,
                         always,
                         () -> toolbar.setVisible(!toolbar.isVisible())),
                 new Command(
-                        "toggle-sidebar",
+                        "tool.sidebar",
                         tr("command.toggleSidebar"),
-                        Chords.of("toggle-sidebar"),
+                        Chords.of("tool.sidebar"),
                         always,
                         () -> setSidebarVisible(!sidebar.isVisible())),
                 new Command(
-                        "focus-sidebar",
+                        "view.focusSidebar",
                         tr("command.focusSidebar"),
-                        Chords.of("focus-sidebar"),
+                        Chords.of("view.focusSidebar"),
                         always,
                         this::focusSidebar),
-                new Command("sidebar-side", tr("command.sidebarSide"), null, always, this::switchSidebarSide),
+                new Command("view.sidebarSide", tr("command.sidebarSide"), null, always, this::switchSidebarSide),
                 new Command(
-                        "toggle-detail",
+                        "tool.detail",
                         tr("command.toggleDetail"),
-                        Chords.of("toggle-detail"),
+                        Chords.of("tool.detail"),
                         always,
                         this::toggleDetail),
-                new Command("detail-side", tr("command.detailSide"), null, always, this::switchDetailSide),
-                new Command("toggle-simple", tr("command.toggleSimple"), null, always, this::toggleSimple)));
+                new Command("view.detailSide", tr("command.detailSide"), null, always, this::switchDetailSide),
+                new Command("view.toggleSimple", tr("command.toggleSimple"), null, always, this::toggleSimple)));
         // One "Show: …" per status, and Show: All, so a filter is picked without the mouse.
-        all.add(new Command("show-all", tr("command.showAll"), null, always, () -> chooseFilter(SidebarFilter.ALL)));
+        all.add(new Command(
+                "filter.show.all", tr("command.showAll"), null, always, () -> chooseFilter(SidebarFilter.ALL)));
         for (SidebarStatus status : SidebarStatus.values()) {
             all.add(new Command(
-                    "show-" + status.key(),
+                    "filter.show." + status.key(),
                     tr("command.show", status.title()),
                     null,
                     always,
@@ -4892,6 +4936,11 @@ public final class MainWindow {
     /** Whether a scene chord's action may run: anything but a command Simple mode leaves out. */
     private boolean simpleAllows(String id) {
         return SimpleMode.keeps(id, simpleOn.get()) || baseCommands.stream().noneMatch(c -> c.id().equals(id));
+    }
+
+    /** Every registered command's id, in the registry's order: the test's. */
+    List<String> commandIds() {
+        return commands.stream().map(Command::id).toList();
     }
 
     /** The palette's commands: the ones this engine can run and the mode offers. */
@@ -4913,23 +4962,23 @@ public final class MainWindow {
         // Settings alone at the right end, as Editora keeps it, Simple mode's switch beside it in
         // either mode, so the way back is one click. Search and RSS have no buttons: the view strip
         // right under the toolbar already switches to them.
-        simpleButton = toolButton("toggle-simple", Icons.simpleMode());
+        simpleButton = toolButton("view.toggleSimple", Icons.simpleMode());
         toolbar = new ToolBar(
-                toolButton("create", Icons.newFile()),
-                toolButton("add-file", Icons.open()),
-                toolButton("add-magnet", Icons.magnet()),
+                toolButton("file.create", Icons.newFile()),
+                toolButton("file.open", Icons.open()),
+                toolButton("file.addMagnet", Icons.magnet()),
                 new Separator(),
-                toolButton("pause-resume", Icons.pause()),
-                toolButton("force-resume", Icons.forceRun()),
-                toolButton("recheck", Icons.refresh()),
-                toolButton("remove", Icons.trash()),
+                toolButton("torrent.pauseResume", Icons.pause()),
+                toolButton("torrent.forceResume", Icons.forceRun()),
+                toolButton("torrent.recheck", Icons.refresh()),
+                toolButton("torrent.remove", Icons.trash()),
                 new Separator(),
-                toolButton("filter", Icons.find()),
-                toolButton("event-log", Icons.history()),
+                toolButton("filter.focus", Icons.find()),
+                toolButton("view.eventLog", Icons.history()),
                 paletteButton,
                 spacer,
                 simpleButton,
-                toolButton("settings", Icons.settings()));
+                toolButton("app.settings", Icons.settings()));
         toolbar.getStyleClass().add("main-toolbar");
         toolbar.setVisible(settings.toolbar());
         toolbar.managedProperty().bind(toolbar.visibleProperty());
@@ -5105,77 +5154,79 @@ public final class MainWindow {
         if (e.getCode() == KeyCode.ESCAPE) {
             if (escapeOnList()) e.consume();
         } else if (e.getCode() == KeyCode.SPACE) {
-            command("pause-resume").run().run();
+            command("torrent.pauseResume").run().run();
             e.consume();
         } else if (e.getCode() == KeyCode.F2 && !e.isShortcutDown() && !e.isAltDown()) {
             // Behind its capability, unlike Space: a daemon has no name of its own to give.
-            Command rename = command("rename");
+            Command rename = command("torrent.rename");
             if (rename.enabled().get()) rename.run().run();
             e.consume();
         } else if (e.getCode() == KeyCode.DELETE || e.getCode() == KeyCode.BACK_SPACE) {
-            command(e.isShiftDown() ? "remove-data" : "remove").run().run();
+            command(e.isShiftDown() ? "torrent.removeWithData" : "torrent.remove")
+                    .run()
+                    .run();
             e.consume();
         }
     }
 
     @Initializer // from the constructor
     private MenuBar buildMenuBar() {
-        MenuItem addTorrent = menuItem("add-file");
-        MenuItem addMagnet = menuItem("add-magnet");
-        MenuItem addClipboard = menuItem("add-clipboard");
+        MenuItem addTorrent = menuItem("file.open");
+        MenuItem addMagnet = menuItem("file.addMagnet");
+        MenuItem addClipboard = menuItem("file.addFromClipboard");
 
-        MenuItem quit = menuItem("quit");
+        MenuItem quit = menuItem("app.quit");
 
         Menu file = new Menu(tr("menu.file"));
         file.getItems()
                 .addAll(
-                        menuItem("create"),
+                        menuItem("file.create"),
                         new SeparatorMenuItem(),
                         addTorrent,
                         addMagnet,
                         addClipboard,
                         new SeparatorMenuItem(),
-                        menuItem("import-from-client"),
+                        menuItem("file.importFromClient"),
                         new SeparatorMenuItem(),
-                        menuItem("rss-run-rules"),
-                        menuItem("settings"),
-                        menuItem("switch-profile"),
+                        menuItem("rss.runRules"),
+                        menuItem("app.settings"),
+                        menuItem("engine.switchProfile"),
                         new SeparatorMenuItem(),
                         quit);
 
         Menu torrent = new Menu(tr("menu.torrent"));
-        torrent.getItems().addAll(menuItem("undo"), new SeparatorMenuItem());
+        torrent.getItems().addAll(menuItem("edit.undo"), new SeparatorMenuItem());
         torrent.getItems().addAll(torrentItems());
 
         paletteItem = new MenuItem(tr("menu.view.commandPalette"));
         paletteItem.setGraphic(menuIcon(Icons.palette()));
-        paletteItem.setAccelerator(chord("palette"));
-        chordItems.put("palette", paletteItem);
+        paletteItem.setAccelerator(chord("palette.show"));
+        chordItems.put("palette.show", paletteItem);
         paletteItem.setOnAction(e -> palette.show(offeredCommands()));
         CheckMenuItem toolbarItem = new CheckMenuItem(tr("menu.view.toolbar"));
         toolbarItem.setGraphic(menuIcon(Icons.toolbar()));
         toolbarItem.selectedProperty().bindBidirectional(toolbar.visibleProperty());
         CheckMenuItem sidebarItem = new CheckMenuItem(tr("menu.view.sidebar"));
         sidebarItem.setGraphic(menuIcon(Icons.sidebar()));
-        sidebarItem.setAccelerator(chord("toggle-sidebar"));
-        chordItems.put("toggle-sidebar", sidebarItem);
+        sidebarItem.setAccelerator(chord("tool.sidebar"));
+        chordItems.put("tool.sidebar", sidebarItem);
         sidebarItem.selectedProperty().bindBidirectional(sidebar.visibleProperty());
         sidebarRightItem = new CheckMenuItem(tr("menu.view.sidebarRight"));
         sidebarRightItem.setSelected(SidebarPlace.of(true, settings.sidebarSide()) == SidebarPlace.RIGHT);
         sidebarRightItem.setOnAction(e -> switchSidebarSide());
         detailItem = new CheckMenuItem(tr("menu.view.detail"));
         detailItem.setGraphic(menuIcon(Icons.detailPane()));
-        detailItem.setAccelerator(chord("toggle-detail"));
-        chordItems.put("toggle-detail", detailItem);
+        detailItem.setAccelerator(chord("tool.detail"));
+        chordItems.put("tool.detail", detailItem);
         detailItem.setSelected(detailPlace.shown());
         detailItem.setOnAction(e -> toggleDetail());
         // Checked while the alternative limits are in force, by hand or by the schedule; the
         // command flips the manual switch, as a click on the status bar's toggle does.
-        Command altSpeed = command("alt-speed");
+        Command altSpeed = command("speed.toggleAlternative");
         altSpeedItem = new CheckMenuItem(altSpeed.label());
-        altSpeedItem.setGraphic(menuIcon(Icons.forCommand("alt-speed")));
+        altSpeedItem.setGraphic(menuIcon(Icons.forCommand("speed.toggleAlternative")));
         altSpeedItem.setAccelerator(altSpeed.accelerator());
-        chordItems.put("alt-speed", altSpeedItem);
+        chordItems.put("speed.toggleAlternative", altSpeedItem);
         altSpeedItem.setOnAction(e -> {
             altSpeedItem.setSelected(altSpeedOn);
             altSpeed.run().run();
@@ -5188,7 +5239,7 @@ public final class MainWindow {
         // so whoever entered it from here finds the way out here.
         simpleItem = new CheckMenuItem(tr("menu.view.simple"));
         simpleItem.setGraphic(menuIcon(Icons.simpleMode()));
-        chordItems.put("toggle-simple", simpleItem);
+        chordItems.put("view.toggleSimple", simpleItem);
         simpleItem.setSelected(simpleOn.get());
         simpleItem.setOnAction(e -> toggleSimple());
         fullOnlyItems.addAll(List.of(sidebarItem, sidebarRightItem, detailBottomItem));
@@ -5205,11 +5256,11 @@ public final class MainWindow {
         Menu view = new Menu(tr("menu.view"));
         view.getItems()
                 .addAll(
-                        menuItem("transfers"),
-                        menuItem("search"),
-                        menuItem("rss"),
-                        menuItem("view-next"),
-                        menuItem("view-previous"),
+                        menuItem("view.transfers"),
+                        menuItem("view.search"),
+                        menuItem("view.rss"),
+                        menuItem("view.next"),
+                        menuItem("view.previous"),
                         new SeparatorMenuItem(),
                         toolbarItem,
                         sidebarItem,
@@ -5223,14 +5274,14 @@ public final class MainWindow {
                         new SeparatorMenuItem(),
                         altSpeedItem,
                         new SeparatorMenuItem(),
-                        menuItem("filter"),
-                        menuItem("save-view"),
-                        menuItem("focus-sidebar"),
-                        menuItem("select-all"),
-                        menuItem("event-log"),
-                        menuItem("statistics"),
-                        menuItem("message-log"),
-                        menuItem("debug-log"),
+                        menuItem("filter.focus"),
+                        menuItem("filter.saveView"),
+                        menuItem("view.focusSidebar"),
+                        menuItem("edit.selectAll"),
+                        menuItem("view.eventLog"),
+                        menuItem("view.statistics"),
+                        menuItem("view.messageLog"),
+                        menuItem("view.debugLog"),
                         paletteItem);
 
         // The two update items exist from the start and show only once a release is known, so the
@@ -5244,13 +5295,13 @@ public final class MainWindow {
         Menu help = new Menu(tr("menu.help"));
         help.getItems()
                 .addAll(
-                        menuItem("check-updates"),
+                        menuItem("help.checkForUpdates"),
                         downloadUpdateItem,
                         skipUpdateItem,
                         new SeparatorMenuItem(),
-                        menuItem("report-problem"),
+                        menuItem("help.reportProblem"),
                         menuItem("help.pauta"),
-                        menuItem("about"));
+                        menuItem("help.about"));
 
         MenuBar bar = new MenuBar(file, torrent, view, help);
         bar.setUseSystemMenuBar(true);
@@ -5262,35 +5313,35 @@ public final class MainWindow {
     private List<MenuItem> torrentItems() {
         List<MenuItem> items = new ArrayList<>();
         for (String id : List.of(
-                "pause-resume",
-                "force-resume",
-                "recheck",
-                "reannounce",
-                "sequential",
-                "super-seed",
-                "limits",
-                "rename")) {
+                "torrent.pauseResume",
+                "torrent.forceResume",
+                "torrent.recheck",
+                "torrent.reannounce",
+                "torrent.sequential",
+                "torrent.superSeed",
+                "torrent.limits",
+                "torrent.rename")) {
             items.add(menuItem(id));
         }
         items.add(queueMenu());
-        items.add(menuItem("set-location"));
-        items.add(menuItem("choose-files"));
+        items.add(menuItem("torrent.setLocation"));
+        items.add(menuItem("torrent.chooseFiles"));
         items.add(new SeparatorMenuItem());
         items.add(categoryMenu());
-        items.add(menuItem("edit-tags"));
+        items.add(menuItem("torrent.editTags"));
         items.add(new SeparatorMenuItem());
         for (String id : List.of(
-                "copy-name",
-                "copy-hash",
-                "copy-magnet",
-                "copy-updatable-link",
-                "export-torrent",
-                "new-version",
-                "open-folder")) {
+                "torrent.copyName",
+                "torrent.copyHash",
+                "torrent.copyMagnet",
+                "torrent.copyUpdatableLink",
+                "torrent.export",
+                "torrent.newVersion",
+                "torrent.openFolder")) {
             items.add(menuItem(id));
         }
         items.add(new SeparatorMenuItem());
-        for (String id : List.of("remove", "remove-data")) items.add(menuItem(id));
+        for (String id : List.of("torrent.remove", "torrent.removeWithData")) items.add(menuItem(id));
         return items;
     }
 
@@ -5299,7 +5350,7 @@ public final class MainWindow {
         Menu menu = new Menu(tr("menu.torrent.queue"));
         menu.setGraphic(menuIcon(Icons.forCommand("queue")));
         for (String id : QUEUE_COMMANDS) menu.getItems().add(menuItem(id));
-        menu.disableProperty().bind(Bindings.not(command("queue-top").enabled()));
+        menu.disableProperty().bind(Bindings.not(command("torrent.queue.top").enabled()));
         menu.visibleProperty().bind(menu.getItems().get(0).visibleProperty());
         return menu;
     }
@@ -5310,9 +5361,9 @@ public final class MainWindow {
      */
     private Menu categoryMenu() {
         Menu menu = new Menu(tr("menu.torrent.setCategory"));
-        menu.setGraphic(menuIcon(Icons.forCommand("set-category")));
+        menu.setGraphic(menuIcon(Icons.forCommand("torrent.setCategory")));
         fullOnlyItems.add(menu);
-        menu.disableProperty().bind(Bindings.not(command("set-category").enabled()));
+        menu.disableProperty().bind(Bindings.not(command("torrent.setCategory").enabled()));
         menu.setOnShowing(e -> {
             List<Torrent> selected = selectedTorrents();
             List<MenuItem> items = new ArrayList<>();
@@ -5798,7 +5849,7 @@ public final class MainWindow {
         HBox.setHgrow(filter, Priority.ALWAYS);
         // The box the redesign draws: a lens, the field with no chrome of its own, and the chord as
         // a key badge, read from the same chord the command and the menu use.
-        Label badge = new Label(Chords.of("filter").getDisplayText());
+        Label badge = new Label(Chords.of("filter.focus").getDisplayText());
         badge.getStyleClass().add("key-badge");
         badge.managedProperty().bind(badge.visibleProperty());
         filterBadge = badge;
@@ -6098,7 +6149,7 @@ public final class MainWindow {
     }
 
     private String paletteButtonName() {
-        String chord = chordText("palette");
+        String chord = chordText("palette.show");
         return chord.isEmpty() ? tr("menu.view.commandPalette").replace("…", "") : tr("toolbar.palette.tooltip", chord);
     }
 
@@ -6112,24 +6163,24 @@ public final class MainWindow {
      */
     private Map<String, Runnable> sceneActions() {
         Map<String, Runnable> actions = new java.util.LinkedHashMap<>();
-        actions.put("filter-find", this::focusFilter);
-        actions.put("filter", this::focusFilter);
-        actions.put("palette", () -> palette.show(offeredCommands()));
-        actions.put("event-log", logWindow::show);
-        actions.put("statistics", statsWindow::show);
-        actions.put("message-log", messagePopup::toggle);
-        actions.put("add-clipboard", this::addFromClipboard);
-        actions.put("set-category", this::chooseCategoryByChord);
+        actions.put("filter.find", this::focusFilter);
+        actions.put("filter.focus", this::focusFilter);
+        actions.put("palette.show", () -> palette.show(offeredCommands()));
+        actions.put("view.eventLog", logWindow::show);
+        actions.put("view.statistics", statsWindow::show);
+        actions.put("view.messageLog", messagePopup::toggle);
+        actions.put("file.addFromClipboard", this::addFromClipboard);
+        actions.put("torrent.setCategory", this::chooseCategoryByChord);
         for (View v : View.values()) actions.put(Chords.viewName(v), () -> show(v));
         return actions;
     }
 
     /** The chords the scene's key filters read for themselves ({@link #matches}): they never enter a text field. */
     private static boolean byFilter(String id) {
-        return id.equals("undo")
-                || id.equals("view-next")
-                || id.equals("view-previous")
-                || id.startsWith("saved-view-");
+        return id.equals("edit.undo")
+                || id.equals("view.next")
+                || id.equals("view.previous")
+                || id.startsWith("filter.savedView.");
     }
 
     /** The chord {@code id} is on now, or null for none. */
@@ -6202,10 +6253,11 @@ public final class MainWindow {
     /** What the Keyboard page calls a table entry: the command's label, or the entry's own words. */
     private String keyLabel(String id) {
         for (Command c : baseCommands) if (c.id().equals(id)) return c.label();
-        if (id.equals("palette")) return tr("menu.view.commandPalette").replace("…", "");
-        if (id.equals("filter-find")) return tr("settings.keys.filterFind");
+        if (id.equals("palette.show")) return tr("menu.view.commandPalette").replace("…", "");
+        if (id.equals("filter.find")) return tr("settings.keys.filterFind");
         for (View v : View.values()) if (id.equals(Chords.viewName(v))) return tr("settings.keys.view", v.label());
-        if (id.startsWith("saved-view-")) return tr("settings.keys.savedView", id.substring("saved-view-".length()));
+        if (id.startsWith("filter.savedView."))
+            return tr("settings.keys.savedView", id.substring("filter.savedView.".length()));
         return id;
     }
 
@@ -6265,9 +6317,9 @@ public final class MainWindow {
 
         commandButtons.forEach((id, button) -> Icons.name(button, toolName(command(id))));
         if (paletteButton != null) Icons.name(paletteButton, paletteButtonName());
-        palette.setOpenerChord(chordText("palette"));
+        palette.setOpenerChord(chordText("palette.show"));
         viewStrip.showChords(v -> chordText(Chords.viewName(v)));
-        filterBadge.setText(chordText("filter"));
+        filterBadge.setText(chordText("filter.focus"));
         filterBadge.setVisible(!filterBadge.getText().isEmpty());
         undoOffer.setText(undoOfferText());
         detail.setCommands(
@@ -6275,7 +6327,7 @@ public final class MainWindow {
         if (welcome != null) {
             welcome.showChords(
                     WELCOME_KEYS.stream().map(k -> command(k.getKey()).hint()).toList(),
-                    command("add-clipboard").hint());
+                    command("file.addFromClipboard").hint());
         }
     }
 
@@ -6287,8 +6339,8 @@ public final class MainWindow {
 
     /** The status bar's Undo, with its chord while it has one. */
     private String undoOfferText() {
-        String chord = chordText("undo");
-        return chord.isEmpty() ? command("undo").label() : tr("status.undo.offer", chord);
+        String chord = chordText("edit.undo");
+        return chord.isEmpty() ? command("edit.undo").label() : tr("status.undo.offer", chord);
     }
 
     /**
@@ -6582,10 +6634,10 @@ public final class MainWindow {
 
     /** The welcome's four keys: the command, and what the welcome says it does. */
     private static final List<Map.Entry<String, String>> WELCOME_KEYS = List.of(
-            Map.entry("add-file", "welcome.key.open"),
-            Map.entry("add-clipboard", "welcome.key.clipboard"),
-            Map.entry("filter", "welcome.key.omnibox"),
-            Map.entry("settings", "welcome.key.settings"));
+            Map.entry("file.open", "welcome.key.open"),
+            Map.entry("file.addFromClipboard", "welcome.key.clipboard"),
+            Map.entry("filter.focus", "welcome.key.omnibox"),
+            Map.entry("app.settings", "welcome.key.settings"));
 
     private Welcome buildWelcome() {
         List<Welcome.Key> keys = new ArrayList<>();
@@ -6594,7 +6646,7 @@ public final class MainWindow {
             keys.add(new Welcome.Key(c.hint(), tr(k.getValue()), c.run()));
         }
         Welcome w = new Welcome(
-                keys, this::addFromClipboard, command("add-clipboard").hint(), this::changeDownloadFolder);
+                keys, this::addFromClipboard, command("file.addFromClipboard").hint(), this::changeDownloadFolder);
         showDownloadFolder(w);
         return w;
     }
@@ -6656,7 +6708,7 @@ public final class MainWindow {
             settingsWindow.selectPageForCapture("Sync");
         });
         // The alternative-speed toggle: a click flips the manual switch; the schedule shows too.
-        altSpeedToggle.getStyleClass().add("alt-speed");
+        altSpeedToggle.getStyleClass().add("speed.toggleAlternative");
         altSpeedToggle.setText(tr("status.altSpeed", com.torrenta.session.SpeedMode.Reason.NONE.pill()));
         altSpeedToggle.setOnMouseClicked(e -> toggleAlternativeSpeed());
         // The status text is the door to its own history: a click shows what scrolled past.

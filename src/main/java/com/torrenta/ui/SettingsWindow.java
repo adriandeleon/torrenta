@@ -2038,7 +2038,8 @@ final class SettingsWindow {
         for (String part : spec.split(";")) {
             int colon = part.indexOf(':');
             if (colon < 0) continue;
-            KeyRow row = keyRows.get(part.substring(0, colon).trim());
+            KeyRow row = keyRows.get(com.torrenta.store.CommandRenames.current(
+                    part.substring(0, colon).trim()));
             if (row == null) {
                 out.append(part, 0, colon).append("=no such row; ");
                 continue;
