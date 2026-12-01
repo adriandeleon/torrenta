@@ -25,6 +25,44 @@ class SettingsTest {
         assertEquals(Settings.defaultDownloadDir(), settings.downloadDir());
     }
 
+    /**
+     * A hand edit with a broken escape used to throw out of load() in App.main, before the window,
+     * and the app never started. Now the defaults load and the file is kept for the person.
+     */
+    @Test
+    void aMalformedEscapeNoLongerStopsTheStartAndTheFileIsKept(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("settings.properties");
+        String text = "download.dir=/data\nui.theme=\\u12\n";
+        Files.writeString(file, text);
+        Settings settings = new Settings(file);
+
+        settings.load();
+
+        assertEquals(Settings.defaultDownloadDir(), settings.downloadDir());
+        assertEquals(text, Files.readString(ConfigBackup.backupOf(file)));
+    }
+
+    /** Off the caller's thread (the FX thread, a keystroke at a time), and all there after a flush. */
+    @Test
+    void aQuietSaveIsWrittenByItsOwnThreadAndFlushWaitsForIt(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("settings.properties");
+        Settings settings = new Settings(file);
+        java.util.concurrent.atomic.AtomicReference<String> savedOn =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        settings.setOnSaved(() -> savedOn.set(Thread.currentThread().getName()));
+
+        for (int i = 0; i < 50; i++) {
+            settings.set(Settings.CONN_PORT, String.valueOf(50000 + i));
+            settings.saveLater();
+        }
+        settings.flush();
+
+        Settings again = new Settings(file);
+        again.load();
+        assertEquals("50049", again.get(Settings.CONN_PORT, ""));
+        assertEquals("settings-write", savedOn.get());
+    }
+
     @Test
     void roundTrip(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("cfg").resolve(Settings.FILE_NAME);

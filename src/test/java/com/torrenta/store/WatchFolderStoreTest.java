@@ -71,4 +71,16 @@ class WatchFolderStoreTest {
         assertThrows(IOException.class, () -> WatchFolderStore.parse("{}"));
         assertThrows(IOException.class, () -> WatchFolderStore.parse("[{"));
     }
+
+    @Test
+    void aFileThatWillNotParseLoadsEmptyAndIsKept(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("watch-folders.json");
+        Files.writeString(file, "{ not json");
+        WatchFolderStore store = new WatchFolderStore(dir);
+
+        store.load();
+
+        assertTrue(store.entries().isEmpty());
+        assertEquals("{ not json", Files.readString(ConfigBackup.backupOf(file)));
+    }
 }

@@ -389,7 +389,7 @@ final class SettingsSync {
     private void saveOwn() {
         applying = true;
         try {
-            settings.saveQuietly();
+            settings.saveLater();
         } finally {
             // The save's listener reaches markDirty through runLater; clear the flag behind it.
             Platform.runLater(() -> applying = false);
@@ -411,7 +411,7 @@ final class SettingsSync {
                 applying = true;
                 try {
                     settings.replaceSynced(merged);
-                    settings.saveQuietly();
+                    settings.saveLater();
                     host.settingsApplied();
                 } finally {
                     Platform.runLater(() -> applying = false);

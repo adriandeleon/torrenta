@@ -120,7 +120,18 @@ public final class Fx {
             for (Window window : List.copyOf(Window.getWindows())) window.hide();
         });
         pulse();
+        // The windows save off the FX thread (Settings.saveLater): every write lands before JUnit
+        // deletes the test's folder, which a late one made fail ("Failed to delete temp directory").
+        List<Settings> made;
+        synchronized (QUIET) {
+            made = List.copyOf(QUIET);
+            QUIET.clear();
+        }
+        made.forEach(Settings::flush);
     }
+
+    /** Every {@link #quietSettings} of the test running, flushed by {@link #closeAll}. */
+    private static final List<Settings> QUIET = new java.util.ArrayList<>();
 
     /**
      * Settings in {@code dir} with everything that reaches outside the test off: no update check
@@ -135,6 +146,9 @@ public final class Fx {
         settings.setOsBadge(false);
         settings.setOsHandler(false);
         settings.saveQuietly();
+        synchronized (QUIET) {
+            QUIET.add(settings);
+        }
         return settings;
     }
 }

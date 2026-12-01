@@ -550,7 +550,7 @@ final class CreateDialog {
         }
         if (target.getParent() != null) settings.setCreateLastDir(target.getParent());
         settings.setCreateDefaultTrackers(trackers.getText());
-        settings.saveQuietly();
+        settings.saveLater();
         start(path, target);
     }
 

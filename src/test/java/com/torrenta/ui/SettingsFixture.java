@@ -187,6 +187,7 @@ final class SettingsFixture {
     /** The settings file's entries as saved, comments left out. */
     Map<String, String> saved() {
         Map<String, String> out = new TreeMap<>();
+        settings.flush(); // saves are written off the FX thread
         try {
             Path file = dir.resolve(Settings.FILE_NAME);
             if (!Files.exists(file)) return out;

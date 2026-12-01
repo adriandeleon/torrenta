@@ -189,6 +189,7 @@ class SessionBackendTest {
         ShareLimit own = new ShareLimit(2.0, 60, ShareLimit.Action.PAUSE);
         backend.setShareOverride(MOVING, own);
         assertEquals(own, backend.ownShare(MOVING).orElseThrow());
+        settings.flush(); // saved off the caller's thread
         assertTrue(Files.readString(dir.resolve(Settings.FILE_NAME)).contains(MOVING), "saved");
         assertEquals(session.shareLimitFor(t), backend.share(t));
         assertFalse(backend.alternativeInForce());
@@ -204,6 +205,7 @@ class SessionBackendTest {
         settings.set(Settings.WEBAPI_PORT, "8181");
         backend.settingsChanged();
         assertEquals(1, told.get());
+        settings.flush(); // saved off the caller's thread
         assertTrue(Files.readString(dir.resolve(Settings.FILE_NAME)).contains("8181"));
 
         backend.setOnSettingsChanged(null);

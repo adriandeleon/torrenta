@@ -468,6 +468,9 @@
                                 <arg>-XDcompilePolicy=simple</arg>
                                 <arg>--should-stop=ifError=FLOW</arg>
                                 <arg>-Xplugin:ErrorProne -XepDisableAllChecks -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:JSpecifyMode=true</arg>
+                                <!-- ui.MacQuit takes over Glass's quit action (macOS's own Quit). -->
+                                <arg>--add-exports</arg>
+                                <arg>javafx.graphics/com.sun.glass.ui=com.torrenta</arg>
                             </compilerArgs>
                             <annotationProcessorPaths>
                                 <path>
@@ -495,6 +498,8 @@
                                 <arg>jdk.httpserver</arg>
                                 <arg>--add-reads</arg>
                                 <arg>com.torrenta=jdk.httpserver</arg>
+                                <arg>--add-exports</arg>
+                                <arg>javafx.graphics/com.sun.glass.ui=com.torrenta</arg>
                             </compilerArgs>
                         </configuration>
                     </execution>
@@ -545,6 +550,8 @@
                              ALL-UNNAMED covers the jars this plugin puts on the classpath.
                              com.torrenta reads a piece libtorrent hands over by address (FFM). -->
                         <option>--enable-native-access=com.torrenta,javafx.graphics,libtorrent4j,ALL-UNNAMED</option>
+                        <!-- ui.MacQuit: macOS's own Quit through the window's quit method. -->
+                        <option>--add-exports=javafx.graphics/com.sun.glass.ui=com.torrenta</option>
                         <option>-Dprism.order=${prism.pipeline}</option>
                     </options>
                     <launcher>torrenta</launcher>
@@ -803,6 +810,7 @@
                                     </appContentPaths>
                                     <javaOptions>
                                         <javaOption>--enable-native-access=com.torrenta,javafx.graphics,libtorrent4j</javaOption>
+                                        <javaOption>--add-exports=javafx.graphics/com.sun.glass.ui=com.torrenta</javaOption>
                                         <javaOption>-Dprism.order=${prism.pipeline}</javaOption>
                                         <javaOption>-Dlibtorrent4j.jni.path=$APPDIR/../torrenta-native/libtorrent4j.${native.ext}</javaOption>
                                         <!-- A ceiling, not a tuning claim: without it the JVM takes a

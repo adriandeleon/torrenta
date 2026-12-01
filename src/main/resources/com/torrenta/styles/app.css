@@ -1463,7 +1463,7 @@
 
 .detail-pane .tab .tab-title .tab-count,
 .detail-pane .tab:selected .tab-title .tab-count {
-    -fx-text-fill: -color-fg-subtle;
+    -fx-text-fill: -color-fg-muted;
     -fx-font-size: 11.5px;
 }
 
@@ -1704,4 +1704,46 @@
 /* Remote access over plain HTTP from other machines: the password crosses the network readable. */
 .settings-row-description.settings-warning {
     -fx-text-fill: -color-warning-fg;
+}
+
+/* ---- Keyboard focus (one layer for every control; Editora's, Pauta KBD-16 and ICON-12) ----------
+   AtlantaFX marks focus by recolouring a control's 1px border layer, which flat and transparent
+   buttons erase, and it has no focus rule at all for check boxes, radio buttons, switches or links.
+   So the ring is drawn here, once. `:focus-visible` is set only when focus arrives from the keyboard,
+   so a click never leaves a ring. A 2px border with negative insets sits just outside the control,
+   adding nothing to its insets, so focusing never shifts the layout. `-focus-ring` is 3:1 or better
+   on every ground of both Editora themes (StyleContrastTest).
+
+   Keep this block LAST: rules of equal specificity are decided by order. */
+.root {
+    -focus-ring: -color-accent-emphasis;
+}
+.button:focus-visible,
+.toggle-button:focus-visible,
+.menu-button:focus-visible,
+.split-menu-button:focus-visible,
+.hyperlink:focus-visible,
+.combo-box-base:focus-visible,
+.choice-box:focus-visible,
+.check-box:focus-visible > .box,
+.radio-button:focus-visible > .radio,
+.toggle-switch:focus-visible > .thumb-area {
+    -fx-border-color: -focus-ring;
+    -fx-border-width: 2;
+    -fx-border-insets: -3;
+    -fx-border-radius: 10;
+    -fx-border-style: solid;
+}
+.check-box:focus-visible > .box {
+    -fx-border-radius: 6;
+}
+.radio-button:focus-visible > .radio,
+.toggle-switch:focus-visible > .thumb-area {
+    -fx-border-radius: 999;
+}
+/* A text field already gets the theme's accent border on focus; from the keyboard it is thickened to
+   the same 2px weight by widening that border layer, which keeps the ring inside the field. */
+.text-field:focus-visible,
+.password-field:focus-visible {
+    -fx-background-insets: 0, 2px;
 }

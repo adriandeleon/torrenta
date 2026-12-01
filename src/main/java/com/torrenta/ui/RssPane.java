@@ -293,7 +293,7 @@ final class RssPane extends VBox {
         ColumnMemory.apply(t, ColumnLayout.parse(settings.get(Settings.RSS_COLUMNS, "")));
         ColumnMemory.watch(t, () -> {
             settings.set(Settings.RSS_COLUMNS, ColumnLayout.format(ColumnMemory.capture(t)));
-            settings.saveQuietly();
+            settings.saveLater();
         });
 
         t.getSelectionModel().selectedItemProperty().addListener((o, was, now) -> {

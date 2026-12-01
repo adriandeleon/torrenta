@@ -51,6 +51,7 @@ public final class SearchProviderStore {
         try {
             entries.addAll(parse(Files.readString(file)));
         } catch (IOException | RuntimeException e) {
+            ConfigBackup.keepCorrupt(file, e);
             LOG.log(Level.WARNING, "Could not read " + file + "; no search providers", e);
             entries.clear();
         }

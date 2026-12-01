@@ -67,6 +67,7 @@ public final class LabelStore {
                 for (Category category : parseCategories(Files.readString(c)))
                     categories.put(category.name(), category);
             } catch (IOException | RuntimeException e) {
+                ConfigBackup.keepCorrupt(c, e);
                 LOG.log(Level.WARNING, "Could not read " + c + "; no categories", e);
                 categories.clear();
             }
@@ -76,6 +77,7 @@ public final class LabelStore {
             try {
                 tags.addAll(parseTags(Files.readString(t)));
             } catch (IOException | RuntimeException e) {
+                ConfigBackup.keepCorrupt(t, e);
                 LOG.log(Level.WARNING, "Could not read " + t + "; no tags", e);
                 tags.clear();
             }

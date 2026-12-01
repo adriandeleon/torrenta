@@ -632,7 +632,7 @@ final class SearchPane extends VBox {
         ColumnMemory.apply(t, ColumnLayout.parse(settings.get(Settings.SEARCH_COLUMNS, "")));
         ColumnMemory.watch(t, () -> {
             settings.set(Settings.SEARCH_COLUMNS, ColumnLayout.format(ColumnMemory.capture(t)));
-            settings.saveQuietly();
+            settings.saveLater();
         });
 
         t.setOnKeyPressed(e -> {

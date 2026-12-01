@@ -66,6 +66,7 @@ public final class RssStore {
             try {
                 rules.addAll(parseRules(Files.readString(rulesFile)));
             } catch (IOException | RuntimeException e) {
+                com.torrenta.store.ConfigBackup.keepCorrupt(rulesFile, e);
                 LOG.log(Level.WARNING, "Could not read " + rulesFile + "; no rules", e);
                 rules.clear();
             }
@@ -75,6 +76,7 @@ public final class RssStore {
             try {
                 feeds.addAll(parseFeeds(Files.readString(file)));
             } catch (IOException | RuntimeException e) {
+                com.torrenta.store.ConfigBackup.keepCorrupt(file, e);
                 LOG.log(Level.WARNING, "Could not read " + file + "; no feeds", e);
                 feeds.clear();
             }
