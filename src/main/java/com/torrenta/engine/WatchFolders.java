@@ -313,7 +313,7 @@ public final class WatchFolders implements AutoCloseable {
         String name = file.getFileName().toString();
         byte[] bytes;
         try {
-            bytes = Files.readAllBytes(file);
+            bytes = TorrentBytes.read(file);
         } catch (IOException e) {
             giveUp(
                     file,

@@ -135,7 +135,7 @@ public final class AboutDialog {
                 .add(AboutDialog.class
                         .getResource("/com/torrenta/styles/app.css")
                         .toExternalForm());
-        Fonts.installUiFont(alert.getDialogPane());
+        DialogPanes.styled(alert.getDialogPane());
 
         Label name = new Label(AppInfo.NAME);
         name.getStyleClass().add("about-name");

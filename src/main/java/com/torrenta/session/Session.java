@@ -1258,7 +1258,7 @@ public final class Session {
             case FILE -> {
                 Path file = Path.of(text);
                 if (!Files.isRegularFile(file)) throw new EngineException(tr("status.noSuchFile", text));
-                yield new AddRequest.TorrentFile(Files.readAllBytes(file), text);
+                yield new AddRequest.TorrentFile(com.torrenta.engine.TorrentBytes.read(file), text);
             }
             case URL -> new AddRequest.TorrentFile(new TorrentFetch().fetch(URI.create(text)), text);
         };

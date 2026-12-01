@@ -23,6 +23,8 @@ import static com.torrenta.i18n.Messages.tr;
  * the three addresses it was decided from, and what the check cannot see (tracker names resolve
  * through the system unless a proxy is set). Check now asks the exit server at once; Settings opens
  * the Connection page. In the window's own scene, as the {@link MessageLogPopup} is, in its chrome.
+ * The card takes the focus while it is open, so Tab reaches both buttons and Space or Enter presses
+ * them (KBD-15, Pauta 6.2.0).
  */
 final class LeakCard {
 
@@ -64,7 +66,6 @@ final class LeakCard {
         dns.setMinHeight(Region.USE_PREF_SIZE);
 
         this.checkNow.getStyleClass().add("flat");
-        this.checkNow.setFocusTraversable(false);
         this.checkNow.setOnAction(e -> {
             this.checkNow.setText(tr("leak.checking"));
             this.checkNow.setDisable(true);
@@ -72,7 +73,6 @@ final class LeakCard {
         });
         Button open = new Button(tr("command.settings"));
         open.getStyleClass().add("flat");
-        open.setFocusTraversable(false);
         open.setOnAction(e -> {
             hide();
             settings.run();
@@ -109,7 +109,8 @@ final class LeakCard {
         if (isShowing() || shown == null) return;
         StackPane.setMargin(card, new Insets(0, 0, anchor.getLayoutBounds().getHeight() + 6, 10));
         host.getChildren().addAll(backdrop, card);
-        card.requestFocus();
+        if (checkNow.isDisabled()) card.requestFocus();
+        else checkNow.requestFocus();
     }
 
     void hide() {

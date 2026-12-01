@@ -329,14 +329,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PERF-12",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-12",
-      "kind": "pending",
-      "reason": "A very large torrent file is not yet refused before it is read.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PERF-13",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/performance/#perf-13",
@@ -481,14 +473,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "KBD-15",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-15",
-      "kind": "pending",
-      "reason": "A few controls cannot yet be reached or operated from the keyboard.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "KBD-18",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-18",
@@ -574,14 +558,6 @@
       "url": "https://pauta-project.dev/6.2.0/window-shell/#win-04",
       "kind": "pending",
       "reason": "Native dialogs do not all go through one helper that styles them.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "WIN-11",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/window-shell/#win-11",
-      "kind": "pending",
-      "reason": "A few dialogs still order their buttons the operating system's way.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -873,14 +849,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "SET-07",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-07",
-      "kind": "pending",
-      "reason": "The config folder cannot yet be moved with an environment variable.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "SET-08",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/settings/#set-08",
@@ -945,14 +913,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "DIAG-04",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/diagnostics/#diag-04",
-      "kind": "pending",
-      "reason": "The handler for unexpected errors is installed after the toolkit starts.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DIAG-05",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/diagnostics/#diag-05",
@@ -977,27 +937,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "CLI-02",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/command-line/#cli-02",
-      "kind": "pending",
-      "reason": "There is no development config folder option.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "CLI-03",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/command-line/#cli-03",
       "kind": "pending",
       "reason": "A second instance cannot be started on purpose.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "CLI-12",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/command-line/#cli-12",
-      "kind": "pending",
-      "reason": "An unknown option does not yet stop the launch with a message.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

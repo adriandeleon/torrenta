@@ -135,4 +135,48 @@ class DebugLogTest {
             DebugLog.clear();
         }
     }
+
+    @Test
+    void anUncaughtExceptionIsLoggedAndEchoedOnceASecondAtMost() {
+        java.util.List<Throwable> echoed = new java.util.ArrayList<>();
+        DebugLog.onUncaught(echoed::add);
+        java.io.PrintStream err = System.err;
+        try {
+            System.setErr(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+            IllegalStateException first = new IllegalStateException("first-uncaught-probe");
+            DebugLog.uncaught(Thread.currentThread(), first);
+            DebugLog.uncaught(Thread.currentThread(), new IllegalStateException("second-uncaught-probe"));
+            assertEquals(java.util.List.of(first), echoed);
+            assertTrue(DebugLog.text()
+                    .contains("UNCAUGHT on " + Thread.currentThread().getName()));
+            assertTrue(DebugLog.text().contains("second-uncaught-probe"), "logged even when not echoed");
+        } finally {
+            System.setErr(err);
+            DebugLog.onUncaught(null);
+        }
+    }
+
+    @Test
+    void anEchoThatThrowsIsLoggedNotRethrown() {
+        DebugLog.onUncaught(e -> {
+            throw new IllegalArgumentException("echo-broke");
+        });
+        java.io.PrintStream err = System.err;
+        try {
+            System.setErr(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+            DebugLog.uncaught(Thread.currentThread(), new RuntimeException("x"));
+            assertTrue(DebugLog.text().contains("echo-broke"));
+        } finally {
+            System.setErr(err);
+            DebugLog.onUncaught(null);
+        }
+    }
+
+    @Test
+    void theEchoSaysTheKindAndTheFirstLineOfTheMessage() {
+        assertEquals(
+                "IllegalStateException: bad\u0020thing",
+                DebugLog.summary(new IllegalStateException("  bad\u0020thing\nmore  ")));
+        assertEquals("NullPointerException", DebugLog.summary(new NullPointerException()));
+    }
 }
