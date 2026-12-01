@@ -1348,6 +1348,11 @@ public final class MainWindow {
      * The open menu's items for the capture hook, top to bottom: the text, {@code [icon]} when
      * one is set, {@code ---} for a separator, {@code >} before a submenu.
      */
+    /** The Settings window's query and page while it shows, else empty: the test's. */
+    String settingsStateForTest() {
+        return settingsWindow.isShowing() ? settingsWindow.searchStateForCapture() : "";
+    }
+
     public List<String> menuLines() {
         if (!(shownPopup() instanceof ContextMenu menu)) return List.of();
         List<String> lines = new ArrayList<>();
@@ -4794,6 +4799,18 @@ public final class MainWindow {
                 new Command("help.about", tr("command.about", AppInfo.NAME), null, always, this::showAbout),
                 new Command("help.pauta", tr("command.pauta"), null, always, this::showPauta),
                 new Command(
+                        "help.documentation",
+                        tr("command.documentation"),
+                        null,
+                        always,
+                        () -> opener.accept(AppInfo.DOCS)),
+                // The keyboard reference is the keybinding editor: Settings' Keyboard page, searchable
+                // and grouped as the menus are (DOCS-08).
+                new Command("help.keyboardShortcuts", tr("command.keyboardShortcuts"), null, always, () -> {
+                    settingsWindow.show(stage);
+                    settingsWindow.selectPage("KEYBOARD");
+                }),
+                new Command(
                         "app.settings",
                         tr("command.settings"),
                         Chords.of("app.settings"),
@@ -5291,10 +5308,7 @@ public final class MainWindow {
                         menuItem("view.focusSidebar"),
                         menuItem("edit.selectAll"),
                         menuItem("view.eventLog"),
-                        menuItem("view.statistics"),
-                        menuItem("view.messageLog"),
-                        menuItem("view.debugLog"),
-                        paletteItem);
+                        menuItem("view.statistics"));
 
         // The two update items exist from the start and show only once a release is known, so the
         // menu's shape does not change under a hand that has learned it.
@@ -5305,13 +5319,22 @@ public final class MainWindow {
         skipUpdateItem.setGraphic(menuIcon(Icons.skip()));
         skipUpdateItem.setOnAction(e -> skipUpdate());
         Menu help = new Menu(tr("menu.help"));
+        // Pauta's order (DOCS-07): the palette, the documentation, the keys, updates, the logs, the
+        // report, the conformance, About.
         help.getItems()
                 .addAll(
+                        paletteItem,
+                        menuItem("help.documentation"),
+                        menuItem("help.keyboardShortcuts"),
+                        new SeparatorMenuItem(),
                         menuItem("help.checkForUpdates"),
                         downloadUpdateItem,
                         skipUpdateItem,
                         new SeparatorMenuItem(),
+                        menuItem("view.messageLog"),
+                        menuItem("view.debugLog"),
                         menuItem("help.reportProblem"),
+                        new SeparatorMenuItem(),
                         menuItem("help.pauta"),
                         menuItem("help.about"));
 

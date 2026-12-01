@@ -124,6 +124,8 @@ class IconsTest {
                 "help.checkForUpdates",
                 "help.reportProblem",
                 "help.about",
+                "help.documentation",
+                "help.keyboardShortcuts",
                 "speed.toggleAlternative",
                 "app.quit"
             })

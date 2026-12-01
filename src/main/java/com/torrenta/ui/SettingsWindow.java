@@ -1249,6 +1249,11 @@ final class SettingsWindow {
 
     /** Selects a page by its enum name, so a capture can photograph it whole. */
     void selectPageForCapture(String name) {
+        selectPage(name);
+    }
+
+    /** Shows the page whose category is named so (any case): Help → Keyboard Shortcuts opens KEYBOARD. */
+    void selectPage(String name) {
         for (Category category : Category.values()) {
             if (category.name().equalsIgnoreCase(name))
                 sidebar.getSelectionModel().select(category);

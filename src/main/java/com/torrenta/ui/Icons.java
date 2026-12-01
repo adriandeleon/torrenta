@@ -138,6 +138,8 @@ final class Icons {
             case "torrent.removeWithData" -> trashData();
             case "help.checkForUpdates" -> download();
             case "help.about", "help.pauta" -> info();
+            case "help.documentation" -> book();
+            case "help.keyboardShortcuts" -> palette();
             case "speed.toggleAlternative" -> altSpeed();
             case "app.quit" -> power();
             case "app.settings" -> settings();
