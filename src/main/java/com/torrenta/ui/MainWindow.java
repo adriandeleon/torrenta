@@ -714,6 +714,10 @@ public final class MainWindow {
     }
 
     public void show() {
+        // An exception nobody caught is said in the status bar, in red, and kept in the message log
+        // (DIAG-04); the trace is the Debug Log's.
+        DebugLog.onUncaught(error -> Platform.runLater(
+                () -> setStatus(tr("status.uncaught", DebugLog.summary(error)), EngineEvent.Level.ERROR)));
         if (startMinimized && settings.tray()) {
             // Never shown until the icon is up: installTray shows the window if none comes, so a
             // start at login can never leave a program with no way back to it.
@@ -2481,7 +2485,7 @@ public final class MainWindow {
                 .orElse(choices.get(0));
         javafx.scene.control.ChoiceDialog<Choice> dialog = new javafx.scene.control.ChoiceDialog<>(current, choices);
         dialog.initOwner(stage);
-        Fonts.installUiFont(dialog.getDialogPane());
+        DialogPanes.styled(dialog.getDialogPane());
         dialog.setTitle(tr("dialog.switchProfile.title"));
         dialog.setHeaderText(tr("dialog.switchProfile.header"));
         dialog.setContentText(tr("dialog.switchProfile.content"));
@@ -3159,7 +3163,7 @@ public final class MainWindow {
         javafx.scene.control.TextInputDialog prompt =
                 new javafx.scene.control.TextInputDialog(clipboardCandidate().orElse(""));
         prompt.initOwner(stage);
-        Fonts.installUiFont(prompt.getDialogPane());
+        DialogPanes.styled(prompt.getDialogPane());
         prompt.setTitle(tr("window.addMagnet.title"));
         prompt.setHeaderText(tr("window.addMagnet.header"));
         prompt.setContentText(tr("window.addMagnet.link"));
@@ -4053,7 +4057,7 @@ public final class MainWindow {
         javafx.scene.control.ChoiceDialog<String> prompt =
                 new javafx.scene.control.ChoiceDialog<>(current.isEmpty() ? noneChoice : current, choices);
         prompt.initOwner(stage);
-        Fonts.installUiFont(prompt.getDialogPane());
+        DialogPanes.styled(prompt.getDialogPane());
         prompt.setTitle(tr("window.category.title"));
         prompt.setHeaderText(tr("window.category.header"));
         prompt.setContentText(tr("window.category.label"));
@@ -4085,7 +4089,7 @@ public final class MainWindow {
         if (promptDialog != null && promptDialog.isShowing()) return;
         javafx.scene.control.TextInputDialog prompt = new javafx.scene.control.TextInputDialog();
         prompt.initOwner(stage);
-        Fonts.installUiFont(prompt.getDialogPane());
+        DialogPanes.styled(prompt.getDialogPane());
         prompt.setTitle(tr("window.newCategory.title"));
         prompt.setHeaderText(tr("window.newCategory.header"));
         prompt.setContentText(tr("window.newCategory.name"));
@@ -4218,7 +4222,7 @@ public final class MainWindow {
         Platform.runLater(() -> {
             javafx.scene.control.TextInputDialog prompt = new javafx.scene.control.TextInputDialog(query);
             prompt.initOwner(stage);
-            Fonts.installUiFont(prompt.getDialogPane());
+            DialogPanes.styled(prompt.getDialogPane());
             prompt.setTitle(tr("window.saveView.title"));
             prompt.setHeaderText(tr("window.saveView.header", query));
             StockButtons.translate(prompt);
@@ -4257,7 +4261,7 @@ public final class MainWindow {
             Platform.runLater(() -> {
                 javafx.scene.control.TextInputDialog prompt = new javafx.scene.control.TextInputDialog(view.name());
                 prompt.initOwner(stage);
-                Fonts.installUiFont(prompt.getDialogPane());
+                DialogPanes.styled(prompt.getDialogPane());
                 prompt.setTitle(tr("window.renameView.title"));
                 prompt.setHeaderText(tr("window.renameView.header", view.name()));
                 StockButtons.translate(prompt);
@@ -4453,7 +4457,7 @@ public final class MainWindow {
         Platform.runLater(() -> {
             javafx.scene.control.TextInputDialog prompt = new javafx.scene.control.TextInputDialog(t.name());
             prompt.initOwner(stage);
-            Fonts.installUiFont(prompt.getDialogPane());
+            DialogPanes.styled(prompt.getDialogPane());
             prompt.setTitle(tr("window.rename.title"));
             prompt.setHeaderText(tr("window.rename.header"));
             StockButtons.translate(prompt);

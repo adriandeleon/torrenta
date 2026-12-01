@@ -37,7 +37,8 @@ after every shot has the sort, the shown rows in order with `*` on the selected 
 one), `message-log` / `message-log:<query>` (the status bar's history card; its visible
   lines are printed), `report-problem` (Help → Report a Problem; the PNG is of it, and after the shot a
   `report=` line has what was replaced, whether it fits the link, and `report-line=`s its first 60 lines), `debug-log` (the Debug Log window; `-Dtorrenta.captureLogProbe=true` pushes a warning and an
-  uncaught exception through the real path before the shot and prints what the log caught),
+  uncaught exception through the real path before the shot and prints what the log caught, then
+  `uncaught-echo=`, the status bar's echo of it),
   `detail:<tab>` to show the detail pane on a tab (`detail:overview` prints `overview-header=`,
   `overview-diagnosis=`, `overview-pieces=`, `overview-graph=`, `overview-facts=`, `overview-command=` after the shot;
   every capture prints `status-bar=`), `remedy` / `remedy:<NAME>` to press the diagnosis card's first remedy or a named one (`SKIP_FILE`
@@ -382,9 +383,11 @@ CLI cannot read a git worktree; dry-run it in a clone. Termina's process with Ed
   `Theme.apply()` again on a switch; an unfocused window's glyphs are `#777` in both styles. macOS is gated out in
   `supportedOn` (the menu belongs to the system bar there) and the row is disabled, not hidden.
 - **The interface font is Inter, bundled, loaded before any stylesheet** (`Fonts.load()` in
-  `App.start`), and attached per scene and per dialog pane (`Fonts.installUiFont`), never in
-  app.css: every window and dialog is its own scene, and a scene sheet survives a theme switch.
-  A new Stage or Dialog without the call shows the system face.
+  `App.start`), and attached per scene (`Fonts.installUiFont`) and per dialog pane
+  (`DialogPanes.styled`, which also fixes the button order: Cancel before every action on every OS,
+  WIN-11; `DialogPanesTest` counts the dialogs and the calls per file), never in app.css: every
+  window and dialog is its own scene, and a scene sheet survives a theme switch. A new Stage or
+  Dialog without the call shows the system face.
 - **A dialog's window grows to its content, never the other way.** Each dialog `Stage` opens at a
   size chosen for its usual content and calls `DialogFit.install(stage)` after `setScene`: on
   showing and after every layout pulse the window grows to the root's `minHeight` at its width

@@ -136,4 +136,49 @@ class CommandLineTest {
         assertFalse(CommandLine.parse().report());
         assertTrue(CommandLine.usage("torrenta").contains("--report"));
     }
+
+    @Test
+    void devIsAFlagAndEitherOrderOfTheTwoFlagsKeepsBoth() {
+        CommandLine cli = CommandLine.parse("--dev");
+        assertTrue(cli.dev());
+        assertNull(cli.configDir());
+        CommandLine both = CommandLine.parse("--dev", "--config-dir", "/tmp/c");
+        assertTrue(both.dev());
+        assertEquals("/tmp/c", both.configDir());
+        CommandLine other = CommandLine.parse("--config-dir=/tmp/c", "--dev");
+        assertTrue(other.dev());
+        assertEquals("/tmp/c", other.configDir());
+    }
+
+    @Test
+    void unknownOptionsWithOneDashOrTwoAreRefused() {
+        for (String arg : new String[] {"-x", "--confg-dir", "--nope=1", "-dev"}) {
+            CommandLine cli = CommandLine.parse(arg, "a.torrent");
+            assertNotNull(cli.error(), arg);
+            assertTrue(cli.error().contains(arg), arg);
+            assertFalse(cli.shouldRun(), arg);
+        }
+    }
+
+    @Test
+    void aLoneDashAndEverythingAfterTheDoubleDashAreInputs() {
+        CommandLine cli = CommandLine.parse("-", "--", "--help", "-x.torrent", "--");
+        assertNull(cli.error());
+        assertFalse(cli.help());
+        assertEquals(List.of("-", "--help", "-x.torrent", "--"), cli.inputs());
+    }
+
+    @Test
+    void theLaunchersJvmOptionsAreSkippedWithTheirValuesInBothForms() {
+        CommandLine cli = CommandLine.parse(
+                "--add-exports",
+                "javafx.graphics/com.sun.glass.ui=com.torrenta",
+                "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                "-p",
+                "/opt/torrenta/mods",
+                "-p=/x",
+                "a.torrent");
+        assertNull(cli.error());
+        assertEquals(List.of("a.torrent"), cli.inputs());
+    }
 }

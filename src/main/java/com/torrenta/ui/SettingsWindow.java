@@ -777,7 +777,7 @@ final class SettingsWindow {
                 ask.setTitle(tr("settings.sync.connectHeader"));
                 ask.setHeaderText(tr("settings.sync.connectHeader"));
                 ask.initOwner(stage);
-                Fonts.installUiFont(ask.getDialogPane());
+                DialogPanes.styled(ask.getDialogPane());
                 StockButtons.translate(ask);
                 if (!StockButtons.confirmed(ask.showAndWait())) {
                     settings.setSyncEnabled(false);
@@ -805,7 +805,7 @@ final class SettingsWindow {
         ask.setHeaderText(tr("settings.sync.create.header"));
         ask.setContentText(tr("settings.sync.create.name"));
         StockButtons.translate(ask);
-        Fonts.installUiFont(ask.getDialogPane());
+        DialogPanes.styled(ask.getDialogPane());
         if (typed != null)
             javafx.application.Platform.runLater(() -> {
                 ask.getEditor().setText(typed);
@@ -834,7 +834,7 @@ final class SettingsWindow {
         ask.setTitle(tr("settings.sync.disconnect"));
         ask.setHeaderText(tr("settings.sync.disconnect"));
         ask.initOwner(stage);
-        Fonts.installUiFont(ask.getDialogPane());
+        DialogPanes.styled(ask.getDialogPane());
         ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.sync.disconnect"));
         if (ask.showAndWait().orElse(null) != yes) return;
         if (sync != null) sync.disconnect();
@@ -1467,7 +1467,7 @@ final class SettingsWindow {
         ask.setTitle(tr("settings.reset"));
         ask.setHeaderText(tr("settings.reset.header"));
         ask.initOwner(stage);
-        Fonts.installUiFont(ask.getDialogPane());
+        DialogPanes.styled(ask.getDialogPane());
         ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.reset"));
         if (ask.showAndWait().orElse(null) != yes) return;
         Map<String, String> before = ownedValues();
@@ -1974,7 +1974,7 @@ final class SettingsWindow {
         ask.setTitle(title);
         ask.setHeaderText(header);
         ask.initOwner(stage);
-        Fonts.installUiFont(ask.getDialogPane());
+        DialogPanes.styled(ask.getDialogPane());
         // The title is the action's verb: Reset All Shortcuts, Reset.
         ButtonType yes = RemoveConfirm.destructive(ask, title);
         return ask.showAndWait().orElse(null) == yes;
@@ -2644,7 +2644,7 @@ final class SettingsWindow {
         alert.setHeaderText(null);
         StockButtons.translate(alert);
         alert.initOwner(stage);
-        Fonts.installUiFont(alert.getDialogPane());
+        DialogPanes.styled(alert.getDialogPane());
         alert.showAndWait();
     }
 

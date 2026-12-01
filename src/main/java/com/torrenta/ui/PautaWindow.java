@@ -60,7 +60,7 @@ public final class PautaWindow {
                 .add(PautaWindow.class
                         .getResource("/com/torrenta/styles/app.css")
                         .toExternalForm());
-        Fonts.installUiFont(dialog.getDialogPane());
+        DialogPanes.styled(dialog.getDialogPane());
 
         Label edition = new Label(tr("pauta.edition", AppInfo.PAUTA_EDITION));
         edition.getStyleClass().add("about-name");

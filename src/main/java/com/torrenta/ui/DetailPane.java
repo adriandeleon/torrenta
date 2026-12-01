@@ -1218,7 +1218,7 @@ final class DetailPane extends VBox {
         Platform.runLater(() -> {
             TextInputDialog prompt = new TextInputDialog(row.name());
             prompt.initOwner(getScene() == null ? null : getScene().getWindow());
-            Fonts.installUiFont(prompt.getDialogPane());
+            DialogPanes.styled(prompt.getDialogPane());
             prompt.setTitle(tr(row.isFile() ? "detail.files.renameFile" : "detail.files.renameFolder"));
             prompt.setHeaderText(row.path());
             StockButtons.translate(prompt);
@@ -1505,7 +1505,7 @@ final class DetailPane extends VBox {
     private void askWebSeeds() {
         TextInputDialog prompt = new TextInputDialog();
         prompt.initOwner(getScene() == null ? null : getScene().getWindow());
-        Fonts.installUiFont(prompt.getDialogPane());
+        DialogPanes.styled(prompt.getDialogPane());
         prompt.setTitle(tr("detail.webSeeds.addDialog.title"));
         prompt.setHeaderText(tr("detail.webSeeds.addDialog.header"));
         prompt.setContentText(tr("detail.trackers.addDialog.prompt"));
@@ -1570,7 +1570,7 @@ final class DetailPane extends VBox {
     private void askTrackers() {
         TextInputDialog prompt = new TextInputDialog();
         prompt.initOwner(getScene() == null ? null : getScene().getWindow());
-        Fonts.installUiFont(prompt.getDialogPane());
+        DialogPanes.styled(prompt.getDialogPane());
         prompt.setTitle(tr("detail.trackers.addDialog.title"));
         prompt.setHeaderText(tr("detail.trackers.addDialog.header"));
         prompt.setContentText(tr("detail.trackers.addDialog.prompt"));

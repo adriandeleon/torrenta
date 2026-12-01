@@ -37,6 +37,9 @@ import static com.torrenta.i18n.Messages.tr;
  * Editora's. A filter box leads it (the log fills fast); Copy takes the selected lines or all of
  * them; Clear empties the session's log; Esc or a click outside closes it.
  *
+ * <p>Tab reaches the filter, the lines, Copy and Clear in turn, and Space or Enter presses a button
+ * (KBD-15, Pauta 6.2.0): the card is not chrome, it holds the focus while it is open.
+ *
  * <p>An overlay in the window's own scene, like the {@link CommandPalette}: no second window, so
  * it needs no owner, no font install, and leaves with the window.
  */
@@ -57,6 +60,8 @@ final class MessageLogPopup {
     private final ListView<MessageLog.Entry> list = new ListView<>();
     private final VBox card = new VBox(6);
     private final Region backdrop = new Region();
+    private final Button copy;
+    private final Button clear;
     /** Every line; the list shows the ones the filter lets through. */
     private List<MessageLog.Entry> all = List.of();
 
@@ -89,7 +94,6 @@ final class MessageLogPopup {
 
         Button copy = new Button(tr("common.copy"));
         copy.getStyleClass().add("flat");
-        copy.setFocusTraversable(false);
         copy.setOnAction(e -> {
             if (list.getSelectionModel().getSelectedItems().isEmpty())
                 list.getSelectionModel().selectAll();
@@ -97,7 +101,6 @@ final class MessageLogPopup {
         });
         Button clear = new Button(tr("messageLog.clear"));
         clear.getStyleClass().add("flat");
-        clear.setFocusTraversable(false);
         clear.setOnAction(e -> {
             log.clear();
             reload();
@@ -107,6 +110,8 @@ final class MessageLogPopup {
         Label hint = new Label(tr(
                 "messageLog.hint", new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN).getDisplayText()));
         hint.getStyleClass().add("message-log-hint");
+        this.copy = copy;
+        this.clear = clear;
         HBox footer = new HBox(8, copy, clear, spacer, hint);
         footer.getStyleClass().add("message-log-footer");
         footer.setAlignment(Pos.CENTER_LEFT);
@@ -145,6 +150,11 @@ final class MessageLogPopup {
         if (!isShowing()) return;
         host.getChildren().removeAll(backdrop, card);
         onHidden.run();
+    }
+
+    /** The footer's buttons, Copy then Clear: the test's. */
+    List<Button> buttons() {
+        return List.of(copy, clear);
     }
 
     /** Types into the filter as the user would. */

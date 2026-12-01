@@ -32,6 +32,9 @@ public final class App extends Application {
     private @Nullable Settings settings;
 
     public static void main(String[] args) {
+        // First of all (DIAG-04): whatever is logged or thrown from here on is kept for the Debug Log
+        // window and the session file, the command line's own failures included.
+        com.torrenta.ui.DebugLog.install();
         // Parsed before anything else starts. --version is what somebody pastes into a bug report,
         // so it must not depend on a display, a config file, or the toolkit coming up at all.
         CommandLine cli = CommandLine.parse(args);
@@ -51,7 +54,7 @@ public final class App extends Application {
             System.exit(0);
         }
 
-        Path configDir = ConfigDir.resolve(cli.configDir());
+        Path configDir = ConfigDir.resolve(cli.configDir(), cli.dev());
         // A problem report from the session logs without starting Torrenta, which may be the
         // problem; before the lock, so it works beside a running one too.
         if (cli.report()) {
@@ -96,7 +99,6 @@ public final class App extends Application {
         // A server's run: the session without a window, and without the toolkit ever loading.
         if (cli.headless(System.getProperty("jpackage.app-path"))) {
             System.setProperty("java.awt.headless", "true");
-            com.torrenta.ui.DebugLog.install();
             System.exit(Headless.run(cli, configDir, instance));
         }
 
@@ -112,9 +114,6 @@ public final class App extends Application {
         boolean headful =
                 AwtUse.headful(early.tray(), early.osBadge(), early.osHandler(), System.getProperty("os.name"));
         System.setProperty("java.awt.headless", String.valueOf(!headful));
-        // Before the toolkit: a packaged app has no console, so whatever is logged or thrown from
-        // here on is kept for the Debug Log window and the session file.
-        com.torrenta.ui.DebugLog.install();
         launch(args);
     }
 
@@ -126,7 +125,7 @@ public final class App extends Application {
         // it silently resolves to the system face.
         com.torrenta.ui.Fonts.load();
 
-        Path configDir = ConfigDir.resolve(cli.configDir());
+        Path configDir = ConfigDir.resolve(cli.configDir(), cli.dev());
         Settings settings = new Settings(configDir.resolve(Settings.FILE_NAME));
         settings.load();
         this.settings = settings;

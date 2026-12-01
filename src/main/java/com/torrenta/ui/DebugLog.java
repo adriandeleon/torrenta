@@ -71,6 +71,14 @@ public final class DebugLog {
     private static long maxBytes = MAX_FILE_BYTES;
     private static boolean installed;
 
+    /** Who echoes an uncaught exception to the person (the window's status bar); none before it is up. */
+    private static volatile java.util.function.@Nullable Consumer<Throwable> echo;
+
+    /** When the last echo went out: one a second at most, so a fault that repeats each frame is not a storm. */
+    private static volatile long lastEcho = Long.MIN_VALUE / 2;
+
+    static final long ECHO_EVERY_MILLIS = 1_000;
+
     private DebugLog() {}
 
     /** Captures j.u.l output and uncaught exceptions. Call once, as early as possible; a second call does nothing. */
@@ -93,11 +101,41 @@ public final class DebugLog {
             public void close() {}
         });
 
-        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
-            append(stamp("UNCAUGHT on " + thread.getName() + ": " + stackTrace(error)));
-            // Still to stderr, for anyone who did launch from a terminal.
-            error.printStackTrace();
-        });
+        Thread.setDefaultUncaughtExceptionHandler(DebugLog::uncaught);
+    }
+
+    /**
+     * An exception nobody caught: into the log, to stderr, and echoed in the status bar once the
+     * window says where (DIAG-04, Pauta 6.2.0). Never a dialog with a stack trace.
+     */
+    static void uncaught(Thread thread, Throwable error) {
+        append(stamp("UNCAUGHT on " + thread.getName() + ": " + stackTrace(error)));
+        // Still to stderr, for anyone who did launch from a terminal.
+        error.printStackTrace();
+        var to = echo;
+        long now = System.currentTimeMillis();
+        if (to == null || now - lastEcho < ECHO_EVERY_MILLIS) return;
+        lastEcho = now;
+        try {
+            to.accept(error);
+        } catch (RuntimeException e) {
+            append(stamp("The echo of an uncaught exception failed: " + e));
+        }
+    }
+
+    /** Where an uncaught exception is echoed from now on (any thread calls it); null for nowhere. */
+    public static void onUncaught(java.util.function.@Nullable Consumer<Throwable> to) {
+        echo = to;
+        lastEcho = Long.MIN_VALUE / 2;
+    }
+
+    /** The echo's words for an exception: its kind and its message, never its trace. */
+    public static String summary(Throwable error) {
+        String message = error.getMessage();
+        String kind = error.getClass().getSimpleName();
+        return message == null || message.isBlank()
+                ? kind
+                : kind + ": " + message.strip().lines().findFirst().orElse("");
     }
 
     /**

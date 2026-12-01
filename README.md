@@ -204,8 +204,8 @@ running app at 1 MiB/s, so a seeding torrent in the config folder shows an uploa
 
 ## Files
 
-Everything lives in one folder, `~/.torrenta` (`--config-dir DIR` or `TORRENTA_CONFIG_DIR` to move
-it): `settings.properties`, hand-editable; `stats.properties`, the all-time totals (bytes down and
+Everything lives in one folder, `~/.torrenta` (`--config-dir DIR`, `--dev` for `~/.torrenta-dev`, or
+`TORRENTA_CONFIG_DIR` to move it, in that order): `settings.properties`, hand-editable; `stats.properties`, the all-time totals (bytes down and
 up, seconds active) the Statistics window adds this session to, written every five minutes and
 at quit, this machine's and never synced; `torrents/<info-hash>.fastresume`, one per torrent,
 libtorrent's resume data with the info dictionary inside, so deleting one file forgets one torrent;

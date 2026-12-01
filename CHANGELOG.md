@@ -7,6 +7,11 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
 
 ### Added
 
+- **`--dev` keeps a second set of settings.** `torrenta --dev` uses `~/.torrenta-dev`, apart from
+  your real settings and torrents; `--config-dir` still wins over it, and both win over
+  `TORRENTA_CONFIG_DIR`. A lone `-`, and anything after `--`, is now a torrent file whatever its name
+  starts with.
+
 - **Help → Pauta Conformance.** Torrenta now names the edition of Pauta, the adl desktop apps
   guidelines, it is built to (6.2.0) and how far along it is: Partial, with every rule it does not
   meet yet listed in a window with a sentence each and a link to the work. About shows the edition
@@ -37,6 +42,14 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   Check a download with `gpg --verify <file>.asc <file>`.
 
 ### Changed
+
+- **Dialogs put Cancel first on every system.** A question such as Remove, Reset or Disconnect
+  now shows Cancel to the left of its action on Windows too, as on Linux and macOS.
+- **The message history and the leak card work from the keyboard.** Tab reaches their buttons (Copy,
+  Clear, Check Now, Settings), and Space or Enter presses them; the leak card opens on Check Now.
+- **An unexpected error is said in the status bar.** It reads "Something went wrong", in red, with
+  the Debug Log holding the details, and the Debug Log now catches errors from the very start of the
+  launch.
 
 - **Passwords and API keys are kept in the system's keychain.** The proxy's password, a remote
   engine profile's password and a Torznab server's API key now go to the Secret Service on Linux
@@ -69,6 +82,13 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   drive with large torrents may prefer 1.
 
 ### Fixed
+
+- **A typo in an option no longer passes for a torrent file.** Torrenta refuses an option it does
+  not know, with one dash or two, naming it, and skips the JVM options a launcher can leave
+  (`--add-exports`, `--add-opens`, `-p`) instead of refusing them.
+- **A huge file is not read as a torrent.** A `.torrent` file over 10 MiB, opened, named on the
+  command line or dropped in a watch folder, is refused before any of it is read, as a download of
+  one already was.
 
 - **Quit on macOS quits.** The application menu's Quit, Cmd+Q and the Dock's Quit now end Torrenta
   as File → Quit does. With close to tray on, they used to hide the window and leave it running.

@@ -47,7 +47,7 @@ final class Writes {
     private static final Logger LOG = Logger.getLogger(Writes.class.getName());
 
     /** A {@code .torrent} is kilobytes; the fetch has the same cap. */
-    static final int MAX_TORRENT_BYTES = 10 << 20;
+    static final int MAX_TORRENT_BYTES = com.torrenta.engine.TorrentBytes.MAX_BYTES;
 
     private final WebApi.Backend backend;
     private final LongSupplier clock;
