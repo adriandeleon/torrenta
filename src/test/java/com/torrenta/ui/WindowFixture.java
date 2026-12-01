@@ -206,5 +206,6 @@ public final class WindowFixture implements AutoCloseable {
             window.stopEngine();
             stage.hide();
         });
+        settings.flush(); // the window's saves are written off the FX thread, into the test's folder
     }
 }

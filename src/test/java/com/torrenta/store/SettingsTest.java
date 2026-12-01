@@ -53,7 +53,7 @@ class SettingsTest {
 
         for (int i = 0; i < 50; i++) {
             settings.set(Settings.CONN_PORT, String.valueOf(50000 + i));
-            settings.saveQuietly();
+            settings.saveLater();
         }
         settings.flush();
 

@@ -28,12 +28,27 @@ final class MacQuit {
 
     private MacQuit() {}
 
-    /** FX thread, macOS only. Says what happened, for the log. */
+    /** The window whose quit method runs: the latest to install. */
+    private static volatile @Nullable Runnable target;
+
+    private static boolean installed;
+
+    /**
+     * FX thread, macOS only. Says what happened, for the log. Glass's handler is wrapped once per
+     * JVM and quits whichever window installed last: wrapping again for each window chained the
+     * handlers and kept every window ever built (the macOS test JVM ran out of heap).
+     */
     static String install(Runnable quit) {
+        target = quit;
+        if (installed) return "installed";
         try {
             Application app = Application.GetApplication();
             if (app == null) return "none (no Glass application)";
-            app.setEventHandler(new Handler(app.getEventHandler(), quit));
+            app.setEventHandler(new Handler(app.getEventHandler(), () -> {
+                Runnable now = target;
+                if (now != null) now.run();
+            }));
+            installed = true;
             return "installed";
         } catch (Throwable t) {
             LOG.log(Level.FINE, "macOS quit handler unavailable", t);

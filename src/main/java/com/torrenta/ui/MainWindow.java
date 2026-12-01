@@ -1079,7 +1079,7 @@ public final class MainWindow {
         if (normal == null || normal.width() < WindowGeometry.MIN_WIDTH || normal.height() < WindowGeometry.MIN_HEIGHT)
             return;
         settings.setWindow(WindowGeometry.format(normal), maximized);
-        settings.saveQuietly();
+        settings.saveLater();
     }
 
     /** The stage's bounds and state, and what is stored, for the capture hook. */
@@ -2157,7 +2157,7 @@ public final class MainWindow {
     private void toggleAlternativeSpeed() {
         boolean on = !settings.engineSettings().speed().alternativeOn();
         settings.set(Settings.SPEED_ALT_ON, String.valueOf(on));
-        settings.saveQuietly();
+        settings.saveLater();
         setStatus(on ? tr("status.altSpeedLimitsOn") : tr("status.altSpeedLimitsOff"));
         applyEngineSettings();
     }
@@ -2239,7 +2239,7 @@ public final class MainWindow {
         if (!bans.contains(ip)) bans.add(ip);
         settings.setIpFilterBans(bans);
         settings.set(Settings.IPFILTER_ENABLED, "true");
-        settings.saveQuietly();
+        settings.saveLater();
         setStatus(tr("status.banned", ip));
         refreshIpFilter(false);
     }
@@ -2268,7 +2268,7 @@ public final class MainWindow {
         long now = System.currentTimeMillis();
         if (!UpdateCheck.isDue(settings.lastUpdateCheck(), now, UpdateCheck.DEFAULT_INTERVAL_MS)) return;
         settings.setLastUpdateCheck(now);
-        settings.saveQuietly();
+        settings.saveLater();
         startUpdateCheck(outcome -> onUpdateOutcome(outcome, false));
     }
 
@@ -2296,7 +2296,7 @@ public final class MainWindow {
     private void checkForUpdatesNow() {
         setStatus(tr("status.checkingUpdates"));
         settings.setLastUpdateCheck(System.currentTimeMillis());
-        settings.saveQuietly();
+        settings.saveLater();
         startUpdateCheck(outcome -> {
             onUpdateOutcome(outcome, true);
             if (outcome.error() != null) setStatus(tr("status.updateFailed", outcome.error()), EngineEvent.Level.ERROR);
@@ -2342,7 +2342,7 @@ public final class MainWindow {
     private void skipUpdate() {
         if (availableUpdate == null) return;
         settings.setDismissedUpdate(availableUpdate.version());
-        settings.saveQuietly();
+        settings.saveLater();
         setStatus(tr("status.updateSkipped", AppInfo.NAME, availableUpdate.version()));
         availableUpdate = null;
         downloadUpdateItem.setVisible(false);
@@ -2435,7 +2435,7 @@ public final class MainWindow {
      */
     private void switchProfile(EngineProfile next) {
         settings.setEngineProfile(next.id());
-        settings.saveQuietly();
+        settings.saveLater();
         settingsWindow.refreshProfiles();
         if (next.id().equals(profile.id()) && engine != null) {
             setStatus(tr("status.profileInUse", next.displayName()));
@@ -2867,7 +2867,7 @@ public final class MainWindow {
                     String id = added.id();
                     Platform.runLater(() -> {
                         settings.setFilesToPick(id, true);
-                        settings.saveQuietly();
+                        settings.saveLater();
                         pickFilesMarks.set(pickFilesMarks.get() + 1);
                     });
                 }
@@ -2957,7 +2957,7 @@ public final class MainWindow {
                 labels.category(request.labels().category()).flatMap(Category::path);
         AddDialog.folderToRemember(request.savePath(), settings.downloadDir(), categoryFolder)
                 .ifPresent(settings::downloadDir);
-        settings.saveQuietly();
+        settings.saveLater();
         log.add(EngineEvent.info(null, "", tr("log.addWithoutAsking")));
     }
 
@@ -3020,7 +3020,7 @@ public final class MainWindow {
         if (choice.isEmpty() || e == null) return;
         AddRequest request = choice.get().request();
         settings.setFilesToPick(id, false);
-        settings.saveQuietly();
+        settings.saveLater();
         pickFilesMarks.set(pickFilesMarks.get() + 1);
         Thread.ofVirtual().name("engine-choose").start(() -> {
             String outcome;
@@ -3382,7 +3382,7 @@ public final class MainWindow {
     /** FX thread. A graph's window chip was chosen: remembered, and the other graph follows. */
     private void rememberStatsWindow(int seconds) {
         settings.setStatsWindowSeconds(seconds);
-        settings.saveQuietly();
+        settings.saveLater();
         statsWindow.graph().setWindow(seconds);
         detail.setSpeedWindow(seconds);
     }
@@ -3391,7 +3391,7 @@ public final class MainWindow {
     private void forgetOverride(String id) {
         if (settings.shareOverride(id).isEmpty()) return;
         settings.setShareOverride(id, null);
-        settings.saveQuietly();
+        settings.saveLater();
     }
 
     /**
@@ -3417,7 +3417,7 @@ public final class MainWindow {
             split.getItems().remove(detail);
         }
         settings.setDetailVisible(place.shown());
-        settings.saveQuietly();
+        settings.saveLater();
         if (detailItem != null) {
             detailItem.setSelected(place.shown());
             detailBottomItem.setSelected(
@@ -3468,7 +3468,7 @@ public final class MainWindow {
         }
         changed |= setIfChanged(Settings.DETAIL_TAB, detail.rememberedTab());
         if (changed) {
-            settings.saveQuietly();
+            settings.saveLater();
             dividerSaves++;
         }
     }
@@ -3850,7 +3850,7 @@ public final class MainWindow {
                     engine.reattach(detached);
                     override.ifPresent(limit -> Platform.runLater(() -> {
                         settings.setShareOverride(detached.id(), limit);
-                        settings.saveQuietly();
+                        settings.saveLater();
                     }));
                 };
             });
@@ -3897,7 +3897,7 @@ public final class MainWindow {
                 if (result.isEmpty()) return;
                 for (Torrent t : selected)
                     settings.setShareOverride(t.id(), result.get().shareOverride());
-                settings.saveQuietly();
+                settings.saveLater();
                 onSelection(
                         tr("actions.verb.limitsSet"),
                         (eng, t) -> eng.setLimits(t.id(), result.get().limits()));
@@ -4226,7 +4226,7 @@ public final class MainWindow {
                         List<com.torrenta.store.SavedView> views =
                                 com.torrenta.store.SavedView.added(settings.savedViews(), name, query);
                         settings.setSavedViews(views);
-                        settings.saveQuietly();
+                        settings.saveLater();
                         setOmnibox(Omnibox.EMPTY);
                         refreshSidebar(lastSnapshot);
                         chooseFilter(SidebarFilter.view(views.getLast().slug()));
@@ -4292,7 +4292,7 @@ public final class MainWindow {
     /** The views replaced, saved, and the sidebar and the list told: a deleted view's choice clears itself. */
     private void changeViews(List<com.torrenta.store.SavedView> views) {
         settings.setSavedViews(views);
-        settings.saveQuietly();
+        settings.saveLater();
         refreshSidebar(lastSnapshot);
         if (sidebarSelection.view().kind() == SidebarFilter.Kind.VIEW
                 && views.stream()
@@ -4317,13 +4317,13 @@ public final class MainWindow {
         sidebar.select(selection);
         applyFilters();
         selection.format().forEach((axis, text) -> settings.setSidebarChoice(axis.key(), text));
-        settings.saveQuietly();
+        settings.saveLater();
     }
 
     private void onSidebarCollapse(java.util.Set<SidebarFilter.Axis> collapsed) {
         settings.setSidebarCollapsed(
                 collapsed.stream().map(SidebarFilter.Axis::key).toList());
-        settings.saveQuietly();
+        settings.saveLater();
     }
 
     /** The query, sidebar choice and saved views the list was last filtered by. */
@@ -4374,7 +4374,7 @@ public final class MainWindow {
     private void switchSidebarSide() {
         SidebarPlace next = SidebarPlace.of(true, settings.sidebarSide()).otherSide();
         settings.setSidebarSide(next.id());
-        settings.saveQuietly();
+        settings.saveLater();
         placeSidebar(next);
         if (!sidebar.isVisible()) setSidebarVisible(true);
     }
@@ -4917,7 +4917,7 @@ public final class MainWindow {
         toolbar.managedProperty().bind(toolbar.visibleProperty());
         toolbar.visibleProperty().addListener((o, was, now) -> {
             settings.setToolbar(now);
-            settings.saveQuietly();
+            settings.saveLater();
         });
         return toolbar;
     }
@@ -5036,7 +5036,7 @@ public final class MainWindow {
         boolean next = SimpleMode.toggled(simpleOn.get());
         simpleForSession = false;
         settings.setSimple(next);
-        settings.saveQuietly();
+        settings.saveLater();
         applySimple();
         if (settingsWindow.isShowing()) settingsWindow.reloadFromSettings();
         setStatus(tr(next ? "status.simple.on" : "status.simple.off"));
@@ -5432,7 +5432,7 @@ public final class MainWindow {
         // width back to the list.
         sidebar = new Sidebar(this::onSidebarChoice, this::onSidebarCollapse, () -> table.requestFocus(), width -> {
             settings.setSidebarWidth(width);
-            settings.saveQuietly();
+            settings.saveLater();
         });
         sidebar.setSidebarWidth(settings.sidebarWidth(SidebarWidth.DEFAULT));
         sidebar.setViewActions(new ViewActions());
@@ -5444,7 +5444,7 @@ public final class MainWindow {
                         () -> java.util.EnumSet.noneOf(SidebarFilter.Axis.class))));
         sidebar.visibleProperty().addListener((o, was, now) -> {
             settings.setSidebar(now);
-            settings.saveQuietly();
+            settings.saveLater();
         });
         refreshSidebar(List.of());
         sidebarSelection = SidebarSelection.parse(
@@ -5997,7 +5997,7 @@ public final class MainWindow {
         styleForDensity(table);
         ColumnMemory.watch(table, () -> {
             settings.set(columnsKey, ColumnLayout.format(ColumnMemory.capture(table)));
-            settings.saveQuietly();
+            settings.saveLater();
         });
         return table;
     }
@@ -6041,7 +6041,7 @@ public final class MainWindow {
         // bar where that height put it; a new factory makes new cells.
         for (TableColumn<TorrentRow, ?> column : table.getColumns()) renewCells(column);
         table.refresh();
-        settings.saveQuietly();
+        settings.saveLater();
     }
 
     private static <T> void renewCells(TableColumn<TorrentRow, T> column) {
@@ -6053,7 +6053,7 @@ public final class MainWindow {
     /** From the menu or the palette: remembered, then applied. */
     private void chooseDensity(Density next) {
         settings.setDensity(next.id());
-        settings.saveQuietly();
+        settings.saveLater();
         applyRows();
     }
 
@@ -6607,7 +6607,7 @@ public final class MainWindow {
         java.io.File chosen = chooser.showDialog(stage);
         if (chosen == null) return;
         settings.downloadDir(chosen.toPath());
-        settings.saveQuietly();
+        settings.saveLater();
         showDownloadFolder(welcome);
     }
 

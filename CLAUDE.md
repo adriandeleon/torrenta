@@ -287,11 +287,14 @@ CLI cannot read a git worktree; dry-run it in a clone. Termina's process with Ed
   (`rowComparator` over `rowComparators`, one per column, reading the snapshot straight), so the
   default sort policy, which wants the two bound as equals and reverts a header click otherwise,
   is replaced by one that says yes. A new column registers its comparator where it is built.
-- **`Settings.saveQuietly()` writes on its own thread** (`settings-write`, one save for a burst,
-  Pauta PERF-01): a test or a quit that reads the file calls `flush()` first (`App.stop`, the headless
-  hook, `Fx.quietSettings`, `SettingsFixture.saved`). `save()` is still synchronous. A file that will
-  not decode, settings or a JSON store, is copied to `<name>.corrupt.bak` (`store.ConfigBackup`)
-  and the defaults load: a malformed `\u` escape used to stop the start.
+- **The UI saves settings with `Settings.saveLater()`, on its own thread** (`settings-write`, one
+  save for a burst, Pauta PERF-01); `saveQuietly()` and `save()` stay synchronous for the session,
+  the web API and headless. Whatever reads the file, or deletes its folder, after a `saveLater` calls
+  `flush()` first (`App.stop`, the headless hook, `WindowFixture.close`, `Fx.closeAll` for every
+  `quietSettings`, `SettingsFixture.saved`): a late write into a test's `@TempDir` failed its
+  cleanup on CI. A file that will not decode, settings or a JSON store, is copied to
+  `<name>.corrupt.bak` (`store.ConfigBackup`) and the defaults load: a malformed `\u` escape used to
+  stop the start.
 - **macOS's own Quit is Glass's quit action, caught by `ui.MacQuit`** (Editora's `MacOpenFiles`):
   JavaFX turns it into a close request, which close-to-tray hid. It needs
   `--add-exports javafx.graphics/com.sun.glass.ui=com.torrenta` in the compile, `javafx:run`,

@@ -698,13 +698,22 @@ public final class Settings {
     }
 
     /** For callers that have nowhere to report a failed write but the log: a UI change listener. */
-    /**
-     * Saves on the {@code settings-write} thread, never the caller's: a Settings field writes
-     * through on every keystroke, and that was a file written on the FX thread each time (Pauta
-     * PERF-01). Saves asked for while one waits are that one: it reads the properties when it
-     * runs. A failure is a log line. {@link #flush()} before the JVM ends.
-     */
+    /** Saves now on the caller's thread; a failure is a log line. Not from the FX thread: {@link #saveLater()}. */
     public void saveQuietly() {
+        try {
+            save();
+        } catch (IOException | RuntimeException e) {
+            LOG.log(Level.WARNING, "Could not write " + file, e);
+        }
+    }
+
+    /**
+     * Saves on the {@code settings-write} thread, never the caller's: the FX thread's saves (a
+     * Settings field writes through on every keystroke) were a file written there each time
+     * (Pauta PERF-01). Saves asked for while one waits are that one: it reads the properties when
+     * it runs. A failure is a log line. {@link #flush()} before the JVM ends or the folder goes.
+     */
+    public void saveLater() {
         synchronized (saving) {
             if (saveQueued) return;
             saveQueued = true;
@@ -722,7 +731,7 @@ public final class Settings {
     }
 
     /**
-     * Waits, at most five seconds, for the saves {@link #saveQuietly()} has queued: the quit's
+     * Waits, at most five seconds, for the saves {@link #saveLater()} has queued: the quit's
      * last write, and a test's before it reads the file.
      */
     public void flush() {
