@@ -430,7 +430,7 @@ src/main/java/com/torrenta/ui                 MainWindow, Theme, Bytes
 src/main/resources/com/torrenta               build-info.properties, styles/
 branding/                         icon
 scripts/dev-run.sh                run with ad-hoc -D options
-scripts/render-icon.py            branding/torrenta-icon.svg → torrenta.png (Pillow)
+scripts/RenderIcon.java           branding/torrenta-icon.svg → torrenta.png (Java2D)
 ```
 
 ## Not done

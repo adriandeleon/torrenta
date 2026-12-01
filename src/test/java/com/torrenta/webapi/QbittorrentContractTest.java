@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Torrenta's answers against a real qBittorrent's, recorded (roadmap 1.2, item 6): the same
- * scenario played against qBittorrent 5.1.0 by {@code scripts/webapi-record.py} (a seeding
+ * scenario played against qBittorrent 5.1.0 by {@code scripts/webapi/Record.java} (a seeding
  * single-file torrent, a stopped two-file one in a category with a tag, a magnet nobody serves)
  * and here against Torrenta through its router. Values differ, so what is compared is the shape a
  * client parses: every field qBittorrent writes is there, nothing Torrenta invents is, and each is
