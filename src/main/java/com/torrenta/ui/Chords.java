@@ -29,70 +29,70 @@ final class Chords {
      * Chords the window answers to that no binding can move: Select All is the list's own Ctrl+A
      * (TableView's behaviour, and every text field's), so a row for it would move nothing.
      */
-    private static final Map<String, KeyCombination> FIXED = Map.of("select-all", TABLE.get("select-all"));
+    private static final Map<String, KeyCombination> FIXED = Map.of("edit.selectAll", TABLE.get("edit.selectAll"));
 
     private Chords() {}
 
     private static Map<String, KeyCombination> table() {
         Map<String, KeyCombination> t = new LinkedHashMap<>();
         // File
-        t.put("create", chord(KeyCode.N));
-        t.put("add-file", chord(KeyCode.O));
-        t.put("add-magnet", chord(KeyCode.M));
-        t.put("add-clipboard", chord(KeyCode.V));
-        t.put("quit", chord(KeyCode.Q));
-        t.put("settings", chord(KeyCode.COMMA));
+        t.put("file.create", chord(KeyCode.N));
+        t.put("file.open", chord(KeyCode.O));
+        t.put("file.addMagnet", chord(KeyCode.M));
+        t.put("file.addFromClipboard", chord(KeyCode.V));
+        t.put("app.quit", chord(KeyCode.Q));
+        t.put("app.settings", chord(KeyCode.COMMA));
         listUnder(t, "file");
         // Torrent. Undo is a filter of the scene's, like Ctrl+Tab: a text field keeps Ctrl+Z for
         // its own undo.
-        t.put("undo", chord(KeyCode.Z));
-        t.put("force-resume", shiftChord(KeyCode.U));
-        t.put("recheck", shiftChord(KeyCode.R));
-        t.put("reannounce", shiftChord(KeyCode.A));
-        t.put("sequential", shiftChord(KeyCode.S));
-        t.put("limits", chord(KeyCode.L));
-        t.put("queue-top", shiftChord(KeyCode.HOME));
-        t.put("queue-up", shiftChord(KeyCode.UP));
-        t.put("queue-down", shiftChord(KeyCode.DOWN));
-        t.put("queue-bottom", shiftChord(KeyCode.END));
-        t.put("set-location", shiftChord(KeyCode.D));
-        t.put("set-category", shiftChord(KeyCode.G));
-        t.put("edit-tags", chord(KeyCode.T));
-        t.put("copy-name", chord(KeyCode.C));
-        t.put("copy-hash", shiftChord(KeyCode.H));
-        t.put("copy-magnet", shiftChord(KeyCode.C));
-        t.put("export-torrent", shiftChord(KeyCode.E));
-        t.put("open-folder", shiftChord(KeyCode.O));
-        t.put("alt-speed", shiftChord(KeyCode.J));
+        t.put("edit.undo", chord(KeyCode.Z));
+        t.put("torrent.forceResume", shiftChord(KeyCode.U));
+        t.put("torrent.recheck", shiftChord(KeyCode.R));
+        t.put("torrent.reannounce", shiftChord(KeyCode.A));
+        t.put("torrent.sequential", shiftChord(KeyCode.S));
+        t.put("torrent.limits", chord(KeyCode.L));
+        t.put("torrent.queue.top", shiftChord(KeyCode.HOME));
+        t.put("torrent.queue.up", shiftChord(KeyCode.UP));
+        t.put("torrent.queue.down", shiftChord(KeyCode.DOWN));
+        t.put("torrent.queue.bottom", shiftChord(KeyCode.END));
+        t.put("torrent.setLocation", shiftChord(KeyCode.D));
+        t.put("torrent.setCategory", shiftChord(KeyCode.G));
+        t.put("torrent.editTags", chord(KeyCode.T));
+        t.put("torrent.copyName", chord(KeyCode.C));
+        t.put("torrent.copyHash", shiftChord(KeyCode.H));
+        t.put("torrent.copyMagnet", shiftChord(KeyCode.C));
+        t.put("torrent.export", shiftChord(KeyCode.E));
+        t.put("torrent.openFolder", shiftChord(KeyCode.O));
+        t.put("speed.toggleAlternative", shiftChord(KeyCode.J));
         listUnder(t, "torrent");
         // View. The palette's Alt+X is Editora's M-x; the first releases offered Shift+Shortcut+P
         // too, which an old settings file still reads as (Settings.keyBindings).
-        t.put("palette", new KeyCodeCombination(KeyCode.X, KeyCombination.ALT_DOWN));
-        t.put("search", shiftChord(KeyCode.F));
-        t.put("rss", chord(KeyCode.R));
+        t.put("palette.show", new KeyCodeCombination(KeyCode.X, KeyCombination.ALT_DOWN));
+        t.put("view.search", shiftChord(KeyCode.F));
+        t.put("view.rss", chord(KeyCode.R));
         for (View v : View.values()) t.put(viewName(v), chord(KeyCode.valueOf("DIGIT" + v.number())));
         // Control on macOS too, where Cmd+Tab belongs to the system.
-        t.put("view-next", new KeyCodeCombination(KeyCode.TAB, KeyCombination.CONTROL_DOWN));
+        t.put("view.next", new KeyCodeCombination(KeyCode.TAB, KeyCombination.CONTROL_DOWN));
         t.put(
-                "view-previous",
+                "view.previous",
                 new KeyCodeCombination(KeyCode.TAB, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN));
-        t.put("filter", chord(KeyCode.K));
-        t.put("save-view", chord(KeyCode.S));
+        t.put("filter.focus", chord(KeyCode.K));
+        t.put("filter.saveView", chord(KeyCode.S));
         // The first nine saved views. A filter of the scene's, not accelerators: Ctrl+Alt is AltGr
         // on many layouts, and AltGr+2 types an @ that a text field must keep.
         for (int n = 1; n <= 9; n++)
             t.put(
-                    "saved-view-" + n,
+                    "filter.savedView." + n,
                     new KeyCodeCombination(
                             KeyCode.valueOf("DIGIT" + n), KeyCombination.SHORTCUT_DOWN, KeyCombination.ALT_DOWN));
-        t.put("filter-find", chord(KeyCode.F));
-        t.put("select-all", chord(KeyCode.A));
-        t.put("event-log", shiftChord(KeyCode.L));
-        t.put("statistics", shiftChord(KeyCode.T));
-        t.put("message-log", shiftChord(KeyCode.M));
-        t.put("toggle-sidebar", shiftChord(KeyCode.B));
-        t.put("focus-sidebar", chord(KeyCode.B));
-        t.put("toggle-detail", chord(KeyCode.I));
+        t.put("filter.find", chord(KeyCode.F));
+        t.put("edit.selectAll", chord(KeyCode.A));
+        t.put("view.eventLog", shiftChord(KeyCode.L));
+        t.put("view.statistics", shiftChord(KeyCode.T));
+        t.put("view.messageLog", shiftChord(KeyCode.M));
+        t.put("tool.sidebar", shiftChord(KeyCode.B));
+        t.put("view.focusSidebar", chord(KeyCode.B));
+        t.put("tool.detail", chord(KeyCode.I));
         listUnder(t, "view");
         return Collections.unmodifiableMap(t);
     }
@@ -138,7 +138,7 @@ final class Chords {
 
     /** The table's name for the chord that shows view {@code v} by its place: {@code view-1}. */
     static String viewName(View v) {
-        return "view-" + v.number();
+        return "view.number." + v.number();
     }
 
     private static KeyCombination chord(KeyCode key) {

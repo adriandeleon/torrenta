@@ -43,6 +43,14 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
 
 ### Changed
 
+- **Command ids are dotted and grouped by area.** `recheck` is now `torrent.recheck`, `quit`
+  `app.quit`, `about` `help.about`, the palette `palette.show`, the detail pane `tool.detail` and the
+  sidebar `tool.sidebar`, so a rebound key, the palette and the docs name a command the way every
+  adl app does. A key you rebound in an earlier version keeps working: its line is read under the
+  new id and written so at the next change. Another machine syncing settings from an older build
+  will not see keys rebound here until it is updated too. The Command Palette is now a command of
+  its own, in the palette.
+
 - **Dialogs put Cancel first on every system.** A question such as Remove, Reset or Disconnect
   now shows Cancel to the left of its action on Windows too, as on Linux and macOS.
 - **The message history and the leak card work from the keyboard.** Tab reaches their buttons (Copy,

@@ -109,7 +109,7 @@ class DiagnosisTest {
                 Diagnosis.of(failed, RowState.of(failed, 0), locked(Priority.NORMAL), 0)
                         .orElseThrow()
                         .title());
-        assertEquals(Diagnosis.Remedy.REMOVE.command(), java.util.Optional.of("remove"));
+        assertEquals(Diagnosis.Remedy.REMOVE.command(), java.util.Optional.of("torrent.remove"));
     }
 
     @Test
@@ -249,8 +249,8 @@ class DiagnosisTest {
 
     @Test
     void remediesThatAreCommandsNameThem() {
-        assertEquals("reannounce", Diagnosis.Remedy.REANNOUNCE.command().orElseThrow());
-        assertEquals("force-resume", Diagnosis.Remedy.RETRY.command().orElseThrow());
+        assertEquals("torrent.reannounce", Diagnosis.Remedy.REANNOUNCE.command().orElseThrow());
+        assertEquals("torrent.forceResume", Diagnosis.Remedy.RETRY.command().orElseThrow());
         assertTrue(Diagnosis.Remedy.SKIP_FILE.command().isEmpty());
         assertTrue(Diagnosis.Remedy.ADD_TRACKERS.command().isEmpty());
     }
@@ -329,7 +329,7 @@ class DiagnosisTest {
         Diagnosis card = Diagnosis.of(t, RowState.of(t, 0), d, 0, true).orElseThrow();
         assertEquals(Diagnosis.Title.CHOOSE, card.title());
         assertEquals(List.of(Diagnosis.Remedy.CHOOSE_FILES), card.remedies());
-        assertEquals(java.util.Optional.of("choose-files"), Diagnosis.Remedy.CHOOSE_FILES.command());
+        assertEquals(java.util.Optional.of("torrent.chooseFiles"), Diagnosis.Remedy.CHOOSE_FILES.command());
         assertTrue(card.body().startsWith("Its file list is in: " + d.files().size() + " files."), card.body());
         assertTrue(Diagnosis.of(t, RowState.of(t, 0), d, 0, false).isEmpty(), "unmarked, a pause is no story");
         assertTrue(

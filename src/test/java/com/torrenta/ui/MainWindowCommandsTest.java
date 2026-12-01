@@ -54,14 +54,14 @@ class MainWindowCommandsTest {
         try (WindowFixture f = WindowFixture.open(dir, engine)) {
             f.action("select-all");
             for (String id : List.of(
-                    "force-resume",
-                    "recheck",
-                    "reannounce",
-                    "sequential",
-                    "queue-top",
-                    "queue-up",
-                    "queue-down",
-                    "queue-bottom")) {
+                    "torrent.forceResume",
+                    "torrent.recheck",
+                    "torrent.reannounce",
+                    "torrent.sequential",
+                    "torrent.queue.top",
+                    "torrent.queue.up",
+                    "torrent.queue.down",
+                    "torrent.queue.bottom")) {
                 f.action(id);
             }
             for (String call : List.of(
@@ -329,19 +329,19 @@ class MainWindowCommandsTest {
         try (WindowFixture f = WindowFixture.open(dir, twoTorrents())) {
             f.action("select-first");
             for (String id : List.of(
-                    "toggle-toolbar",
-                    "toggle-toolbar",
-                    "toggle-sidebar",
-                    "focus-sidebar",
-                    "sidebar-side",
-                    "sidebar-side",
-                    "toggle-detail",
-                    "toggle-detail",
-                    "detail-side",
-                    "detail-side",
-                    "toggle-density",
-                    "toggle-density",
-                    "show-all")) {
+                    "view.toggleToolbar",
+                    "view.toggleToolbar",
+                    "tool.sidebar",
+                    "view.focusSidebar",
+                    "view.sidebarSide",
+                    "view.sidebarSide",
+                    "tool.detail",
+                    "tool.detail",
+                    "view.detailSide",
+                    "view.detailSide",
+                    "view.toggleDensity",
+                    "view.toggleDensity",
+                    "filter.show.all")) {
                 f.action(id);
             }
             for (SidebarStatus status : SidebarStatus.values()) f.action("show-" + status.key());

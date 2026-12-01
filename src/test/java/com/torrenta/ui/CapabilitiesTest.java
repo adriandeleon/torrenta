@@ -46,26 +46,28 @@ class CapabilitiesTest {
 
     @Test
     void queueMovesAndSetLocationHaveTheirOwnCapabilities() {
-        for (String id : List.of("queue-top", "queue-up", "queue-down", "queue-bottom")) {
+        for (String id :
+                List.of("torrent.queue.top", "torrent.queue.up", "torrent.queue.down", "torrent.queue.bottom")) {
             assertEquals(Capability.QUEUE_ORDER, CapabilityRules.forCommand(id).orElseThrow(), id);
             assertFalse(CapabilityRules.commandShown(id, Capabilities.ALL.without(Capability.QUEUE_ORDER)), id);
         }
         assertEquals(
                 Capability.MOVE_STORAGE,
-                CapabilityRules.forCommand("set-location").orElseThrow());
-        assertFalse(CapabilityRules.commandShown("set-location", Capabilities.ALL.without(Capability.MOVE_STORAGE)));
-        assertTrue(CapabilityRules.commandShown("set-location", Capabilities.ALL));
+                CapabilityRules.forCommand("torrent.setLocation").orElseThrow());
+        assertFalse(
+                CapabilityRules.commandShown("torrent.setLocation", Capabilities.ALL.without(Capability.MOVE_STORAGE)));
+        assertTrue(CapabilityRules.commandShown("torrent.setLocation", Capabilities.ALL));
     }
 
     @Test
     void superSeedingIsOfferedOnlyWhereTheEngineHasIt() {
         assertEquals(
                 Capability.SUPER_SEEDING,
-                CapabilityRules.forCommand("super-seed").orElseThrow());
+                CapabilityRules.forCommand("torrent.superSeed").orElseThrow());
         Capabilities daemon = Capabilities.ALL.without(Capability.SUPER_SEEDING);
-        assertFalse(CapabilityRules.commandShown("super-seed", daemon));
+        assertFalse(CapabilityRules.commandShown("torrent.superSeed", daemon));
         assertFalse(
-                CapabilityRules.commandShown("export-torrent", Capabilities.ALL.without(Capability.EXPORT_TORRENT)));
+                CapabilityRules.commandShown("torrent.export", Capabilities.ALL.without(Capability.EXPORT_TORRENT)));
         assertEquals(List.of(ShareLimit.Action.values()), CapabilityRules.shareActions(Capabilities.ALL));
         assertEquals(
                 List.of(ShareLimit.Action.PAUSE, ShareLimit.Action.REMOVE, ShareLimit.Action.REMOVE_DATA),
@@ -75,16 +77,16 @@ class CapabilitiesTest {
     @Test
     void commandsBehindAMissingCapabilityAreNotOffered() {
         List<Command> all = List.of(
-                command("create"),
-                command("add-file"),
-                command("sequential"),
-                command("open-folder"),
-                command("remove"));
+                command("file.create"),
+                command("file.open"),
+                command("torrent.sequential"),
+                command("torrent.openFolder"),
+                command("torrent.remove"));
         assertEquals(all, CapabilityRules.commands(all, Capabilities.ALL), "libtorrent shows everything");
 
         Capabilities transmission = Capabilities.of(Capability.BLOCKLIST_URL);
         assertEquals(
-                List.of("add-file", "remove"),
+                List.of("file.open", "torrent.remove"),
                 CapabilityRules.commands(all, transmission).stream()
                         .map(Command::id)
                         .toList(),
@@ -93,22 +95,23 @@ class CapabilitiesTest {
         Capabilities localDaemon =
                 Capabilities.of(Capability.BLOCKLIST_URL, Capability.LOCAL_FILES, Capability.SEQUENTIAL_DOWNLOAD);
         assertEquals(
-                List.of("add-file", "sequential", "open-folder", "remove"),
+                List.of("file.open", "torrent.sequential", "torrent.openFolder", "torrent.remove"),
                 CapabilityRules.commands(all, localDaemon).stream()
                         .map(Command::id)
                         .toList());
 
         assertEquals(
-                Capability.CREATE_TORRENT, CapabilityRules.forCommand("create").orElseThrow());
+                Capability.CREATE_TORRENT,
+                CapabilityRules.forCommand("file.create").orElseThrow());
         assertEquals(
                 Capability.LOCAL_FILES,
-                CapabilityRules.forCommand("open-folder").orElseThrow());
+                CapabilityRules.forCommand("torrent.openFolder").orElseThrow());
         assertEquals(
                 Capability.SEQUENTIAL_DOWNLOAD,
-                CapabilityRules.forCommand("sequential").orElseThrow());
-        assertTrue(CapabilityRules.forCommand("pause-resume").isEmpty(), "every engine pauses");
-        assertTrue(CapabilityRules.commandShown("settings", new Capabilities(Set.of())));
-        assertFalse(CapabilityRules.commandShown("create", new Capabilities(Set.of())));
+                CapabilityRules.forCommand("torrent.sequential").orElseThrow());
+        assertTrue(CapabilityRules.forCommand("torrent.pauseResume").isEmpty(), "every engine pauses");
+        assertTrue(CapabilityRules.commandShown("app.settings", new Capabilities(Set.of())));
+        assertFalse(CapabilityRules.commandShown("file.create", new Capabilities(Set.of())));
     }
 
     @Test

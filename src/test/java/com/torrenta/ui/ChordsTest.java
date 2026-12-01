@@ -41,7 +41,7 @@ class ChordsTest {
                 .toList();
         assertFalse(
                 taken.contains(KeyCombination.keyCombination("Shortcut+Shift+P").getDisplayText()));
-        assertEquals(KeyCombination.keyCombination("Alt+X"), Chords.of("palette"), "Editora's M-x");
+        assertEquals(KeyCombination.keyCombination("Alt+X"), Chords.of("palette.show"), "Editora's M-x");
     }
 
     @Test
@@ -49,21 +49,21 @@ class ChordsTest {
         for (String name : Chords.all().keySet()) {
             assertTrue(List.of("file", "torrent", "view").contains(Chords.group(name)), name);
         }
-        assertEquals("torrent", Chords.group("undo"));
-        assertEquals("view", Chords.group("palette"));
+        assertEquals("torrent", Chords.group("edit.undo"));
+        assertEquals("view", Chords.group("palette.show"));
     }
 
     @Test
     void selectAllIsFixedAndEverythingElseRebindable() {
-        assertEquals(Map.of("select-all", Chords.of("select-all")), Chords.fixed());
-        assertFalse(Chords.rebindable().containsKey("select-all"));
+        assertEquals(Map.of("edit.selectAll", Chords.of("edit.selectAll")), Chords.fixed());
+        assertFalse(Chords.rebindable().containsKey("edit.selectAll"));
         assertEquals(Chords.all().size() - 1, Chords.rebindable().size());
     }
 
     @Test
     void setLocationKeepsItsChordAndTheDetailsPaneHasItsOwn() {
-        assertEquals(KeyCombination.keyCombination("Shortcut+Shift+D"), Chords.of("set-location"));
-        assertEquals(KeyCombination.keyCombination("Shortcut+I"), Chords.of("toggle-detail"));
+        assertEquals(KeyCombination.keyCombination("Shortcut+Shift+D"), Chords.of("torrent.setLocation"));
+        assertEquals(KeyCombination.keyCombination("Shortcut+I"), Chords.of("tool.detail"));
     }
 
     @Test

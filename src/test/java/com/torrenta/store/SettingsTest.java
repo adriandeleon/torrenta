@@ -148,7 +148,8 @@ class SettingsTest {
         settings.save();
         Settings read = new Settings(file);
         read.load();
-        assertEquals(Map.of("recheck", "Shortcut+Shift+K", "quit", "none"), read.keyBindings());
+        // Lines under the ids of before KBD-02 read under the new ones.
+        assertEquals(Map.of("torrent.recheck", "Shortcut+Shift+K", "app.quit", "none"), read.keyBindings());
         assertEquals("Shortcut+Shift+K", read.get("keys.recheck", null));
         read.replaceKeyBindings(Map.of());
         assertEquals(Map.of(), read.keyBindings(), "a replace drops the lines it does not carry");
@@ -159,9 +160,9 @@ class SettingsTest {
         Settings settings = new Settings(dir.resolve(Settings.FILE_NAME));
         settings.load();
         settings.set(Settings.UI_PALETTE_KEY, "shortcut-shift-p");
-        assertEquals(Map.of("palette", "Shortcut+Shift+P"), settings.keyBindings());
+        assertEquals(Map.of("palette.show", "Shortcut+Shift+P"), settings.keyBindings());
         settings.set("keys.palette", "Alt+P");
-        assertEquals(Map.of("palette", "Alt+P"), settings.keyBindings(), "the table's own line wins");
+        assertEquals(Map.of("palette.show", "Alt+P"), settings.keyBindings(), "the table's own line wins");
         settings.replaceKeyBindings(Map.of());
         assertNull(settings.get(Settings.UI_PALETTE_KEY, null), "the old choice goes with the first edit");
         settings.set(Settings.UI_PALETTE_KEY, "alt-x");
