@@ -335,6 +335,7 @@ public final class MainWindow {
     private SettingsSync sync;
     private final Label syncBadge = new Label(tr("status.syncProblem"));
     private @Nullable Alert aboutDialog;
+    private @Nullable PautaWindow pautaWindow;
     /** On the sidebar when it sits on the right: the rule faces the list. */
     private static final javafx.css.PseudoClass BESIDE = javafx.css.PseudoClass.getPseudoClass("right");
 
@@ -2329,8 +2330,20 @@ public final class MainWindow {
             aboutDialog.getDialogPane().getScene().getWindow().requestFocus();
             return;
         }
-        aboutDialog = AboutDialog.create(stage, settings.file(), opener, updateStatus(), this::checkForUpdatesNow);
+        aboutDialog = AboutDialog.create(
+                stage, settings.file(), opener, updateStatus(), this::checkForUpdatesNow, this::showPauta);
         aboutDialog.show();
+    }
+
+    /** Help → Pauta Conformance (PWIN-01): one window at a time, brought back if it is already open. */
+    private void showPauta() {
+        if (pautaWindow != null && pautaWindow.dialog().isShowing()) {
+            pautaWindow.dialog().getDialogPane().getScene().getWindow().requestFocus();
+            return;
+        }
+        PautaWindow window = new PautaWindow(stage, opener);
+        pautaWindow = window;
+        window.show();
     }
 
     private void downloadUpdate() {
@@ -4732,6 +4745,7 @@ public final class MainWindow {
                 new Command("quit", tr("menu.file.quit"), Chords.of("quit"), always, this::quit),
                 new Command("check-updates", tr("command.checkUpdates"), null, always, this::checkForUpdatesNow),
                 new Command("about", tr("command.about", AppInfo.NAME), null, always, this::showAbout),
+                new Command("help.pauta", tr("command.pauta"), null, always, this::showPauta),
                 new Command(
                         "settings",
                         tr("command.settings"),
@@ -5231,6 +5245,7 @@ public final class MainWindow {
                         skipUpdateItem,
                         new SeparatorMenuItem(),
                         menuItem("report-problem"),
+                        menuItem("help.pauta"),
                         menuItem("about"));
 
         MenuBar bar = new MenuBar(file, torrent, view, help);

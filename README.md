@@ -12,7 +12,15 @@
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey">
 </p>
 
+<p align="center">
+
+[![Pauta](https://img.shields.io/badge/Pauta-6.2.0%20%C2%B7%20Partial-d29922)](https://torrenta-project.dev/docs/pauta/)
+
+</p>
+
 A keyboard-first, cross-platform BitTorrent client built on JavaFX.
+
+Working toward [Pauta (the adl desktop apps guidelines)](https://pauta-project.dev/), edition [6.2.0](https://pauta-project.dev/6.2.0/), [Pauta conformance: Partial](https://torrenta-project.dev/docs/pauta/).
 
 **Website: [torrenta-project.dev](https://torrenta-project.dev/)**:
 features, documentation, keybindings and release news.
