@@ -25,11 +25,13 @@ import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
 import javafx.stage.Window;
 
 import com.torrenta.AppInfo;
+import com.torrenta.PautaConformance;
 import com.torrenta.update.ReleaseInfo;
 import org.jspecify.annotations.Nullable;
 
@@ -114,7 +116,12 @@ public final class AboutDialog {
      * hook can reach it and quitting while it is open never exits from inside a nested event loop.
      */
     public static Alert create(
-            Window owner, Path settingsFile, Consumer<String> openUrl, UpdateStatus updateStatus, Runnable checkNow) {
+            Window owner,
+            Path settingsFile,
+            Consumer<String> openUrl,
+            UpdateStatus updateStatus,
+            Runnable checkNow,
+            Runnable showPauta) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.initOwner(owner);
         alert.setTitle(tr("dialog.about.title", AppInfo.NAME));
@@ -128,7 +135,7 @@ public final class AboutDialog {
                 .add(AboutDialog.class
                         .getResource("/com/torrenta/styles/app.css")
                         .toExternalForm());
-        Fonts.installUiFont(alert.getDialogPane());
+        DialogPanes.styled(alert.getDialogPane());
 
         Label name = new Label(AppInfo.NAME);
         name.getStyleClass().add("about-name");
@@ -159,6 +166,16 @@ public final class AboutDialog {
                 .add(link(tr("dialog.about.license"), () -> openUrl.accept(AppInfo.HOMEPAGE + "/blob/master/LICENSE")));
         links.getChildren().add(link(tr("dialog.about.homepage"), () -> openUrl.accept(AppInfo.HOMEPAGE)));
         links.getChildren().add(link(tr("dialog.about.releases"), () -> openUrl.accept(AppInfo.RELEASES_PAGE)));
+        links.getChildren().add(link(pautaLinkText(), () -> openUrl.accept(AppInfo.pautaUrl())));
+        links.getChildren()
+                .add(link(
+                        tr(
+                                "dialog.about.pautaConformance",
+                                PautaWindow.conformanceName(PautaConformance.conformance())),
+                        () -> {
+                            alert.close();
+                            showPauta.run();
+                        }));
         Hyperlink settingsLink = link(tr("dialog.about.settingsFile", settingsFile.toString()), () -> {
             alert.close();
             Path folder = settingsFile.toAbsolutePath().getParent();
@@ -176,6 +193,8 @@ public final class AboutDialog {
         String details = environmentDetails(settingsFile);
         Label env = new Label(details);
         env.getStyleClass().add("about-env");
+        // A Label's minimum height is one line: the dialog squeezed the block down to its first.
+        env.setMinHeight(Region.USE_PREF_SIZE);
 
         Button copyDetails = new Button(tr("dialog.about.copyDetails"));
         copyDetails.setOnAction(e -> {
@@ -274,6 +293,16 @@ public final class AboutDialog {
         if (!when.getChildren().isEmpty()) block.getChildren().add(when);
     }
 
+    /**
+     * ABOUT-05, ABOUT-09: "Built to Pauta x.y.z", or "Working toward" at Partial, since the app does
+     * not meet that edition yet.
+     */
+    static String pautaLinkText() {
+        return PautaConformance.conformance() == PautaConformance.Conformance.PARTIAL
+                ? tr("dialog.about.pautaWorkingToward", AppInfo.PAUTA_EDITION)
+                : tr("dialog.about.pauta", AppInfo.PAUTA_EDITION);
+    }
+
     /** The monospace environment block, also what "Copy details" puts on the clipboard. */
     static String environmentDetails(Path settingsFile) {
         StringBuilder sb = new StringBuilder();
@@ -281,6 +310,10 @@ public final class AboutDialog {
         if (!AppInfo.BUILD_TIME.isBlank())
             sb.append(" (built ").append(AppInfo.BUILD_TIME).append(')');
         sb.append('\n');
+        // Where a commit line would be: the edition and the conformance go into every bug report.
+        sb.append("Pauta: ").append(AppInfo.PAUTA_EDITION).append('\n');
+        sb.append(PautaConformance.environmentLine(PautaConformance.exceptions()))
+                .append('\n');
         sb.append("Engine: libtorrent4j ").append(AppInfo.ENGINE_VERSION).append('\n');
         sb.append("Java: ")
                 .append(System.getProperty("java.version", "?"))

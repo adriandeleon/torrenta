@@ -4,14 +4,13 @@ import java.nio.file.Path;
 
 import com.torrenta.engine.FakeEngine;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The main window on a fake engine: what the poll draws and what the commands ask of the engine. */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowFxTest {
 
     @Test

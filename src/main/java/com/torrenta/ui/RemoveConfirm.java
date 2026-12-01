@@ -75,7 +75,7 @@ final class RemoveConfirm {
         confirm.setTitle(header);
         confirm.setHeaderText(header);
         if (owner != null) confirm.initOwner(owner);
-        Fonts.installUiFont(confirm.getDialogPane());
+        DialogPanes.styled(confirm.getDialogPane());
         ButtonType yes = destructive(confirm, button);
         Optional<ButtonType> answer = confirm.showAndWait();
         return answer.isPresent() && answer.get() == yes;

@@ -148,7 +148,8 @@ class SettingsTest {
         settings.save();
         Settings read = new Settings(file);
         read.load();
-        assertEquals(Map.of("recheck", "Shortcut+Shift+K", "quit", "none"), read.keyBindings());
+        // Lines under the ids of before KBD-02 read under the new ones.
+        assertEquals(Map.of("torrent.recheck", "Shortcut+Shift+K", "app.quit", "none"), read.keyBindings());
         assertEquals("Shortcut+Shift+K", read.get("keys.recheck", null));
         read.replaceKeyBindings(Map.of());
         assertEquals(Map.of(), read.keyBindings(), "a replace drops the lines it does not carry");
@@ -159,9 +160,9 @@ class SettingsTest {
         Settings settings = new Settings(dir.resolve(Settings.FILE_NAME));
         settings.load();
         settings.set(Settings.UI_PALETTE_KEY, "shortcut-shift-p");
-        assertEquals(Map.of("palette", "Shortcut+Shift+P"), settings.keyBindings());
+        assertEquals(Map.of("palette.show", "Shortcut+Shift+P"), settings.keyBindings());
         settings.set("keys.palette", "Alt+P");
-        assertEquals(Map.of("palette", "Alt+P"), settings.keyBindings(), "the table's own line wins");
+        assertEquals(Map.of("palette.show", "Alt+P"), settings.keyBindings(), "the table's own line wins");
         settings.replaceKeyBindings(Map.of());
         assertNull(settings.get(Settings.UI_PALETTE_KEY, null), "the old choice goes with the first edit");
         settings.set(Settings.UI_PALETTE_KEY, "alt-x");
@@ -557,5 +558,44 @@ class SettingsTest {
         assertTrue(
                 com.torrenta.sync.SyncKeys.isSynced(Settings.SEARCH_DISABLED),
                 "which files are off travels; the files do not");
+    }
+
+    /** SET-13 (Pauta 6.2.0): the proxy password is the keychain's, never a line of the file. */
+    @Test
+    void theProxyPasswordNeverReachesTheFile(@TempDir Path dir) throws IOException {
+        Settings settings = new Settings(dir.resolve(Settings.FILE_NAME));
+        settings.load();
+        settings.set(Settings.PROXY_PASSWORD, "s3cret");
+        settings.set(Settings.PROXY_USERNAME, "alice");
+        settings.save();
+        assertEquals("s3cret", settings.engineSettings().proxyPassword());
+        assertEquals("s3cret", settings.get(Settings.PROXY_PASSWORD, ""));
+        assertEquals("s3cret", settings.raw(Settings.PROXY_PASSWORD));
+        String file = Files.readString(dir.resolve(Settings.FILE_NAME));
+        assertFalse(file.contains("s3cret"), file);
+        assertFalse(file.contains(Settings.PROXY_PASSWORD), file);
+        assertEquals("s3cret", com.torrenta.secrets.Secrets.of(dir).get(com.torrenta.secrets.Secrets.PROXY));
+
+        settings.reset(Settings.PROXY_PASSWORD);
+        assertEquals("", settings.engineSettings().proxyPassword(), "Reset forgets it");
+        assertNull(settings.raw(Settings.PROXY_PASSWORD));
+        com.torrenta.secrets.Secrets.forget(dir);
+    }
+
+    @Test
+    void aProxyPasswordAnOlderBuildWroteIsTakenOutOfTheFile(@TempDir Path dir) throws IOException {
+        Files.writeString(dir.resolve(Settings.FILE_NAME), "proxy.password=s3cret\nproxy.username=alice\n");
+        Settings settings = new Settings(dir.resolve(Settings.FILE_NAME));
+        settings.load();
+        assertTrue(settings.adoptedSecret());
+        assertEquals("s3cret", settings.engineSettings().proxyPassword());
+        settings.save();
+        String file = Files.readString(dir.resolve(Settings.FILE_NAME));
+        assertFalse(file.contains("s3cret"), file);
+        assertTrue(file.contains("proxy.username=alice"), file);
+        Settings again = new Settings(dir.resolve(Settings.FILE_NAME));
+        again.load();
+        assertFalse(again.adoptedSecret());
+        com.torrenta.secrets.Secrets.forget(dir);
     }
 }

@@ -70,7 +70,7 @@ path in its Remote Path Mappings: `content_path` is Torrenta's path.
 ## The contract and how it is kept
 
 `QbittorrentContractTest` holds Torrenta to a real qBittorrent's answers, recorded under
-`src/test/resources/com/torrenta/webapi/qbittorrent-5.1/` by `scripts/webapi-record.py`. The
+`src/test/resources/com/torrenta/webapi/qbittorrent-5.1/` by `scripts/webapi/Record.java`. The
 recorder plays one scenario against any server speaking the API: two `.torrent` files (one whose
 data is already there, one stopped in a category with a tag) and a magnet nobody serves, then every
 endpoint above and the error cases clients test for. The test plays the same scenario against
@@ -83,11 +83,11 @@ with a profile of its own and its WebUI on, `qbittorrent-nox --profile=DIR` or t
 with `QT_QPA_PLATFORM=offscreen`, copy the seeding torrent's data into its default save path, and:
 
 ```bash
-scripts/webapi-record.py http://127.0.0.1:18090 admin PASSWORD seed.torrent pack.torrent recording/
+java scripts/webapi/Record.java http://127.0.0.1:18090 admin PASSWORD seed.torrent pack.torrent recording/
 ```
 
 Scrub the recording of the machine's paths and addresses before it goes into the test resources:
-the log records the addresses qBittorrent listened on. `scripts/webapi-compare.py` compares two
+the log records the addresses qBittorrent listened on. `java scripts/webapi/Compare.java QBITTORRENT_DIR TORRENTA_DIR` compares two
 recordings by shape (qBittorrent's against a live headless Torrenta's, recorded the same way), the
 check behind the test's fixtures: on 2026-10-25 it found nothing between qBittorrent 5.1.0 and
 Torrenta.

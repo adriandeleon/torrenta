@@ -10,7 +10,6 @@ import com.torrenta.engine.FakeEngine;
 import com.torrenta.engine.TorrentState;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -22,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The main window's commands on a fake engine, run by id as the menus, the palette and the keys
  * run them: what reached the engine, and what the window says.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowCommandsTest {
 
     /** The platform's Shortcut as the capture hook's focus-key names it. */
@@ -54,14 +53,14 @@ class MainWindowCommandsTest {
         try (WindowFixture f = WindowFixture.open(dir, engine)) {
             f.action("select-all");
             for (String id : List.of(
-                    "force-resume",
-                    "recheck",
-                    "reannounce",
-                    "sequential",
-                    "queue-top",
-                    "queue-up",
-                    "queue-down",
-                    "queue-bottom")) {
+                    "torrent.forceResume",
+                    "torrent.recheck",
+                    "torrent.reannounce",
+                    "torrent.sequential",
+                    "torrent.queue.top",
+                    "torrent.queue.up",
+                    "torrent.queue.down",
+                    "torrent.queue.bottom")) {
                 f.action(id);
             }
             for (String call : List.of(
@@ -329,19 +328,19 @@ class MainWindowCommandsTest {
         try (WindowFixture f = WindowFixture.open(dir, twoTorrents())) {
             f.action("select-first");
             for (String id : List.of(
-                    "toggle-toolbar",
-                    "toggle-toolbar",
-                    "toggle-sidebar",
-                    "focus-sidebar",
-                    "sidebar-side",
-                    "sidebar-side",
-                    "toggle-detail",
-                    "toggle-detail",
-                    "detail-side",
-                    "detail-side",
-                    "toggle-density",
-                    "toggle-density",
-                    "show-all")) {
+                    "view.toggleToolbar",
+                    "view.toggleToolbar",
+                    "tool.sidebar",
+                    "view.focusSidebar",
+                    "view.sidebarSide",
+                    "view.sidebarSide",
+                    "tool.detail",
+                    "tool.detail",
+                    "view.detailSide",
+                    "view.detailSide",
+                    "view.toggleDensity",
+                    "view.toggleDensity",
+                    "filter.show.all")) {
                 f.action(id);
             }
             for (SidebarStatus status : SidebarStatus.values()) f.action("show-" + status.key());

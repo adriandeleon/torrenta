@@ -37,7 +37,6 @@ import com.torrenta.engine.TorrentDetail;
 import com.torrenta.engine.TorrentState;
 import com.torrenta.session.SpeedHistory;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import static com.torrenta.i18n.Messages.tr;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Overview's diagnosis cards and what their remedies do, and what the menus and dialogs hand the
  * window.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class DetailPaneFxTest {
 
     private static final String ID = "aaaa000000000000000000000000000000000000";
@@ -251,7 +250,7 @@ class DetailPaneFxTest {
             rows.get(0).getOnMouseClicked().handle(null);
             rows.get(1).getOnMouseClicked().handle(null);
         });
-        assertEquals(List.of("run force-resume", "run open-folder"), commandsRun());
+        assertEquals(List.of("run torrent.forceResume", "run torrent.openFolder"), commandsRun());
 
         // A daemon's folder is on its machine: the card leaves Open Folder out.
         Fx.run(() -> {
@@ -276,7 +275,7 @@ class DetailPaneFxTest {
         // A peer sending: quiet, Reannounce, which the pending press takes.
         Fx.run(() -> pane.show(
                 detail(ID, List.of(peer("10.0.0.2:6881", "D", 10)), List.of(), new int[0]), stalled(ID), 300, NOW));
-        Fx.waitUntil("the pending remedy to run", () -> commandsRun().contains("run reannounce"));
+        Fx.waitUntil("the pending remedy to run", () -> commandsRun().contains("run torrent.reannounce"));
 
         // Any remedy: the first of the next card.
         Fx.run(() -> pane.pressRemedyForCapture(null));
@@ -356,7 +355,13 @@ class DetailPaneFxTest {
                     .orElseThrow()
                     .fire();
         });
-        assertEquals(List.of("run pause-resume", "run reannounce", "run open-folder", "run copy-hash"), commandsRun());
+        assertEquals(
+                List.of(
+                        "run torrent.pauseResume",
+                        "run torrent.reannounce",
+                        "run torrent.openFolder",
+                        "run torrent.copyHash"),
+                commandsRun());
         assertTrue(Fx.call(more::isShowing), "··· opens the Torrent menu");
         Fx.run(more::hide);
 

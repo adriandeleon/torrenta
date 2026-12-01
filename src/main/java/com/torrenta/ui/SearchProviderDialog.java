@@ -55,6 +55,7 @@ final class SearchProviderDialog {
     private final CheckBox show = new CheckBox(tr("dialog.provider.show"));
     private final CheckBox enabled = new CheckBox(tr("dialog.provider.enabled"));
     private final Label problem = new Label();
+    private final Label sessionOnly = new Label(tr("secrets.sessionOnly"));
     private final Label status = new Label();
     private final Button test = new Button(tr("dialog.provider.test"));
     private final Button save = new Button(tr("common.save"));
@@ -100,6 +101,11 @@ final class SearchProviderDialog {
         StackPane keys = new StackPane(apiKey, apiKeyShown);
         HBox.setHgrow(keys, Priority.ALWAYS);
         form.addRow(row++, muted(tr("dialog.provider.apiKey")), new HBox(8, keys, show));
+        sessionOnly.getStyleClass().add("dialog-hint");
+        sessionOnly.setWrapText(true);
+        sessionOnly.setVisible(false);
+        sessionOnly.setManaged(false);
+        form.add(sessionOnly, 1, row++);
         form.addRow(row++, new Label(), enabled);
 
         problem.getStyleClass().add("dialog-hint");
@@ -262,5 +268,19 @@ final class SearchProviderDialog {
         label.getStyleClass().add("dialog-label");
         label.setMinWidth(Region.USE_PREF_SIZE);
         return label;
+    }
+
+    /**
+     * Says under the field that what is typed there is kept for this session only, when no
+     * keychain answers (SET-13, Pauta 6.2.0).
+     */
+    SearchProviderDialog keptForSessionOnly(boolean only) {
+        sessionOnly.setVisible(only);
+        sessionOnly.setManaged(only);
+        return this;
+    }
+
+    boolean saysSessionOnly() {
+        return sessionOnly.isVisible();
     }
 }

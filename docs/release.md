@@ -1,5 +1,24 @@
 # Releasing
 
+## How it works
+
+This file is the checklist; the release itself: `release.yml` on a version-shaped tag (`v[0-9]+.[0-9]+.[0-9]+*`):
+a preflight (tag = pom, no snapshot, a `## [X.Y.Z]` section in CHANGELOG.md, CI passed on the commit,
+started on the tag and waited for when there is none), then three targets only (linux-x64,
+macos-arm64, windows-x64 — the engine's native exists for no others), each smoke-testing its
+packaged app before uploading, then JReleaser 1.26.0 (pinned, like every action: SHAs, Dependabot).
+A manual run is a dry run that runs `full-release --dry-run`, so jreleaser.yml, the cask and the
+winget manifests are exercised before a tag ever is. The body is `changelog.external`:
+`scripts/release/ReleaseNotes.java` writes `.github/release-notes.md` plus the version's changelog
+section, summarised to its bold leads when it passes JReleaser's 10,000-character body limit (the
+commit list was mostly merge lines, and the first one ran past it). `immutableRelease` (Editora's)
+creates a draft, uploads, publishes. The cask and winget templates under `src/jreleaser/distributions/`
+override JReleaser's stock ones (`src/jreleaser/NOTES.md` says why, and is outside the template
+directory because JReleaser copies every file there into the tap). JReleaser also copies the
+project LICENSE into each packager's repository (`skipLicenseFile` on winget) and JGit renormalises
+winget-pkgs' CRLF files: docs/release.md has the checks before `PACKAGES_TOKEN` is added. JReleaser's
+CLI cannot read a git worktree; dry-run it in a clone. Termina's process with Editora's hardening.
+
 A release is a tag. [`release.yml`](../.github/workflows/release.yml) builds the installers on the
 three platforms the engine's native library exists for, smoke-tests each packaged app, and
 [JReleaser](https://jreleaser.org) ([`jreleaser.yml`](../jreleaser.yml)) publishes the GitHub
@@ -26,7 +45,7 @@ each, with a link to the full text at the tag.
 does everything a tag does except publish:
 
 - the preflight reports the version (the pom's, without `-SNAPSHOT`), builds the notes from
-  `## Unreleased` and prints them in the run's summary, and says whether CI passed on the commit;
+  `## [Unreleased]` and prints them in the run's summary, and says whether CI passed on the commit;
 - the three build legs package, smoke-test and upload their installers;
 - the publish job runs `jreleaser full-release --dry-run`: checksums, the release as it would be
   created, the cask and the winget manifests rendered (read from the tap and the fork with the
@@ -39,9 +58,10 @@ changed.
 
 1. In one commit on `master` (through a pull request like any other change):
    - set `<version>` in `pom.xml` to the release number, without `-SNAPSHOT`;
-   - rename `## Unreleased` in `CHANGELOG.md` to `## X.Y.Z — YYYY-MM-DD` and put a fresh, empty
-     `## Unreleased` above it. A section that grew by merges can have its `### Added` / `### Fixed`
-     headings merged now; the release notes show each heading once either way;
+   - rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` (Keep a Changelog's
+     form, REPO-02) and put a fresh, empty `## [Unreleased]` above it. A section that grew by
+     merges can have its `### Added` / `### Fixed` headings merged now; the release notes show
+     each heading once either way;
    - add a `<release>` for the version, with its date and a sentence or two of `<description>`, at
      the top of `<releases>` in `packaging/linux/io.github.adriandeleon.Torrenta.metainfo.xml`.
      GNOME Software lists the newest one there as the latest, and says "No details for this
@@ -55,7 +75,7 @@ changed.
    Only version-shaped tags start the workflow (`vX.Y.Z`, optionally `-rc1` or another suffix,
    which publishes a pre-release).
 3. The preflight stops the release in seconds when the tag and the pom disagree, when the pom is
-   still a snapshot, or when `CHANGELOG.md` has no `## X.Y.Z` section. It then requires CI to have
+   still a snapshot, or when `CHANGELOG.md` has no `## [X.Y.Z]` section. It then requires CI to have
    passed on the tagged commit: it waits for a run in progress, and when there is none (or the
    newest was cancelled by a later push to `master`) it starts one on the tag and waits up to an
    hour. A failed run stops it; if the failure had nothing to do with the code, re-run CI and then

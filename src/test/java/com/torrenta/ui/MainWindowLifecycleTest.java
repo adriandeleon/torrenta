@@ -25,7 +25,6 @@ import com.torrenta.tray.TorrentaTray;
 import com.torrenta.tray.TrayDisplay;
 import com.torrenta.tray.Trays;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -37,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The window around its engine: an engine that does not come up and what waits for it, the
  * update check on its own schedule, the Settings window's dialogs as the capture hook opens them.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowLifecycleTest {
 
     private static final String MAGNET = "magnet:?xt=urn:btih:" + "4".repeat(40) + "&dn=Four";

@@ -21,7 +21,6 @@ import com.torrenta.sync.SyncLabels;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -35,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * another machine's settings, category names and search servers, and Disconnect forgets it all.
  * Create on GitHub is only opened and cancelled: it would run the GitHub CLI.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsSyncFxTest {
 
     @BeforeEach

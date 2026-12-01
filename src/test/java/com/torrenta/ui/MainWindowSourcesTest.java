@@ -22,7 +22,6 @@ import com.torrenta.store.ProfileStore;
 import com.torrenta.store.SearchProviderStore;
 import com.torrenta.store.Settings;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -33,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Where torrents come from besides an add: a search provider, a feed, another engine profile;
  * and the status bar's network facts. Every server is a stub on loopback, never the network.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowSourcesTest {
 
     private static final String HASH = "1111111111111111111111111111111111111111";
@@ -286,10 +285,10 @@ class MainWindowSourcesTest {
         FakeEngine engine = new FakeEngine().put(FakeEngine.torrent("aaaa", "Film"));
         try (WindowFixture f = WindowFixture.open(dir, engine)) {
             // The same profile again says it is in use.
-            f.actionLater("switch-profile");
+            f.actionLater("engine.switchProfile");
             f.pressDefault(tr("dialog.switchProfile.title"));
             assertEquals(tr("status.profileInUse", EngineProfile.LOCAL.displayName()), f.status());
-            f.actionLater("switch-profile");
+            f.actionLater("engine.switchProfile");
             Stage choice = f.awaitWindow(tr("dialog.switchProfile.title"));
             Fx.run(() -> {
                 ComboBox<?> box = (ComboBox<?>) choice.getScene().getRoot().lookup(".combo-box");
@@ -346,14 +345,14 @@ class MainWindowSourcesTest {
             f.action("select-first");
             // The window's own scene chords; the menus' are the scene's too, and Quit would end the toolkit.
             List<String> ids = new java.util.ArrayList<>(List.of(
-                    "filter-find",
-                    "filter",
-                    "palette",
-                    "event-log",
-                    "statistics",
-                    "message-log",
-                    "add-clipboard",
-                    "set-category"));
+                    "filter.find",
+                    "filter.focus",
+                    "palette.show",
+                    "view.eventLog",
+                    "view.statistics",
+                    "view.messageLog",
+                    "file.addFromClipboard",
+                    "torrent.setCategory"));
             for (View v : View.values()) ids.add(Chords.viewName(v));
             for (String id : ids) {
                 Runnable chord =
@@ -363,7 +362,7 @@ class MainWindowSourcesTest {
                 javafx.application.Platform.runLater(chord);
                 Fx.pulse();
                 f.cancelDialogs();
-                Fx.run(() -> f.window.runForCapture("transfers"));
+                Fx.run(() -> f.window.runForCapture("view.transfers"));
             }
             // Shortcut+Z, the undo, is a scene filter that stands aside in a text field.
             f.action("table-key:ESCAPE");

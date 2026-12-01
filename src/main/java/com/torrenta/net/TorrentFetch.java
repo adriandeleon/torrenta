@@ -17,7 +17,7 @@ import static com.torrenta.i18n.Messages.tr;
 public final class TorrentFetch {
 
     /** A .torrent is kilobytes; anything bigger is not one. */
-    static final long MAX_BYTES = 10L << 20;
+    static final long MAX_BYTES = com.torrenta.engine.TorrentBytes.MAX_BYTES;
 
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 

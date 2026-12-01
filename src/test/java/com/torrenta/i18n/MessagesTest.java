@@ -301,7 +301,17 @@ class MessagesTest {
         assertEquals("1,234 things", Messages.tr("test.count", 1234), "a changed pattern is parsed afresh");
         Messages.init("de");
         Messages.setForTest("test.count", "{0} Dinge");
-        assertEquals("1.234 Dinge", Messages.tr("test.count", 1234), "the locale is part of the key");
+        Locale was = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.GERMANY);
+            assertEquals("1.234 Dinge", Messages.tr("test.count", 1234), "the locale is part of the key");
+            // INTL-14: the numbers are the default locale's, the system's region kept, not the
+            // catalogue's bare language: German words on an American system write 1,234.
+            Locale.setDefault(Locale.US);
+            assertEquals("1,234 Dinge", Messages.tr("test.count", 1234));
+        } finally {
+            Locale.setDefault(was);
+        }
     }
 
     @Test

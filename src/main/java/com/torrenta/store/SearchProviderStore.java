@@ -16,14 +16,17 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.torrenta.search.TorznabEndpoint;
+import com.torrenta.secrets.Secrets;
 
 /**
  * The search providers: {@code search-providers.json} in the config folder, one entry per
  * Torznab endpoint.
  *
  * <p>Written whole and atomically on every change, as the watch-folder store is. Not in the
- * settings file. Settings sync carries the entries but never their keys ({@code SyncSearch}): an
- * API key is a secret and this machine's. Each entry carries
+ * settings file. An API key is not in it either: it is in the keychain under {@link
+ * Secrets#torznab} (SET-13, Pauta 6.2.0), and one an older build wrote here moves there on the
+ * next load. Settings sync carries the entries but never their keys ({@code SyncSearch}): an API
+ * key is a secret and this machine's. Each entry carries
  * a {@code type}, {@code torznab} today, so the declarative providers can share the file later;
  * an entry of a type this build does not know is skipped on read and lost on the next write.
  * Synchronized: the Settings window writes on the FX thread while a search reads from its own.
@@ -38,6 +41,8 @@ public final class SearchProviderStore {
 
     private final Path dir;
     private final List<TorznabEndpoint> entries = new ArrayList<>();
+    /** The URLs as last loaded or set: one that leaves the list takes its key out of the keychain. */
+    private final java.util.Set<String> known = new java.util.HashSet<>();
 
     public SearchProviderStore(Path dir) {
         this.dir = dir;
@@ -48,12 +53,46 @@ public final class SearchProviderStore {
         entries.clear();
         Path file = dir.resolve(FILE);
         if (!Files.isRegularFile(file)) return;
+        List<TorznabEndpoint> read;
         try {
-            entries.addAll(parse(Files.readString(file)));
+            read = parse(Files.readString(file));
         } catch (IOException | RuntimeException e) {
             ConfigBackup.keepCorrupt(file, e);
             LOG.log(Level.WARNING, "Could not read " + file + "; no search providers", e);
-            entries.clear();
+            return;
+        }
+        Secrets secrets = Secrets.of(dir);
+        boolean found = false;
+        for (TorznabEndpoint e : read) {
+            String account = Secrets.torznab(e.url());
+            known.add(e.url());
+            if (!e.apiKey().isEmpty()) {
+                secrets.put(account, e.apiKey());
+                found = true;
+                entries.add(e);
+            } else {
+                entries.add(e.withKey(secrets.get(account)));
+            }
+        }
+        if (found) {
+            try {
+                write(file, format(entries));
+            } catch (IOException e) {
+                LOG.log(Level.WARNING, "Could not write " + file + " without its keys", e);
+            }
+        }
+    }
+
+    /** The URLs in the file, for the keychain's accounts at start; empty when there is none or it does not read. */
+    public static List<String> urls(Path dir) {
+        try {
+            Path file = dir.resolve(FILE);
+            if (!Files.isRegularFile(file)) return List.of();
+            return parse(Files.readString(file)).stream()
+                    .map(TorznabEndpoint::url)
+                    .toList();
+        } catch (IOException | RuntimeException e) {
+            return List.of();
         }
     }
 
@@ -72,6 +111,16 @@ public final class SearchProviderStore {
         entries.clear();
         entries.addAll(list);
         write(dir.resolve(FILE), format(entries));
+        Secrets secrets = Secrets.of(dir);
+        java.util.Set<String> kept = new java.util.HashSet<>();
+        for (TorznabEndpoint e : entries) {
+            kept.add(e.url());
+            // An entry waiting for its key keeps whatever this machine had under its URL.
+            if (!e.keyNeeded()) secrets.put(Secrets.torznab(e.url()), e.apiKey());
+        }
+        for (String gone : known) if (!kept.contains(gone)) secrets.put(Secrets.torznab(gone), "");
+        known.clear();
+        known.addAll(kept);
     }
 
     /** Written beside the file and moved into place, so a crash mid-write never truncates it. */
@@ -89,9 +138,10 @@ public final class SearchProviderStore {
     // ---- the format, pure -----------------------------------------------------------------------
 
     /**
-     * {@code [{"type":"torznab","name":"…","url":"…","apiKey":"…","enabled":true,"categories":-1},
-     * …]}, one entry per line; {@code "keyNeeded":true} after the categories on an entry still
-     * waiting for its key.
+     * {@code [{"type":"torznab","name":"…","url":"…","enabled":true,"categories":-1}, …]}, one
+     * entry per line; {@code "keyNeeded":true} after the categories on an entry that takes a key,
+     * which the keychain holds and the file never does: one that is not there at the next start
+     * (kept for a session only) reads as still to be typed in here.
      */
     public static String format(Collection<TorznabEndpoint> entries) {
         // One object per line, the comma at the line's end: each is generated on its own, since
@@ -112,10 +162,9 @@ public final class SearchProviderStore {
             g.writeStringField("type", TYPE_TORZNAB);
             g.writeStringField("name", e.name());
             g.writeStringField("url", e.url());
-            g.writeStringField("apiKey", e.apiKey());
             g.writeBooleanField("enabled", e.enabled());
             g.writeNumberField("categories", e.categories());
-            if (e.keyNeeded()) g.writeBooleanField("keyNeeded", true);
+            if (e.takesKey()) g.writeBooleanField("keyNeeded", true);
             g.writeEndObject();
         } catch (IOException ex) {
             throw new IllegalStateException(ex);
@@ -125,7 +174,8 @@ public final class SearchProviderStore {
 
     /**
      * The inverse; an entry without a URL, or of another type, is skipped; anything unreadable
-     * throws.
+     * throws. An {@code apiKey} an older build wrote is read, for {@link #load} to move to the
+     * keychain.
      */
     public static List<TorznabEndpoint> parse(String text) throws IOException {
         List<TorznabEndpoint> out = new ArrayList<>();

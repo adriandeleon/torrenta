@@ -17,17 +17,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Which chord each command ends up on, from the defaults and a hand-editable file. */
 class KeybindingsTest {
 
-    static final KeyCombination RECHECK = Chords.of("recheck");
-    static final KeyCombination LIMITS = Chords.of("limits");
-    static final KeyCombination PALETTE = Chords.of("palette");
+    static final KeyCombination RECHECK = Chords.of("torrent.recheck");
+    static final KeyCombination LIMITS = Chords.of("torrent.limits");
+    static final KeyCombination PALETTE = Chords.of("palette.show");
 
     /** Recheck (Shortcut+Shift+R), Limits (Shortcut+L), the palette (Alt+X), and About, which has no chord. */
     static Map<String, KeyCombination> defaults() {
         Map<String, KeyCombination> defaults = new LinkedHashMap<>();
-        defaults.put("recheck", RECHECK);
-        defaults.put("limits", LIMITS);
-        defaults.put("palette", PALETTE);
-        defaults.put("about", null);
+        defaults.put("torrent.recheck", RECHECK);
+        defaults.put("torrent.limits", LIMITS);
+        defaults.put("palette.show", PALETTE);
+        defaults.put("help.about", null);
         return defaults;
     }
 
@@ -46,30 +46,32 @@ class KeybindingsTest {
 
     @Test
     void aStoredChordReplacesTheDefault() {
-        Map<String, KeyCombination> on = Keybindings.resolve(defaults(), Map.of("recheck", "Ctrl+Shift+Y"), false);
-        assertEquals(ctrlShift(KeyCode.Y), on.get("recheck"));
-        assertEquals(LIMITS, on.get("limits"));
+        Map<String, KeyCombination> on =
+                Keybindings.resolve(defaults(), Map.of("torrent.recheck", "Ctrl+Shift+Y"), false);
+        assertEquals(ctrlShift(KeyCode.Y), on.get("torrent.recheck"));
+        assertEquals(LIMITS, on.get("torrent.limits"));
     }
 
     @Test
     void aCommandWithNoDefaultCanBeGivenOne() {
         assertEquals(
                 ctrlShift(KeyCode.Y),
-                Keybindings.resolve(defaults(), Map.of("about", "Ctrl+Shift+Y"), false)
-                        .get("about"));
+                Keybindings.resolve(defaults(), Map.of("help.about", "Ctrl+Shift+Y"), false)
+                        .get("help.about"));
     }
 
     @Test
     void noneUnbinds() {
-        Map<String, KeyCombination> on = Keybindings.resolve(defaults(), Map.of("recheck", "none"), false);
-        assertTrue(on.containsKey("recheck"));
-        assertNull(on.get("recheck"));
+        Map<String, KeyCombination> on = Keybindings.resolve(defaults(), Map.of("torrent.recheck", "none"), false);
+        assertTrue(on.containsKey("torrent.recheck"));
+        assertNull(on.get("torrent.recheck"));
     }
 
     @Test
     void anUnreadableOrBlankLineIsTheDefault() {
         // Hand-edited: clamp on read, as every other setting does.
-        Map<String, String> stored = Map.of("recheck", "Banana+X", "limits", "  ", "palette", "Ctrl+");
+        Map<String, String> stored =
+                Map.of("torrent.recheck", "Banana+X", "torrent.limits", "  ", "palette.show", "Ctrl+");
         assertEquals(defaults(), Keybindings.resolve(defaults(), stored, false));
     }
 
@@ -90,24 +92,25 @@ class KeybindingsTest {
     void aStoredChordTakesADefaultFromTheCommandThatHadIt() {
         // The user put Limits on Recheck's chord: Recheck has lost it, rather than the edit
         // silently not applying because Recheck came first in the table.
-        Map<String, KeyCombination> on = Keybindings.resolve(defaults(), Map.of("limits", "Shortcut+Shift+R"), false);
-        assertTrue(Keybindings.same(RECHECK, on.get("limits"), false));
-        assertNull(on.get("recheck"));
+        Map<String, KeyCombination> on =
+                Keybindings.resolve(defaults(), Map.of("torrent.limits", "Shortcut+Shift+R"), false);
+        assertTrue(Keybindings.same(RECHECK, on.get("torrent.limits"), false));
+        assertNull(on.get("torrent.recheck"));
     }
 
     @Test
     void twoStoredLinesOnOneChordKeepTheFirstAndTheSecondFallsBack() {
         Map<String, String> stored = new LinkedHashMap<>();
-        stored.put("recheck", "Ctrl+Shift+Y");
-        stored.put("limits", "Ctrl+Shift+Y");
+        stored.put("torrent.recheck", "Ctrl+Shift+Y");
+        stored.put("torrent.limits", "Ctrl+Shift+Y");
         Map<String, KeyCombination> on = Keybindings.resolve(defaults(), stored, false);
-        assertEquals(ctrlShift(KeyCode.Y), on.get("recheck"));
-        assertEquals(LIMITS, on.get("limits"));
+        assertEquals(ctrlShift(KeyCode.Y), on.get("torrent.recheck"));
+        assertEquals(LIMITS, on.get("torrent.limits"));
     }
 
     @Test
     void noChordEndsUpOnTwoCommands() {
-        Map<String, String> stored = Map.of("palette", "Ctrl+L", "about", "Alt+X");
+        Map<String, String> stored = Map.of("palette.show", "Ctrl+L", "help.about", "Alt+X");
         Map<String, KeyCombination> on = Keybindings.resolve(defaults(), stored, false);
         java.util.Set<KeyCombination> seen = new java.util.HashSet<>();
         for (KeyCombination chord : on.values()) {
@@ -119,7 +122,7 @@ class KeybindingsTest {
     void tableOrderIsKept() {
         assertEquals(
                 java.util.List.copyOf(defaults().keySet()),
-                java.util.List.copyOf(Keybindings.resolve(defaults(), Map.of("about", "Alt+R"), false)
+                java.util.List.copyOf(Keybindings.resolve(defaults(), Map.of("help.about", "Alt+R"), false)
                         .keySet()));
     }
 

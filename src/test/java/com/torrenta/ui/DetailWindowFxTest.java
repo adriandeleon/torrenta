@@ -7,13 +7,12 @@ import com.torrenta.engine.FakeEngine;
 import com.torrenta.engine.Torrent;
 import com.torrenta.engine.TorrentState;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The detail pane in the main window, on a fake engine with a full detail: what its actions ask the engine. */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class DetailWindowFxTest {
 
     private static final String ID = "abcd000000000000000000000000000000000000";

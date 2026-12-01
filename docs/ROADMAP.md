@@ -528,8 +528,9 @@ so the order is extract, then serve.
    (the speed mode and global limits, `app/setPreferences` through `Preferences`, `log/main` from
    `session.SessionLog`), `Session.applySettings`. Item 5 is done.
 6. **Compatibility** (done, `docs/webapi.md`): `QbittorrentContractTest` against a real qBittorrent
-   5.1.0's answers recorded by `scripts/webapi-record.py` (no qBittorrent needed to run it; the
-   recordings found differences, every one fixed, and `scripts/webapi-compare.py` then found none
+   5.1.0's answers recorded by `scripts/webapi-record.py`, since ported to `scripts/webapi/Record.java`
+   (no qBittorrent needed to run it; the recordings found differences, every one fixed, and the
+   comparer, now `Compare.java`, then found none
    against a live headless Torrenta); Sonarr 4.0 and Radarr 6.4 through grab, import and removal
    after seeding. Planned as: contract tests from a real qBittorrent 5.0's recorded answers;
    `QbittorrentContractTest`, `@EnabledIf` `qbittorrent-nox` is on the PATH as
@@ -814,3 +815,17 @@ For 1.0: a web UI or RPC server of Torrenta's own and headless mode, which come 
 qBittorrent's API (with an alternative WebUI served from a folder, not one Torrenta writes) and
 `--headless`. At all: a built-in tracker, email notifications, plugin loading of arbitrary code,
 reading qBittorrent's SQLite resume storage (1.3 asks for its file storage instead).
+
+## Where it stands
+
+0.2 through 0.9 are feature-complete; 0.4's Settings pages (Connection, Protocol, IP filter, Speed,
+Queue and share limits), the per-torrent Limits dialog, queue moves, Set Location, super seeding,
+export `.torrent` and rename (a torrent's own name, files and folders, the content layout on add)
+are in. Transmission maps the file rename (`torrent-rename-path`); super seeding, export, a name of
+its own and the layout are capabilities it lacks (`SUPER_SEEDING`, `EXPORT_TORRENT`,
+`RENAME_TORRENT`, `CONTENT_LAYOUT`), hidden for it; web seeds are listed on both and edited on
+libtorrent's alone (`WEB_SEEDS`, the Trackers tab). 0.4 is feature-complete. **0.1.0 is the first release** (the
+roadmap's numbers are milestones, not tags), after a green `workflow_dispatch` dry run of
+release.yml on 2026-10-23; master goes back to `0.1.1-SNAPSHOT` after the tag. The Homebrew/winget
+packagers need a `PACKAGES_TOKEN` secret (a PAT with `repo` scope; Termina has none either) before
+they do anything.

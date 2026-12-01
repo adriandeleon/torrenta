@@ -60,13 +60,13 @@ public record Diagnosis(Title title, String body, String file, int fileIndex, Li
     /** One thing to do. {@link #command()} names the window's command it runs, when it is one. */
     public enum Remedy {
         SKIP_FILE("diagnosis.remedy.skipFile", null),
-        CHOOSE_FILES("diagnosis.remedy.chooseFiles", "choose-files"),
+        CHOOSE_FILES("diagnosis.remedy.chooseFiles", "torrent.chooseFiles"),
         ADD_TRACKERS("diagnosis.remedy.addTrackers", null),
-        REANNOUNCE("diagnosis.remedy.reannounce", "reannounce"),
-        FORCE_RESUME("diagnosis.remedy.forceResume", "force-resume"),
-        RETRY("diagnosis.remedy.retry", "force-resume"),
-        OPEN_FOLDER("diagnosis.remedy.openFolder", "open-folder"),
-        REMOVE("diagnosis.remedy.remove", "remove");
+        REANNOUNCE("diagnosis.remedy.reannounce", "torrent.reannounce"),
+        FORCE_RESUME("diagnosis.remedy.forceResume", "torrent.forceResume"),
+        RETRY("diagnosis.remedy.retry", "torrent.forceResume"),
+        OPEN_FOLDER("diagnosis.remedy.openFolder", "torrent.openFolder"),
+        REMOVE("diagnosis.remedy.remove", "torrent.remove");
 
         private final String key;
         private final @Nullable String command;

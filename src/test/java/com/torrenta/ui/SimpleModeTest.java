@@ -30,17 +30,25 @@ class SimpleModeTest {
 
     @Test
     void outsideTheModeEveryCommandIsKept() {
-        for (String id : List.of("create", "search", "rss", "statistics", "limits", "toggle-sidebar"))
+        for (String id :
+                List.of("file.create", "view.search", "view.rss", "view.statistics", "torrent.limits", "tool.sidebar"))
             assertTrue(SimpleMode.keeps(id, false), id);
     }
 
     @Test
     void inTheModeOnlyTheEssentialsAreKept() {
-        for (String id : List.of("add-file", "add-magnet", "pause-resume", "remove", "settings", "quit"))
+        for (String id : List.of(
+                "file.open", "file.addMagnet", "torrent.pauseResume", "torrent.remove", "app.settings", "app.quit"))
             assertTrue(SimpleMode.keeps(id, true), id);
-        for (String id :
-                List.of("create", "search", "rss", "statistics", "limits", "toggle-sidebar", "queue-top", "edit-tags"))
-            assertFalse(SimpleMode.keeps(id, true), id);
+        for (String id : List.of(
+                "file.create",
+                "view.search",
+                "view.rss",
+                "view.statistics",
+                "torrent.limits",
+                "tool.sidebar",
+                "torrent.queue.top",
+                "torrent.editTags")) assertFalse(SimpleMode.keeps(id, true), id);
     }
 
     /** A command added later is out of the mode until it is named; never in by accident. */
@@ -53,8 +61,8 @@ class SimpleModeTest {
     /** The mode is never a one-way door: its own switch is kept, in the mode and out of it. */
     @Test
     void theSwitchIsKept() {
-        assertTrue(SimpleMode.keeps("toggle-simple", true));
-        assertTrue(SimpleMode.keeps("toggle-simple", false));
+        assertTrue(SimpleMode.keeps("view.toggleSimple", true));
+        assertTrue(SimpleMode.keeps("view.toggleSimple", false));
     }
 
     /**
@@ -65,23 +73,23 @@ class SimpleModeTest {
     void everyRemedyAndHeaderButtonStillWorks() {
         for (Diagnosis.Remedy r : Diagnosis.Remedy.values())
             r.command().ifPresent(id -> assertTrue(SimpleMode.keeps(id, true), r + " runs " + id));
-        for (String id : List.of("pause-resume", "reannounce", "open-folder"))
+        for (String id : List.of("torrent.pauseResume", "torrent.reannounce", "torrent.openFolder"))
             assertTrue(SimpleMode.keeps(id, true), id);
     }
 
     @Test
     void theToolbarKeepsFewerThanTheMenus() {
         assertTrue(SimpleMode.COMMANDS.containsAll(SimpleMode.TOOLBAR), "a button for a command the mode hides");
-        assertFalse(SimpleMode.onToolbar("force-resume", true));
-        assertTrue(SimpleMode.onToolbar("force-resume", false));
-        assertTrue(SimpleMode.onToolbar("toggle-simple", true));
+        assertFalse(SimpleMode.onToolbar("torrent.forceResume", true));
+        assertTrue(SimpleMode.onToolbar("torrent.forceResume", false));
+        assertTrue(SimpleMode.onToolbar("view.toggleSimple", true));
     }
 
     @Test
     void theCommandsKeepTheirOrder() {
-        Command a = command("remove");
-        Command b = command("create");
-        Command c = command("add-file");
+        Command a = command("torrent.remove");
+        Command b = command("file.create");
+        Command c = command("file.open");
         assertEquals(List.of(a, c), SimpleMode.commands(List.of(a, b, c), true));
         assertEquals(List.of(a, b, c), SimpleMode.commands(List.of(a, b, c), false));
     }

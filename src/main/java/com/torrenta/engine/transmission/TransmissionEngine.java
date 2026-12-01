@@ -316,7 +316,7 @@ public final class TransmissionEngine implements Engine {
             Path file = Path.of(input);
             if (!Files.isRegularFile(file)) throw new EngineException(tr("engine.error.noSuchFile", input));
             try {
-                source = new AddRequest.TorrentFile(Files.readAllBytes(file), input);
+                source = new AddRequest.TorrentFile(com.torrenta.engine.TorrentBytes.read(file), input);
             } catch (IOException e) {
                 throw new EngineException(tr("engine.error.couldNotRead", input, e.getMessage()), e);
             }

@@ -32,10 +32,13 @@
              user-authored text in it, so it gets a real parser. jackson-core only — no databind —
              and it is a proper JPMS module, so jlink links it without moditect. -->
         <jackson.version>2.22.1</jackson.version>
-        <!-- Null checking (CLAUDE.md, "Null annotations"): NullAway, an Error Prone plugin,
+        <!-- Null checking (AGENTS.md, "Null annotations"): NullAway, an Error Prone plugin,
              checks every @NullMarked package of the main compile and fails the build on a null it
              cannot prove safe. JSpecify supplies the annotations. Error Prone reaches into javac,
              hence .mvn/jvm.config. Editora's setup. -->
+        <!-- The Pauta edition this app implements (ABOUT-08): the one source for About, the Pauta
+             window, AGENTS.md and the README, which EditionTest holds to it. -->
+        <pauta.version>6.2.0</pauta.version>
         <jspecify.version>1.0.1</jspecify.version>
         <errorprone.version>2.50.0</errorprone.version>
         <nullaway.version>0.14.2</nullaway.version>
@@ -57,6 +60,9 @@
         <!-- jpackage wants .icns on macOS, .ico on Windows, .png on Linux; the os-* profiles pick. -->
         <jpackage.icon>${project.basedir}/branding/torrenta.png</jpackage.icon>
         <jpackage.imageName>Torrenta</jpackage.imageName>
+        <!-- macOS's JavaFX alone has com.sun.glass.ui.mac, which ui.MacAppMenu reaches; elsewhere a
+             harmless property stands in, since an option naming a package that is not there warns. -->
+        <glass.mac.option>-Dtorrenta.glassMac=none</glass.mac.option>
         <!-- torrenta-nox, the headless launcher: a console program on Windows, which only it takes. -->
         <jpackage.noxLauncher>${project.basedir}/src/jpackage/torrenta-nox.properties</jpackage.noxLauncher>
         <skip.mac.version.fix>true</skip.mac.version.fix>
@@ -161,6 +167,17 @@
                 <filtering>false</filtering>
                 <excludes><exclude>com/torrenta/build-info.properties</exclude></excludes>
             </resource>
+            <!-- NOTICE and LICENSE ride in the application jar, so every installer carries them
+                 (REPO-04, Pauta 6.2.0); NoticeTest holds it. -->
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>NOTICE</include>
+                    <include>LICENSE</include>
+                </includes>
+            </resource>
         </resources>
         <plugins>
             <!-- The JDK this project is built, tested, packaged and run on. Everything else here is
@@ -259,12 +276,17 @@
                         <configuration>
                             <haltOnFailure>true</haltOnFailure>
                             <rules>
-                                <!-- The whole project. -->
+                                <!-- The whole project: nine tenths of lines and of methods (PLAT-12). -->
                                 <rule>
                                     <element>BUNDLE</element>
                                     <limits>
                                         <limit>
                                             <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.90</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>METHOD</counter>
                                             <value>COVEREDRATIO</value>
                                             <minimum>0.90</minimum>
                                         </limit>
@@ -528,6 +550,9 @@
                              libGLX_nvidia. CI's runners have no GPU, so they never saw it. -->
                         <glass.platform>Headless</glass.platform>
                         <prism.order>sw</prism.order>
+                        <!-- secrets.Secrets: no test touches the developer's keychain; KeychainTest
+                             asks the real one on CI only, under a service name of its own. -->
+                        <torrenta.secretStore>none</torrenta.secretStore>
                     </systemPropertyVariables>
                     <!-- The engine's JNI class calls System.load; see the javafx plugin options.
                          A crash report goes beside the test reports, which CI uploads on failure,
@@ -552,6 +577,8 @@
                         <option>--enable-native-access=com.torrenta,javafx.graphics,libtorrent4j,ALL-UNNAMED</option>
                         <!-- ui.MacQuit: macOS's own Quit through the window's quit method. -->
                         <option>--add-exports=javafx.graphics/com.sun.glass.ui=com.torrenta</option>
+                        <!-- ui.MacAppMenu: About and Settings in macOS's application menu. -->
+                        <option>${glass.mac.option}</option>
                         <option>-Dprism.order=${prism.pipeline}</option>
                     </options>
                     <launcher>torrenta</launcher>
@@ -567,6 +594,7 @@
             <id>os-mac</id>
             <activation><os><family>mac</family></os></activation>
             <properties>
+                <glass.mac.option>--add-opens=javafx.graphics/com.sun.glass.ui.mac=com.torrenta</glass.mac.option>
                 <prism.pipeline>mtl,es2,sw</prism.pipeline>
                 <jpackage.icon>${project.basedir}/branding/torrenta.icns</jpackage.icon>
                 <jpackage.imageName>Torrenta.app</jpackage.imageName>
@@ -811,6 +839,7 @@
                                     <javaOptions>
                                         <javaOption>--enable-native-access=com.torrenta,javafx.graphics,libtorrent4j</javaOption>
                                         <javaOption>--add-exports=javafx.graphics/com.sun.glass.ui=com.torrenta</javaOption>
+                                        <javaOption>${glass.mac.option}</javaOption>
                                         <javaOption>-Dprism.order=${prism.pipeline}</javaOption>
                                         <javaOption>-Dlibtorrent4j.jni.path=$APPDIR/../torrenta-native/libtorrent4j.${native.ext}</javaOption>
                                         <!-- A ceiling, not a tuning claim: without it the JVM takes a

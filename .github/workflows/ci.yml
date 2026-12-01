@@ -8,15 +8,42 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# Read-only by default; no job here writes to the repository.
+permissions:
+  contents: read
+
 concurrency:
-  # A newer push supersedes an older one on the same branch.
+  # A newer push to a pull request supersedes the older run. A run on master is never cancelled:
+  # each push there is checked, so a red commit is named, not hidden behind the next one.
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The format check alone, so a formatting slip is named as such and seen in a minute, without
+  # waiting for the build. `verify` runs it too.
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Check formatting
+        run: ./mvnw -B --no-transfer-progress spotless:check
+
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # A run takes ten to twelve minutes; a hung fork is stopped long before the six-hour default.
+    timeout-minutes: 45
     strategy:
       # One platform failing must not cancel the others: which platforms are affected is usually
       # the most useful thing about the failure.
@@ -25,10 +52,10 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '25'
@@ -45,7 +72,8 @@ jobs:
 
       # Line coverage differs by platform (OS-only code, tools on the PATH such as
       # transmission-daemon), and the pom's floors are set from these numbers: the whole project,
-      # then each package, from the report the test phase wrote.
+      # then each package, from the report the test phase wrote. The total goes to the job summary
+      # too, where the run page shows it without opening the log.
       - name: Print line coverage
         if: always()
         shell: bash
@@ -57,6 +85,21 @@ jobs:
               printf "TOTAL %.2f%% (%d of %d lines)\n", 100 * tc / (tm + tc), tc, tm + tc
               for (p in m) printf "%-34s %6.2f%% (%d missed)\n", p, 100 * c[p] / (m[p] + c[p]), m[p] | "sort"
             }' "$csv"
+          awk -F, -v os="${{ matrix.os }}" 'NR > 1 { lm += $8; lc += $9; bm += $6; bc += $7 }
+            END {
+              printf "### Coverage (%s)\n\n| | Covered | Total | %% |\n|---|---:|---:|---:|\n", os
+              printf "| Lines | %d | %d | %.2f |\n", lc, lm + lc, 100 * lc / (lm + lc)
+              if (bm + bc > 0) printf "| Branches | %d | %d | %.2f |\n", bc, bm + bc, 100 * bc / (bm + bc)
+            }' "$csv" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jacoco-${{ matrix.os }}
+          path: target/site/jacoco/
+          retention-days: 7
+          if-no-files-found: ignore
 
       # A native crash kills the fork with no test failure, and surefire names only the class.
       # TestProgress writes a line before and after every test: a start with no end is the test
@@ -95,10 +138,11 @@ jobs:
           [ "$found" = 1 ] || echo "no java crash report under DiagnosticReports"
 
       - name: Upload test reports
-        # Only the failures matter here, and only then. The fork's crash report is under
-        # surefire-reports; one from another JVM would be next to the pom.
-        if: failure()
-        uses: actions/upload-artifact@v7
+        # Kept on success too, so a passing run's timings and test-progress.log can be read later.
+        # The fork's crash report is under surefire-reports; one from another JVM would be next to
+        # the pom.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: surefire-${{ matrix.os }}
           path: |
@@ -128,7 +172,7 @@ jobs:
 
       - name: Upload smoke screenshot
         if: matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smoke-screenshot
           path: ${{ runner.temp }}/smoke.png
@@ -138,16 +182,18 @@ jobs:
     name: Package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     needs: test
+    # A run takes one to three minutes.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK 25
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '25'
@@ -210,7 +256,7 @@ jobs:
 
       - name: Upload packaged screenshot
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packaged-${{ matrix.os }}
           path: ${{ runner.temp }}/packaged.png

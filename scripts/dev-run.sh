@@ -71,6 +71,11 @@ for arg in "$@"; do
     fi
 done
 
+# ui.MacAppMenu reaches macOS's own Glass package, which only macOS's JavaFX has.
+if [[ "$(uname -s)" == Darwin ]]; then
+    JVM_ARGS+=("--add-opens=javafx.graphics/com.sun.glass.ui.mac=com.torrenta")
+fi
+
 exec java \
     --module-path "$MODULE_PATH:target/classes" \
     --add-modules com.torrenta,ALL-MODULE-PATH \

@@ -156,10 +156,10 @@ final class DevCapture {
         System.out.println("capture: autostart=" + window.autostartDescription());
         // What a dialog opened on a later pulse than the action shows now, for the hook to read.
         for (String line : window.lateLinesForCapture()) System.out.println("capture: " + line);
-        if (Boolean.getBoolean(LOG_PROBE_PROPERTY)) probeDebugLog();
+        if (Boolean.getBoolean(LOG_PROBE_PROPERTY)) probeDebugLog(window);
     }
 
-    private static void probeDebugLog() {
+    private static void probeDebugLog(MainWindow window) {
         java.util.logging.Logger.getLogger("com.torrenta.probe.Fake")
                 .log(java.util.logging.Level.WARNING, "probe warning", new IllegalStateException("probe cause"));
         Thread thread = new Thread(
@@ -179,5 +179,7 @@ final class DevCapture {
                 + " cause=" + captured.contains("probe cause")
                 + " uncaught=" + captured.contains("probe uncaught")
                 + " file=" + com.torrenta.ui.DebugLog.file());
+        // The echo hops to the FX thread (DIAG-04); this runs behind it.
+        javafx.application.Platform.runLater(() -> System.out.println("capture: uncaught-echo=" + window.statusText()));
     }
 }

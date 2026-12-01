@@ -23,7 +23,7 @@ class CommandReboundTest {
 
     @Test
     void anAcceleratedCommandMovesItsAccelerator() {
-        Command moved = command(Chords.of("recheck"), null).rebound(CTRL_K, false);
+        Command moved = command(Chords.of("torrent.recheck"), null).rebound(CTRL_K, false);
         assertEquals(CTRL_K, moved.accelerator());
         assertEquals(CTRL_K.getDisplayText(), moved.hint());
         assertSame(RUN, moved.run(), "the same action, only the chord moves");
@@ -31,7 +31,7 @@ class CommandReboundTest {
 
     @Test
     void anAcceleratedCommandLeftWithNoneShowsNothing() {
-        Command none = command(Chords.of("recheck"), null).rebound(null, false);
+        Command none = command(Chords.of("torrent.recheck"), null).rebound(null, false);
         assertNull(none.accelerator());
         assertEquals("", none.hint());
         assertNull(none.menuAccelerator());

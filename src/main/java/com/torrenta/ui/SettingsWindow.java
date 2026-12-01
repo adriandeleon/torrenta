@@ -491,7 +491,8 @@ final class SettingsWindow {
         selectPageForCapture("SEARCH");
         javafx.application.Platform.runLater(() -> {
             if (searchStore == null) return;
-            searchDialog = new SearchProviderDialog(stage, null, searchTester);
+            searchDialog = new SearchProviderDialog(stage, null, searchTester)
+                    .keptForSessionOnly(settings.secretsForSessionOnly());
             searchDialog.prefillUrl(url);
             if (test) javafx.application.Platform.runLater(searchDialog::runTest);
             Optional<TorznabEndpoint> made = searchDialog.showAndWait();
@@ -533,7 +534,9 @@ final class SettingsWindow {
     private boolean loading;
 
     private ChoiceBox<String> language;
-    private ChoiceBox<Theme> theme;
+    /** Theme ids, {@link Theme#SYSTEM} first. */
+    private ChoiceBox<String> theme;
+
     private TextField downloadDir;
     private CheckBox incompleteEnabled;
     private TextField incompleteDir;
@@ -776,7 +779,7 @@ final class SettingsWindow {
                 ask.setTitle(tr("settings.sync.connectHeader"));
                 ask.setHeaderText(tr("settings.sync.connectHeader"));
                 ask.initOwner(stage);
-                Fonts.installUiFont(ask.getDialogPane());
+                DialogPanes.styled(ask.getDialogPane());
                 StockButtons.translate(ask);
                 if (!StockButtons.confirmed(ask.showAndWait())) {
                     settings.setSyncEnabled(false);
@@ -804,7 +807,7 @@ final class SettingsWindow {
         ask.setHeaderText(tr("settings.sync.create.header"));
         ask.setContentText(tr("settings.sync.create.name"));
         StockButtons.translate(ask);
-        Fonts.installUiFont(ask.getDialogPane());
+        DialogPanes.styled(ask.getDialogPane());
         if (typed != null)
             javafx.application.Platform.runLater(() -> {
                 ask.getEditor().setText(typed);
@@ -833,7 +836,7 @@ final class SettingsWindow {
         ask.setTitle(tr("settings.sync.disconnect"));
         ask.setHeaderText(tr("settings.sync.disconnect"));
         ask.initOwner(stage);
-        Fonts.installUiFont(ask.getDialogPane());
+        DialogPanes.styled(ask.getDialogPane());
         ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.sync.disconnect"));
         if (ask.showAndWait().orElse(null) != yes) return;
         if (sync != null) sync.disconnect();
@@ -1248,6 +1251,11 @@ final class SettingsWindow {
 
     /** Selects a page by its enum name, so a capture can photograph it whole. */
     void selectPageForCapture(String name) {
+        selectPage(name);
+    }
+
+    /** Shows the page whose category is named so (any case): Help → Keyboard Shortcuts opens KEYBOARD. */
+    void selectPage(String name) {
         for (Category category : Category.values()) {
             if (category.name().equalsIgnoreCase(name))
                 sidebar.getSelectionModel().select(category);
@@ -1466,7 +1474,7 @@ final class SettingsWindow {
         ask.setTitle(tr("settings.reset"));
         ask.setHeaderText(tr("settings.reset.header"));
         ask.initOwner(stage);
-        Fonts.installUiFont(ask.getDialogPane());
+        DialogPanes.styled(ask.getDialogPane());
         ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.reset"));
         if (ask.showAndWait().orElse(null) != yes) return;
         Map<String, String> before = ownedValues();
@@ -1476,7 +1484,7 @@ final class SettingsWindow {
         Set<ResetHook> hooks = resetHooks(before, ownedValues());
         reload();
         if (hooks.contains(ResetHook.THEME)) {
-            Theme.byId(settings.theme(), Theme.DEFAULT).apply();
+            Theme.forSetting(settings.theme()).apply();
         }
         onAppearanceChanged.run();
         onKeysChanged.run();
@@ -1973,7 +1981,7 @@ final class SettingsWindow {
         ask.setTitle(title);
         ask.setHeaderText(header);
         ask.initOwner(stage);
-        Fonts.installUiFont(ask.getDialogPane());
+        DialogPanes.styled(ask.getDialogPane());
         // The title is the action's verb: Reset All Shortcuts, Reset.
         ButtonType yes = RemoveConfirm.destructive(ask, title);
         return ask.showAndWait().orElse(null) == yes;
@@ -2037,7 +2045,8 @@ final class SettingsWindow {
         for (String part : spec.split(";")) {
             int colon = part.indexOf(':');
             if (colon < 0) continue;
-            KeyRow row = keyRows.get(part.substring(0, colon).trim());
+            KeyRow row = keyRows.get(com.torrenta.store.CommandRenames.current(
+                    part.substring(0, colon).trim()));
             if (row == null) {
                 out.append(part, 0, colon).append("=no such row; ");
                 continue;
@@ -2136,13 +2145,24 @@ final class SettingsWindow {
                 simple,
                 tr("settings.general.simple.keywords"));
         theme = new ChoiceBox<>();
-        theme.getItems().addAll(Theme.values());
+        theme.getItems().addAll(Theme.settingValues());
+        theme.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(@Nullable String id) {
+                return id == null ? "" : Theme.label(id);
+            }
+
+            @Override
+            public String fromString(String label) {
+                return label;
+            }
+        });
         theme.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
-            settings.setTheme(now.id());
+            settings.setTheme(now);
             settings.saveLater();
             // Global: every open window restyles, this one included, its frame and buttons too.
-            now.apply();
+            Theme.forSetting(now).apply();
             onAppearanceChanged.run();
         });
         row(
@@ -2643,7 +2663,7 @@ final class SettingsWindow {
         alert.setHeaderText(null);
         StockButtons.translate(alert);
         alert.initOwner(stage);
-        Fonts.installUiFont(alert.getDialogPane());
+        DialogPanes.styled(alert.getDialogPane());
         alert.showAndWait();
     }
 
@@ -3349,7 +3369,8 @@ final class SettingsWindow {
 
     private void addSearchProvider() {
         if (searchStore == null) return;
-        searchDialog = new SearchProviderDialog(stage, null, searchTester);
+        searchDialog = new SearchProviderDialog(stage, null, searchTester)
+                .keptForSessionOnly(settings.secretsForSessionOnly());
         Optional<TorznabEndpoint> made = searchDialog.showAndWait();
         searchDialog = null;
         made.ifPresent(this::addSearchProvider);
@@ -3366,7 +3387,8 @@ final class SettingsWindow {
     private void editSearchProvider() {
         TorznabEndpoint selected = searchTable.getSelectionModel().getSelectedItem();
         if (searchStore == null || selected == null) return;
-        searchDialog = new SearchProviderDialog(stage, selected, searchTester);
+        searchDialog = new SearchProviderDialog(stage, selected, searchTester)
+                .keptForSessionOnly(settings.secretsForSessionOnly());
         Optional<TorznabEndpoint> edited = searchDialog.showAndWait();
         searchDialog = null;
         if (edited.isEmpty()) return;
@@ -3578,7 +3600,8 @@ final class SettingsWindow {
 
     private void addProfile() {
         if (profileStore == null) return;
-        profileDialog = new EngineProfileDialog(stage, null, profileTester);
+        profileDialog = new EngineProfileDialog(stage, null, profileTester)
+                .keptForSessionOnly(settings.secretsForSessionOnly());
         Optional<EngineProfile> made = profileDialog.showAndWait();
         profileDialog = null;
         if (made.isEmpty()) return;
@@ -3590,7 +3613,8 @@ final class SettingsWindow {
     private void editProfile() {
         EngineProfile selected = profileTable.getSelectionModel().getSelectedItem();
         if (profileStore == null || selected == null || selected.isLocal()) return;
-        profileDialog = new EngineProfileDialog(stage, selected, profileTester);
+        profileDialog = new EngineProfileDialog(stage, selected, profileTester)
+                .keptForSessionOnly(settings.secretsForSessionOnly());
         Optional<EngineProfile> edited = profileDialog.showAndWait();
         profileDialog = null;
         if (edited.isEmpty()) return;
@@ -3695,7 +3719,8 @@ final class SettingsWindow {
         selectPageForCapture("ENGINE_PROFILES");
         javafx.application.Platform.runLater(() -> {
             if (profileStore == null) return;
-            profileDialog = new EngineProfileDialog(stage, null, profileTester);
+            profileDialog = new EngineProfileDialog(stage, null, profileTester)
+                    .keptForSessionOnly(settings.secretsForSessionOnly());
             profileDialog.prefillUrl(url);
             if (test) javafx.application.Platform.runLater(profileDialog::runTest);
             Optional<EngineProfile> made = profileDialog.showAndWait();
@@ -4165,7 +4190,9 @@ final class SettingsWindow {
                 Category.CONNECTION,
                 proxy,
                 tr("settings.connection.proxyPassword"),
-                tr("settings.connection.proxyPassword.desc"),
+                settings.secretsForSessionOnly()
+                        ? tr("settings.connection.proxyPassword.desc") + " " + tr("secrets.sessionOnly")
+                        : tr("settings.connection.proxyPassword.desc"),
                 proxyPassword,
                 tr("settings.connection.proxyPassword.keywords"),
                 Engine.Capability.PROXY);
@@ -4682,7 +4709,10 @@ final class SettingsWindow {
             rssMinutes.getValueFactory().setValue(settings.rssRefreshMinutes());
             rssAutoDownload.setSelected(settings.rssAutoDownload());
             language.setValue(settings.uiLanguage());
-            theme.setValue(Theme.byId(settings.theme(), Theme.DEFAULT));
+            theme.setValue(
+                    Theme.SYSTEM.equals(settings.theme())
+                            ? Theme.SYSTEM
+                            : Theme.byId(settings.theme(), Theme.DEFAULT).id());
             downloadDir.setText(settings.downloadDir().toString());
             incompleteEnabled.setSelected(settings.incompleteEnabled());
             incompleteDir.setText(settings.incompleteDir().toString());

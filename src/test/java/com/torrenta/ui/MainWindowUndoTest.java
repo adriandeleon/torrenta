@@ -9,7 +9,6 @@ import com.torrenta.engine.Priority;
 import com.torrenta.engine.Torrent;
 import com.torrenta.engine.TorrentDetail;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -20,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * Pause and resume, a queue move and a file's priority, each taken back by Shortcut+Z on a fake
  * engine: what the undo asks of the engine, and that it leaves alone what the action did not change.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowUndoTest {
 
     @Test

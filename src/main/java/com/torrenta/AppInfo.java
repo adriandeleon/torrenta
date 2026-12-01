@@ -18,6 +18,11 @@ public final class AppInfo {
     public static final String BUILD_TIME = load("build.time", "");
     /** The libtorrent4j version the build was made with; names the native-library cache folder. */
     public static final String ENGINE_VERSION = load("engine.version", "unknown");
+    /**
+     * The Pauta edition this app implements: {@code pauta.version} in {@code pom.xml}, filtered into
+     * {@code build-info.properties} (ABOUT-08), never a literal here.
+     */
+    public static final String PAUTA_EDITION = load("pauta.version", "unknown");
 
     public static final String COPYRIGHT = "Copyright © 2026 Adrian De Leon";
     public static final String LICENSE = "MIT License";
@@ -25,6 +30,11 @@ public final class AppInfo {
     public static final String GITHUB_REPO = "adriandeleon/torrenta";
     public static final String HOMEPAGE = "https://github.com/" + GITHUB_REPO;
     public static final String RELEASES_PAGE = HOMEPAGE + "/releases";
+    public static final String WEBSITE = "https://torrenta-project.dev";
+
+    /** The user documentation on the website, which Help → Documentation opens (DOCS-06). */
+    public static final String DOCS = WEBSITE + "/docs/";
+
     public static final String LATEST_RELEASE_API = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
 
     private AppInfo() {}
@@ -45,6 +55,16 @@ public final class AppInfo {
         } catch (IOException e) {
             return fallback;
         }
+    }
+
+    /** The edition's own page, which never changes: never {@code latest/} (ABOUT-06, PWIN-04). */
+    public static String pautaUrl() {
+        return "https://pauta-project.dev/" + PAUTA_EDITION + "/";
+    }
+
+    /** The website's page on this app's Pauta conformance and exceptions (PAUTA-13). */
+    public static String pautaDocsUrl() {
+        return WEBSITE + "/docs/pauta/";
     }
 
     /** True for a development build; releases drop the suffix. */

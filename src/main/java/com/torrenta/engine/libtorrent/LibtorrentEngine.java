@@ -685,7 +685,7 @@ public final class LibtorrentEngine implements Engine {
             File file = new File(input);
             if (!file.isFile()) throw new EngineException(tr("engine.error.noSuchFile", input));
             try {
-                source = new AddRequest.TorrentFile(Files.readAllBytes(file.toPath()), input);
+                source = new AddRequest.TorrentFile(com.torrenta.engine.TorrentBytes.read(file.toPath()), input);
             } catch (IOException e) {
                 throw new EngineException(tr("engine.error.couldNotRead", input, e.getMessage()), e);
             }

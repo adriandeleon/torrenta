@@ -19,7 +19,7 @@ import com.torrenta.store.Settings;
  * The FX thread for a test: {@link #call} and {@link #run} hand it work and wait, bounded, with
  * what it threw rethrown here; {@link #pulse} waits for a frame, so layout and CSS have run;
  * {@link #waitUntil} looks once a pulse, never sleeps. The toolkit is {@link FxToolkit}'s, started
- * headless once per JVM; a test class gets it with {@code @ExtendWith(FxToolkit.class)}.
+ * headless once per JVM; a test class gets it with {@code @FxTest}.
  */
 public final class Fx {
 

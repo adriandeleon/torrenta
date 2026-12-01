@@ -1,0 +1,45 @@
+# Conventions
+
+How code is written here, carried from Termina and Editora.
+
+## Code
+
+- **Extract the decision, then test it.** Anything with a rule in it becomes a static method or a
+  pure class with its own tests. UI classes stay thin.
+- **Verify by driving it.** UI bugs are visual and none of them throw. Use the capture hook, not
+  reasoning about dispatch order.
+- **Chords are `Shortcut+key`** (Ctrl off macOS, Cmd on it), declared once on the menu item so the
+  menu and the accelerator cannot disagree.
+- **A settings change applies live**, with no OK button: every control in `SettingsWindow` writes
+  through and `saveQuietly()`s; `reload()` sets `loading` so listeners stay quiet while the controls
+  are populated. The engine reads the download folder through a `Supplier` for the same reason.
+- **Every removal asks, through `RemoveConfirm`** (a `Kind` with its `confirm.remove.*` header and
+  question, or the free form the torrent list uses), and its button says Remove. **Every editable
+  `Spinner` gets `Spinners.commitOnBlur`**, or a number typed before Tab is dropped.
+- **A new setting is a key, two accessors, a row with keywords, a line in `reload()` and in
+  `OWNED_KEYS`** (for Reset). Keywords are what the search box finds; the title leads them.
+- **Version comes from the pom** through `build-info.properties`; nothing else states it.
+- **Every string a user reads goes through `tr()`**, including enum display names (`label()` /
+  `toString()` read the catalogue at call time, never in a static field: the language is chosen
+  after classes load). `UiStringSweepTest` fails on a literal in a text position, on a `tr` key the
+  English catalogue lacks, and on a dead key; `MessagesTest` keeps the six catalogues to one key
+  set with matching placeholders. In a choice limb that carries a `{0}` an apostrophe needs four
+  quotes (`''''`), in one without a brace two; a new key goes into all six files.
+
+## Null annotations (JSpecify, checked by NullAway; Editora's)
+
+- **Every package is `@NullMarked`** in its `package-info.java`, and NullAway (an Error Prone plugin,
+  NullAway only, main compile only, not the tests) fails `mvn compile` on a null it cannot prove
+  safe. `NullMarkedPackagesTest` fails for a new package without the file. JSpecify is `provided`
+  and `requires static org.jspecify`, so nothing ships; `.mvn/jvm.config` opens javac to Error Prone.
+- **Non-null unless it says `@Nullable`** (`org.jspecify.annotations`, type-use: `Outer.@Nullable
+  Inner`, `byte @Nullable []`, `java.nio.file.@Nullable Path`). Mark what really may be null; prefer a
+  shape that is not null (a parameter instead of re-reading a nullable field, a local copy of a
+  volatile field, an accessor that fails clearly: `Reads.Found.torrent()`, `Sidebar.section`).
+- **NullAway does not follow a boolean that holds a null check**, nor a record whose compact
+  constructor replaces a null: pass the normalised value at the call (`TorrentLabels`, `Detached`),
+  or add a constructor without it (`Command` without a hint).
+- **`@Initializer`** (`ui.Initializer`) marks a method the constructor always runs that assigns
+  fields (`MainWindow.buildCenter`/`buildToolbar`/`buildMenuBar`, `SettingsWindow`'s page builders,
+  `DetailPane.buildPeers`); a field set later stays `@Nullable`. An exception class whose message is
+  shown overrides `getMessage()` to never be null (`EngineException`, `SearchException`, …).

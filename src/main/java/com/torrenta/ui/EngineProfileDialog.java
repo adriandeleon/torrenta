@@ -55,6 +55,7 @@ final class EngineProfileDialog {
     private final TextField passwordShown = new TextField();
     private final CheckBox show = new CheckBox(tr("dialog.profile.show"));
     private final Label problem = new Label();
+    private final Label sessionOnly = new Label(tr("secrets.sessionOnly"));
     private final Label status = new Label();
     private final Button test = new Button(tr("dialog.profile.test"));
     private final Button save = new Button(tr("common.save"));
@@ -94,6 +95,11 @@ final class EngineProfileDialog {
         StackPane secrets = new StackPane(password, passwordShown);
         HBox.setHgrow(secrets, Priority.ALWAYS);
         form.addRow(row++, muted(tr("dialog.profile.password")), new HBox(8, secrets, show));
+        sessionOnly.getStyleClass().add("dialog-hint");
+        sessionOnly.setWrapText(true);
+        sessionOnly.setVisible(false);
+        sessionOnly.setManaged(false);
+        form.add(sessionOnly, 1, row++);
 
         problem.getStyleClass().add("dialog-hint");
         problem.setWrapText(true);
@@ -247,5 +253,19 @@ final class EngineProfileDialog {
         label.getStyleClass().add("dialog-label");
         label.setMinWidth(Region.USE_PREF_SIZE);
         return label;
+    }
+
+    /**
+     * Says under the field that what is typed there is kept for this session only, when no
+     * keychain answers (SET-13, Pauta 6.2.0).
+     */
+    EngineProfileDialog keptForSessionOnly(boolean only) {
+        sessionOnly.setVisible(only);
+        sessionOnly.setManaged(only);
+        return this;
+    }
+
+    boolean saysSessionOnly() {
+        return sessionOnly.isVisible();
     }
 }

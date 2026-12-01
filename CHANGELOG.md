@@ -1,11 +1,29 @@
 # Changelog
 
-Notable changes, newest first. Versions follow [semantic versioning](https://semver.org); until
-1.0.0 the minor number moves for anything user-visible.
+Notable changes, newest first. The format is [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/),
+and versions follow [semantic versioning](https://semver.org); until 1.0.0 the minor number moves for
+anything user-visible.
 
-## Unreleased
+## [Unreleased]
 
 ### Added
+
+- **The theme can follow the system.** Settings → General → Theme → Follow the system uses
+  Editora's light or dark theme as the desktop is, and switches when the desktop does.
+- **The Help menu has the documentation and the keys.** Help → Documentation opens the guides on
+  torrenta-project.dev, and Help → Keyboard Shortcuts opens the searchable list of every key in
+  Settings. The Command Palette, Messages and Debug Log moved from View to Help, in the order every
+  adl app uses.
+
+- **`--dev` keeps a second set of settings.** `torrenta --dev` uses `~/.torrenta-dev`, apart from
+  your real settings and torrents; `--config-dir` still wins over it, and both win over
+  `TORRENTA_CONFIG_DIR`. A lone `-`, and anything after `--`, is now a torrent file whatever its name
+  starts with.
+
+- **Help → Pauta Conformance.** Torrenta now names the edition of Pauta, the adl desktop apps
+  guidelines, it is built to (6.2.0) and how far along it is: Partial, with every rule it does not
+  meet yet listed in a window with a sentence each and a link to the work. About shows the edition
+  and the conformance among its links, and Copy details carries both.
 
 - **Undo covers pausing, resuming, queue moves and file priorities.** Shortcut+Z (or the status
   bar's Undo) now takes back a pause or resume of the selection, resuming or pausing again only
@@ -33,6 +51,50 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
 
 ### Changed
 
+- **No desktop notification while Torrenta is in front.** A finished download or an error you can
+  already see in the window is not also posted to the desktop; every notification that fails is
+  now in the Debug Log, not only the first.
+- **Numbers in messages follow your region.** With the interface in another language than the
+  system's, counts and sizes in the status bar and dialogs are written as your system's region
+  writes them.
+- **The status bar's error count is the message history's.** It counts the errors the status bar
+  has said since you last looked, a click opens the history (it used to open the event log), and
+  opening or clearing the history sets it back to nothing. An error that scrolls out of the history
+  is still counted until you look.
+- **About and Settings are in the macOS application menu**, where a Mac keeps them. Settings shows
+  its chord, and follows it when you rebind it.
+
+- **The repository's documents are reorganised.** The README is a short landing page, with every
+  feature on the website; `CONTRIBUTING.md` says how to build, test and open a pull request; the
+  developer guides are in `docs/` with an index (architecture, conventions, testing, gotchas,
+  building and packaging, releasing) and decision records; the changelog follows Keep a Changelog;
+  and the licence, the notice (now naming OpenJFX, the Java runtime and Jackson too) ship inside the
+  app.
+
+- **Command ids are dotted and grouped by area.** `recheck` is now `torrent.recheck`, `quit`
+  `app.quit`, `about` `help.about`, the palette `palette.show`, the detail pane `tool.detail` and the
+  sidebar `tool.sidebar`, so a rebound key, the palette and the docs name a command the way every
+  adl app does. A key you rebound in an earlier version keeps working: its line is read under the
+  new id and written so at the next change. Another machine syncing settings from an older build
+  will not see keys rebound here until it is updated too. The Command Palette is now a command of
+  its own, in the palette.
+
+- **Dialogs put Cancel first on every system.** A question such as Remove, Reset or Disconnect
+  now shows Cancel to the left of its action on Windows too, as on Linux and macOS.
+- **The message history and the leak card work from the keyboard.** Tab reaches their buttons (Copy,
+  Clear, Check Now, Settings), and Space or Enter presses them; the leak card opens on Check Now.
+- **An unexpected error is said in the status bar.** It reads "Something went wrong", in red, with
+  the Debug Log holding the details, and the Debug Log now catches errors from the very start of the
+  launch.
+
+- **Passwords and API keys are kept in the system's keychain.** The proxy's password, a remote
+  engine profile's password and a Torznab server's API key now go to the Secret Service on Linux
+  (GNOME Keyring, KWallet), the macOS Keychain or the Windows Credential Manager, and no longer sit
+  in `settings.properties`, `profiles.json` or `search-providers.json`. The first start of this
+  version moves them there and writes the files again without them. Where no keychain answers, as
+  on a server or a Linux session without one, they are kept for that session only, the field says
+  so, and a headless run says it on standard error.
+
 - **The macOS app is signed and notarized.** The dmg is now signed with a Developer ID certificate
   and notarized by Apple, so Torrenta opens on first launch with no Gatekeeper warning and no trip
   to System Settings → Privacy & Security, and the Homebrew cask no longer carries that caveat. The
@@ -56,6 +118,13 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   drive with large torrents may prefer 1.
 
 ### Fixed
+
+- **A typo in an option no longer passes for a torrent file.** Torrenta refuses an option it does
+  not know, with one dash or two, naming it, and skips the JVM options a launcher can leave
+  (`--add-exports`, `--add-opens`, `-p`) instead of refusing them.
+- **A huge file is not read as a torrent.** A `.torrent` file over 10 MiB, opened, named on the
+  command line or dropped in a watch folder, is refused before any of it is read, as a download of
+  one already was.
 
 - **Quit on macOS quits.** The application menu's Quit, Cmd+Q and the Dock's Quit now end Torrenta
   as File → Quit does. With close to tray on, they used to hide the window and leave it running.
@@ -89,7 +158,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   switch. On Linux the desktop draws those frames and keeps its own choice; the window buttons
   beside the menu bar already followed the theme there.
 
-## 0.4.1 — 2026-10-28
+## [0.4.1] - 2026-10-28
 
 ### Fixed
 
@@ -102,7 +171,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   names, their pieces are checked, and the leftover `.part` files are named in the Debug Log, to
   be deleted.
 
-## 0.4.0 — 2026-10-27
+## [0.4.0] - 2026-10-27
 
 ### Added
 
@@ -216,7 +285,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   `torrenta-session.log`, so the record of a crash was gone by the time Torrenta was reopened to
   report it; the last session's is now kept as `torrenta-session.prev.log`.
 
-## 0.3.0 — 2026-10-26
+## [0.3.0] - 2026-10-26
 
 ### Added
 
@@ -460,7 +529,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   session had started, so the answer to opening the listening port (open, or refused because
   another program has it) could come and go unheard, and the status bar kept checking.
 
-## 0.2.0 — 2026-10-24
+## [0.2.0] - 2026-10-24
 
 ### Added
 
@@ -511,7 +580,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   for the next once-a-second poll; a selection change now fetches the detail at once (about
   20 ms instead of up to a whole tick).
 
-## 0.1.0 — 2026-10-22
+## [0.1.0] - 2026-10-22
 
 ### Added
 
@@ -865,7 +934,8 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   comes back even before its metadata ever arrived.
 - **A settings file**, `~/.torrenta/settings.properties`, with `download.dir`.
 - **`--config-dir DIR`** and `TORRENTA_CONFIG_DIR` move the whole folder.
-- `Engine.remove(id, deleteFiles)`, for the window to use next.
+- **The engine can remove a torrent**, with or without its files (`Engine.remove(id, deleteFiles)`),
+  for the window to use next.
 - **A stable transfer list.** Rows are updated in place each second, so the selection, the scroll
   position and the sort survive. Fifteen columns (name, size, done, progress, state, seeds, peers,
   down, up, ETA, ratio, added, completed, tracker, save path), typed so sorting compares numbers;

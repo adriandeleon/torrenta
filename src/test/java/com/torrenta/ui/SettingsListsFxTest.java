@@ -20,7 +20,6 @@ import com.torrenta.engine.WatchFolder;
 import com.torrenta.search.TorznabEndpoint;
 import com.torrenta.store.DefinitionStore;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -33,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * engine profiles, search providers and definition files. Each add, edit and remove goes through
  * its dialog or question as a hand would, and lands in the store.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsListsFxTest {
 
     private static final String CAPS = """

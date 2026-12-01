@@ -30,44 +30,53 @@ final class SimpleMode {
      */
     static final Set<String> COMMANDS = Set.of(
             // File
-            "add-file",
-            "add-magnet",
-            "add-clipboard",
-            "settings",
-            "quit",
+            "file.open",
+            "file.addMagnet",
+            "file.addFromClipboard",
+            "app.settings",
+            "app.quit",
             // Torrent
-            "undo",
-            "pause-resume",
-            "force-resume",
-            "reannounce",
-            "choose-files",
-            "rename",
-            "copy-name",
-            "copy-magnet",
-            "open-folder",
-            "remove",
-            "remove-data",
+            "edit.undo",
+            "torrent.pauseResume",
+            "torrent.forceResume",
+            "torrent.reannounce",
+            "torrent.chooseFiles",
+            "torrent.rename",
+            "torrent.copyName",
+            "torrent.copyMagnet",
+            "torrent.openFolder",
+            "torrent.remove",
+            "torrent.removeWithData",
             // View
-            "toggle-toolbar",
-            "toggle-detail",
-            "toggle-simple",
-            "alt-speed",
-            "filter",
-            "select-all",
-            "message-log",
+            "view.toggleToolbar",
+            "tool.detail",
+            "view.toggleSimple",
+            "speed.toggleAlternative",
+            "filter.focus",
+            "edit.selectAll",
+            "view.messageLog",
             // Help
-            "check-updates",
-            "report-problem",
-            "about",
+            "palette.show",
+            "help.documentation",
+            "help.checkForUpdates",
+            "help.reportProblem",
+            "help.pauta",
+            "help.about",
             // On no menu: the way back when the engine did not start.
-            "retry-engine");
+            "engine.retry");
 
     /**
      * The toolbar's buttons the mode keeps, fewer than its commands: Force Resume is there for the
      * diagnosis card to offer, not a button to reach for. The palette's own button stays too.
      */
-    static final Set<String> TOOLBAR =
-            Set.of("add-file", "add-magnet", "pause-resume", "remove", "filter", "settings", "toggle-simple");
+    static final Set<String> TOOLBAR = Set.of(
+            "file.open",
+            "file.addMagnet",
+            "torrent.pauseResume",
+            "torrent.remove",
+            "filter.focus",
+            "app.settings",
+            "view.toggleSimple");
 
     /** The detail pane's tabs the mode keeps: what is happening, and which files. */
     static final List<String> DETAIL_TABS = List.of("overview", "files");

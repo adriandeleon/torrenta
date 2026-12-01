@@ -18,7 +18,6 @@ import com.torrenta.engine.TorrentDetail;
 import com.torrenta.engine.TorrentState;
 import com.torrenta.store.Settings;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -30,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The main window's panes, menus and side windows on a fake engine, driven through the capture
  * hook's actions, with what its lines say (the ones a screenshot cannot show) checked.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowViewsTest {
 
     private static FakeEngine twoTorrents() {

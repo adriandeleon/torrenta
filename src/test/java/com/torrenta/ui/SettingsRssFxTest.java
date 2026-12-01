@@ -25,7 +25,6 @@ import com.torrenta.rss.RssService;
 import com.torrenta.rss.RssStore;
 import com.torrenta.rss.Rule;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -38,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and removed; download rules added with a live preview, edited, duplicated and removed. The feeds
  * come from a stub source, never the network.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsRssFxTest {
 
     private static final String URL = "https://feeds.invalid/linux";
