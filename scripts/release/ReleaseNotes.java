@@ -8,7 +8,7 @@
  * each, under its own headings, with a link to the full text at the tag.
  *
  *   java scripts/release/ReleaseNotes.java <version> CHANGELOG.md .github/release-notes.md out/release-notes.md
- *   java scripts/release/ReleaseNotes.java --unreleased <version> …   (a dry run: "## Unreleased" will do)
+ *   java scripts/release/ReleaseNotes.java --unreleased <version> …   (a dry run: "## [Unreleased]" will do)
  *
  * Fails, naming the heading it wanted, when the changelog has no section for the version: a tag
  * pushed before the changelog was moved on would otherwise publish an empty "Changes".
@@ -51,8 +51,8 @@ final class ReleaseNotes {
             ref = "master";
         }
         if (section.isEmpty()) {
-            System.err.println("::error::CHANGELOG.md has no \"## " + version + "\" section. Rename \"## Unreleased\" to"
-                    + " \"## " + version + "\" (a date after it is fine) in the commit being tagged.");
+            System.err.println("::error::CHANGELOG.md has no \"## [" + version + "]\" section. Rename \"## [Unreleased]\" to"
+                    + " \"## [" + version + "] - YYYY-MM-DD\" in the commit being tagged.");
             System.exit(1);
         }
         String body = compose(install, section.get(), REPOSITORY + "/blob/" + ref + "/CHANGELOG.md");

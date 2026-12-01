@@ -73,54 +73,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "REPO-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/repository/#repo-01",
-      "kind": "pending",
-      "reason": "The README is still a long feature list rather than a short landing page.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REPO-02",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/repository/#repo-02",
-      "kind": "pending",
-      "reason": "The changelog's headings do not yet follow the usual changelog format.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REPO-03",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/repository/#repo-03",
-      "kind": "pending",
-      "reason": "The licence does not yet give the author's full name.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REPO-04",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/repository/#repo-04",
-      "kind": "pending",
-      "reason": "The notice file does not yet list every bundled third-party component or ship with the installers.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REPO-06",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/repository/#repo-06",
-      "kind": "pending",
-      "reason": "There is no contributing guide yet.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REPO-07",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/repository/#repo-07",
-      "kind": "pending",
-      "reason": "The developer documentation is not yet split into its usual files.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "REPO-11",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/repository/#repo-11",
@@ -177,27 +129,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "DOCS-12",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-12",
-      "kind": "pending",
-      "reason": "The developer documentation folder has no index.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DOCS-13",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/documentation/#docs-13",
       "kind": "pending",
-      "reason": "Design decisions are explained in the README and notes rather than in decision records.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DOCS-14",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-14",
-      "kind": "pending",
-      "reason": "The contributor and agent guides do not yet split their jobs as intended.",
+      "reason": "Only the first few design decisions have a decision record so far.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

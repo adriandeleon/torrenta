@@ -164,6 +164,17 @@
                 <filtering>false</filtering>
                 <excludes><exclude>com/torrenta/build-info.properties</exclude></excludes>
             </resource>
+            <!-- NOTICE and LICENSE ride in the application jar, so every installer carries them
+                 (REPO-04, Pauta 6.2.0); NoticeTest holds it. -->
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>NOTICE</include>
+                    <include>LICENSE</include>
+                </includes>
+            </resource>
         </resources>
         <plugins>
             <!-- The JDK this project is built, tested, packaged and run on. Everything else here is

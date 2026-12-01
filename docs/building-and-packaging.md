@@ -1,0 +1,48 @@
+# Building and packaging
+
+## What you need
+
+- **A JDK 25.** The enforcer plugin refuses any other at `validate` (`-Denforcer.skip` to try one on
+  purpose): Palantir's formatter does not run on 27, and the native image is cut from the JDK that
+  builds it.
+- **Maven** through the wrapper, `./mvnw`, run from the project root.
+- Nothing else for a build: libtorrent comes as libtorrent4j's jars, its native library included.
+
+## Building and running
+
+- **`./mvnw verify`**: compile, NullAway, Spotless's check, the tests, the coverage floor
+  ([testing.md](testing.md)). `./mvnw spotless:apply` fixes the formatting.
+- **`./mvnw javafx:run`** runs the window. Its options are fixed in the pom, so a run that needs a
+  `-D` of its own goes through **`scripts/dev-run.sh -Dfoo=bar -- <app args>`**, which builds the module
+  path itself (arguments before `--` go to the JVM, after it to the app).
+- **Headless:** `scripts/dev-run.sh -- --headless` (stdout is the log, SIGTERM stops it;
+  [headless.md](headless.md)).
+- `dev-run.sh` compiles with `mvn compile`, which can say "Nothing to compile" after an edit and run
+  stale classes; delete the `.class` (or `target/classes`) when a capture does not show your change.
+
+## The native app image
+
+**`./mvnw clean -Pdist -DskipTests package`** makes `target/dist/Torrenta` (`Torrenta.app` on macOS):
+jlink cuts a runtime from the JDK with the app's modules, and jpackage wraps it with two launchers,
+`torrenta` (the window) and `torrenta-nox` (headless). `clean` is required: jlink's input is built
+from `target/classes`, and an incremental compile can leave it inconsistent.
+
+Add **`-Dskip.installers=false`** for this platform's installers (`target/installers/`): `.dmg` on
+macOS, `.msi` on Windows, `.deb` and `.rpm` on Linux. `scripts/build-installers.sh` wraps the image
+that was already built, so the image that was smoke-tested is the one that ships; jpackage cannot
+cross-build, so each platform makes its own.
+
+What the image carries, and why it is laid out so:
+
+- **libtorrent's native library sits beside the image, not in it.** The per-OS jar is resources only
+  and a resource in a named module is encapsulated, so `-Pdist` unpacks `lib/<arch>/libtorrent4j.*`
+  as app content and the launcher points `-Dlibtorrent4j.jni.path` at it
+  ([gotchas.md](gotchas.md)).
+- **`NOTICE` and `LICENSE`** ride in the application jar's `META-INF` (REPO-04).
+- **macOS:** `scripts/add-mac-types.sh` adds the document and `magnet:` types to `Info.plist`, which
+  jpackage cannot declare for an app image, and `scripts/fix-mac-bundle-version.sh` the bundle
+  version; both re-sign. Signing and notarization are in [release.md](release.md).
+- **Linux:** the desktop entry and AppStream metadata are in `packaging/linux/`; the packages are
+  signed by `scripts/sign-linux-packages.sh`.
+
+Only three targets have a native library to ship: linux-x64, macos-arm64 and windows-x64.
