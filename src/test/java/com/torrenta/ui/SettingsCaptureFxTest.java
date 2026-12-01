@@ -9,7 +9,6 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -22,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * What the capture hook drives the Settings window with, and the small pieces its pages share:
  * a spinner that keeps a number typed before the focus left, a removal answered without a dialog.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsCaptureFxTest {
 
     @Test

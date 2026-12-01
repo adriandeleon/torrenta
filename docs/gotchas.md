@@ -650,7 +650,7 @@ code does about it. Read the entries for the part you are about to change before
 - **Surefire runs on the classpath** and points `torrenta.nativeDir` into `target/`, so tests never
   write under `~/.torrenta`. `LibtorrentEngineTest` starts a real session on purpose: it is the one
   test that proves the native loads on each CI platform.
-- **Window tests run on JavaFX's own headless platform, not Xvfb.** `@ExtendWith(FxToolkit.class)`
+- **Window tests run on JavaFX's own headless platform, not Xvfb.** `@FxTest` (`@ExtendWith(FxToolkit.class)` and the `fx` tag, QUAL-06; `FxTestTagTest` fails on a toolkit test without it)
   starts the toolkit once per test JVM with `glass.platform=Headless` and `prism.order=sw` (in
   javafx-graphics since 25), the English catalogue, Inter and the default theme, and hides every
   window after each test. The two properties are surefire's `systemPropertyVariables`, set before

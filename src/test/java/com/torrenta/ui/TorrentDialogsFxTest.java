@@ -30,7 +30,6 @@ import com.torrenta.engine.TorrentLimits;
 import com.torrenta.migrate.ImportCandidate;
 import com.torrenta.migrate.ImportPlan;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -44,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The smaller torrent dialogs, each shown on its nested loop and answered as a person would:
  * Download from a link, Limits, Edit Tags, Set Location and Import from another client.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class TorrentDialogsFxTest {
 
     private static Stage owner() {

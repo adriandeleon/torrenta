@@ -3,6 +3,8 @@ package com.torrenta.ui;
 import java.util.function.Supplier;
 
 import javafx.application.Application;
+import javafx.application.ColorScheme;
+import javafx.application.Platform;
 
 import atlantafx.base.theme.CupertinoDark;
 import atlantafx.base.theme.CupertinoLight;
@@ -78,6 +80,49 @@ public enum Theme {
         var url = owner.getResource(path);
         if (url == null) throw new IllegalStateException("missing stylesheet for theme " + id + ": " + path);
         return url.toExternalForm();
+    }
+
+    /** The setting's value for "follow the system": the Editora pair, light or dark as the desktop is (ICON-16). */
+    public static final String SYSTEM = "system";
+
+    /** The theme a setting asks for, the desktop's scheme read now; any thread after the toolkit is up. */
+    public static Theme forSetting(String id) {
+        return forSetting(id, Platform.getPreferences().getColorScheme() == ColorScheme.DARK);
+    }
+
+    /** Pure: {@link #SYSTEM} is Editora's light or dark by {@code systemDark}, else the theme named, else the default. */
+    static Theme forSetting(String id, boolean systemDark) {
+        if (SYSTEM.equals(id)) return systemDark ? EDITORA_DARK : EDITORA_LIGHT;
+        return byId(id, DEFAULT);
+    }
+
+    /** What the theme picker names {@code id} by: "Follow the system", or the theme's own name. */
+    public static String label(String id) {
+        return SYSTEM.equals(id) ? tr("theme.system") : byId(id, DEFAULT).displayName();
+    }
+
+    /** The picker's values: the system first, then every theme. */
+    public static java.util.List<String> settingValues() {
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        ids.add(SYSTEM);
+        for (Theme t : values()) ids.add(t.id);
+        return ids;
+    }
+
+    private static boolean following;
+
+    /**
+     * FX thread, once: while the setting is {@link #SYSTEM}, a change of the desktop's colour scheme
+     * applies the matching theme again, then runs {@code after} (the window's appearance).
+     */
+    public static void followSystem(Supplier<String> setting, Runnable after) {
+        if (following) return;
+        following = true;
+        Platform.getPreferences().colorSchemeProperty().addListener((o, was, now) -> {
+            if (!SYSTEM.equals(setting.get())) return;
+            forSetting(SYSTEM, now == ColorScheme.DARK).apply();
+            after.run();
+        });
     }
 
     public static Theme byId(String id, Theme fallback) {

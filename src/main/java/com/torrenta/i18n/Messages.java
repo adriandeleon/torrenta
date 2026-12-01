@@ -124,14 +124,18 @@ public final class Messages {
         return v;
     }
 
-    /** The localized string for {@code key} with {@link MessageFormat} arguments, in the active locale. */
+    /**
+     * The localized string for {@code key} with {@link MessageFormat} arguments, its numbers and dates
+     * formatted in the JVM's default locale: the one start-up sets ({@link #defaultLocale}), which
+     * keeps the system's region, not the bare language of the catalogue (INTL-14, Pauta 6.2.0).
+     */
     public static String tr(String key, @Nullable Object... args) {
         String pattern = tr(key);
         if (args == null || args.length == 0) {
             return pattern;
         }
         try {
-            return format(pattern, locale(), args);
+            return format(pattern, Locale.getDefault(), args);
         } catch (RuntimeException e) {
             return pattern; // a malformed pattern must not take the window down
         }
@@ -153,7 +157,7 @@ public final class Messages {
         return currentLang;
     }
 
-    /** The active language as a locale, for MessageFormat and the number formats. */
+    /** The active language as a locale: the catalogue's, not the one numbers and dates format in. */
     public static Locale locale() {
         return Locale.forLanguageTag(current());
     }

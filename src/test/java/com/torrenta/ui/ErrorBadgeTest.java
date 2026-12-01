@@ -8,7 +8,6 @@ import javafx.scene.control.Label;
 import com.torrenta.engine.EngineEvent;
 import com.torrenta.engine.FakeEngine;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The status bar's error count is the message history's unread errors, and a click opens it (MLOG-02, -06). */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class ErrorBadgeTest {
 
     @Test

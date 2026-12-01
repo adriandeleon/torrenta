@@ -13,7 +13,6 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -22,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The Keyboard page: recording a chord into a row, a chord another command has, Reset and Reset All. */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsKeyboardFxTest {
 
     private static final List<Keybindings.Command> COMMANDS = List.of(

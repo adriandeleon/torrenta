@@ -7,7 +7,6 @@ import javafx.stage.Stage;
 
 import com.torrenta.store.Settings;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The Settings window built and shown for real, on the headless toolkit. */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsWindowFxTest {
 
     private static SettingsWindow open(Settings settings) {

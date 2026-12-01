@@ -11,7 +11,6 @@ import com.torrenta.os.Autostart;
 import com.torrenta.os.Handlers;
 import com.torrenta.store.Settings;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** General → Operating system's start-at-login rows, on an entry in a test folder. */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsAutostartFxTest {
 
     private static final String LAUNCHER = "/opt/torrenta/bin/Torrenta";

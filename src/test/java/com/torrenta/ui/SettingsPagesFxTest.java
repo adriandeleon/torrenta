@@ -21,7 +21,6 @@ import com.torrenta.engine.Engine;
 import com.torrenta.store.Settings;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -34,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The plain pages of the Settings window, driven as a hand would: every control writes its key
  * through at once, tells whoever acts on it, and shows the stored value again on a reload.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsPagesFxTest {
 
     /** The pages whose every row is a control over one or two settings keys. */

@@ -349,4 +349,21 @@ class AutomationTest {
             Thread.sleep(25);
         }
     }
+
+    @Test
+    void noNotificationWhileTheWindowIsInFrontButTheCommandStillRuns() throws Exception {
+        Reports reports = new Reports();
+        CountingNotifier notifier = new CountingNotifier();
+        java.util.concurrent.atomic.AtomicBoolean front = new java.util.concurrent.atomic.AtomicBoolean(true);
+        AutomationSettings notifyOnly = new AutomationSettings("", "", "", true, true, true, true);
+        Engine engine = null; // never touched: no command is configured
+        Automation automation = new Automation(engine, () -> notifyOnly, notifier, reports, front::get);
+        automation.handle(event(EngineEvent.Kind.FINISHED, "one", "one finished"));
+        assertTrue(automation.awaitIdle(Duration.ofSeconds(10)));
+        assertEquals(0, notifier.shown.get(), "the window in front already shows it (TRAY-10)");
+        front.set(false);
+        automation.handle(event(EngineEvent.Kind.FINISHED, "two", "two finished"));
+        assertTrue(automation.awaitIdle(Duration.ofSeconds(10)));
+        assertEquals(1, notifier.shown.get(), "away, it is notified");
+    }
 }

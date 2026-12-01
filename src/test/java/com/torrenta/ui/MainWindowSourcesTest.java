@@ -22,7 +22,6 @@ import com.torrenta.store.ProfileStore;
 import com.torrenta.store.SearchProviderStore;
 import com.torrenta.store.Settings;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -33,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Where torrents come from besides an add: a search provider, a feed, another engine profile;
  * and the status bar's network facts. Every server is a stub on loopback, never the network.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowSourcesTest {
 
     private static final String HASH = "1111111111111111111111111111111111111111";

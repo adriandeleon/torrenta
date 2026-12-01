@@ -12,13 +12,12 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** One button order for every dialog, Cancel before every action, on every OS (WIN-11, Pauta 6.2.0). */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class DialogPanesTest {
 
     @Test

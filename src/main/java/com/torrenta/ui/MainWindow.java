@@ -248,6 +248,8 @@ public final class MainWindow {
     private final Path configDir;
 
     private final Label errorBadge = new Label();
+    /** The window is focused, showing and not minimised: set on the FX thread, read anywhere. */
+    private volatile boolean windowInFront;
     /** {@link MessageLog#unreadErrors}, for the badge to bind to; set on the FX thread. */
     private final javafx.beans.property.IntegerProperty unreadErrors =
             new javafx.beans.property.SimpleIntegerProperty(this, "unreadErrors", 0);
@@ -515,6 +517,14 @@ public final class MainWindow {
         session.addListener(this::polled);
         // What arrived before an engine was up, once one is; after engineReady on the FX thread.
         session.setInputHandler(text -> Platform.runLater(() -> addInput(text)));
+        // Read on the automation's threads: a notification only while the window is not in front.
+        stage.focusedProperty()
+                .addListener((o, was, now) -> windowInFront = now && stage.isShowing() && !stage.isIconified());
+        stage.iconifiedProperty().addListener((o, was, now) -> windowInFront = stage.isFocused() && !now);
+        stage.showingProperty().addListener((o, was, now) -> windowInFront = now && stage.isFocused());
+        session.setWindowInFront(() -> windowInFront);
+        // "Follow the system": the desktop's light or dark, as it changes (ICON-16).
+        Theme.followSystem(settings::theme, this::applyAppearance);
         // The battery and the network's cost, off the FX thread: on Linux it is the system bus.
         Thread.ofVirtual()
                 .name("conditions")
@@ -2200,7 +2210,7 @@ public final class MainWindow {
         @Override
         public void settingsApplied() {
             // The file changed under every reader: re-apply what the settings drive.
-            Theme.byId(settings.theme(), Theme.DEFAULT).apply();
+            Theme.forSetting(settings.theme()).apply();
             applyEngineSettings();
             applyAppearance();
             applyKeybindings();

@@ -37,7 +37,6 @@ import com.torrenta.engine.TorrentDetail;
 import com.torrenta.engine.TorrentState;
 import com.torrenta.session.SpeedHistory;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import static com.torrenta.i18n.Messages.tr;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Overview's diagnosis cards and what their remedies do, and what the menus and dialogs hand the
  * window.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class DetailPaneFxTest {
 
     private static final String ID = "aaaa000000000000000000000000000000000000";

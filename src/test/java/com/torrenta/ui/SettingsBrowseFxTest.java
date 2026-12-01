@@ -7,7 +7,6 @@ import java.util.Map;
 import javafx.scene.control.Button;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -20,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * platform's chooser. The headless toolkit has none to show and refuses, so what a choice would
  * write is out of reach here; what is checked is that nothing is written before the chooser.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class SettingsBrowseFxTest {
 
     @Test

@@ -13,14 +13,13 @@ import com.torrenta.PautaConformance.Conformance;
 import com.torrenta.PautaConformance.Entry;
 import com.torrenta.PautaConformance.Kind;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The Pauta window (PWIN-01 to PWIN-08, Pauta 6.2.0), built on the real toolkit. */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class PautaWindowTest {
 
     private static final String ISSUE = "https://github.com/adriandeleon/torrenta/issues/194";

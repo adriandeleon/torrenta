@@ -10,7 +10,6 @@ import com.torrenta.engine.FakeEngine;
 import com.torrenta.engine.TorrentState;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import static com.torrenta.i18n.Messages.tr;
@@ -22,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The main window's commands on a fake engine, run by id as the menus, the palette and the keys
  * run them: what reached the engine, and what the window says.
  */
-@ExtendWith(FxToolkit.class)
+@FxTest
 class MainWindowCommandsTest {
 
     /** The platform's Shortcut as the capture hook's focus-key names it. */
