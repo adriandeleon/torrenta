@@ -44,6 +44,13 @@ anything user-visible.
 
 ### Changed
 
+- **The status bar's error count is the message history's.** It counts the errors the status bar
+  has said since you last looked, a click opens the history (it used to open the event log), and
+  opening or clearing the history sets it back to nothing. An error that scrolls out of the history
+  is still counted until you look.
+- **About and Settings are in the macOS application menu**, where a Mac keeps them. Settings shows
+  its chord, and follows it when you rebind it.
+
 - **The repository's documents are reorganised.** The README is a short landing page, with every
   feature on the website; `CONTRIBUTING.md` says how to build, test and open a pull request; the
   developer guides are in `docs/` with an index (architecture, conventions, testing, gotchas,

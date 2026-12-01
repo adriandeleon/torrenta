@@ -140,6 +140,7 @@ final class MessageLogPopup {
         if (isShowing()) return;
         filter.clear(); // a query from last time would hide the lines that have just arrived
         reload();
+        log.markRead(); // opened: the errors in it have been seen (MLOG-06)
         // Just above the status bar, in from the left edge as the status text is.
         StackPane.setMargin(card, new Insets(0, 0, anchor.getLayoutBounds().getHeight() + 6, 10));
         host.getChildren().addAll(backdrop, card);

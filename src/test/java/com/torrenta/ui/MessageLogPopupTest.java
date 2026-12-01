@@ -31,7 +31,9 @@ class MessageLogPopupTest {
             Stage stage = new Stage();
             stage.setScene(new Scene(host, 800, 600));
             stage.show();
+            assertEquals(1, log.unreadErrors());
             popup.show();
+            assertEquals(0, log.unreadErrors(), "opening the history marks its errors read (MLOG-06)");
             for (Button b : popup.buttons()) assertTrue(b.isFocusTraversable(), b.getText());
             assertEquals(2, popup.visibleLines().size());
             Button clear = popup.buttons().get(1);

@@ -92,4 +92,34 @@ class MessageLogTest {
         assertTrue(log.isEmpty());
         assertEquals(0, log.size());
     }
+
+    @Test
+    void errorsCountUntilTheHistoryIsOpenedOrCleared() {
+        MessageLog log = new MessageLog();
+        int[] told = {0};
+        log.setOnChange(() -> told[0]++);
+        log.add("fine", EngineEvent.Level.INFO, Instant.EPOCH);
+        log.add("careful", EngineEvent.Level.WARNING, Instant.EPOCH);
+        log.add("broke", EngineEvent.Level.ERROR, Instant.EPOCH);
+        log.add("broke again", EngineEvent.Level.ERROR, Instant.EPOCH);
+        assertEquals(2, log.unreadErrors(), "warnings are not errors");
+        assertEquals(4, told[0]);
+        log.markRead();
+        assertEquals(0, log.unreadErrors());
+        log.add("broke a third time", EngineEvent.Level.ERROR, Instant.EPOCH);
+        assertEquals(1, log.unreadErrors());
+        log.clear();
+        assertEquals(0, log.unreadErrors());
+        assertTrue(log.isEmpty());
+    }
+
+    @Test
+    void anEvictedErrorStillCounts() {
+        MessageLog log = new MessageLog();
+        log.add("the error", EngineEvent.Level.ERROR, Instant.EPOCH);
+        for (int i = 0; i < MessageLog.MAX_ENTRIES; i++)
+            log.add("line " + i, EngineEvent.Level.INFO, Instant.EPOCH.plusSeconds(i + 100));
+        assertTrue(log.entries().stream().noneMatch(e -> e.words().equals("the error")), "dropped off the end");
+        assertEquals(1, log.unreadErrors());
+    }
 }

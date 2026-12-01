@@ -60,6 +60,9 @@
         <!-- jpackage wants .icns on macOS, .ico on Windows, .png on Linux; the os-* profiles pick. -->
         <jpackage.icon>${project.basedir}/branding/torrenta.png</jpackage.icon>
         <jpackage.imageName>Torrenta</jpackage.imageName>
+        <!-- macOS's JavaFX alone has com.sun.glass.ui.mac, which ui.MacAppMenu reaches; elsewhere a
+             harmless property stands in, since an option naming a package that is not there warns. -->
+        <glass.mac.option>-Dtorrenta.glassMac=none</glass.mac.option>
         <!-- torrenta-nox, the headless launcher: a console program on Windows, which only it takes. -->
         <jpackage.noxLauncher>${project.basedir}/src/jpackage/torrenta-nox.properties</jpackage.noxLauncher>
         <skip.mac.version.fix>true</skip.mac.version.fix>
@@ -569,6 +572,8 @@
                         <option>--enable-native-access=com.torrenta,javafx.graphics,libtorrent4j,ALL-UNNAMED</option>
                         <!-- ui.MacQuit: macOS's own Quit through the window's quit method. -->
                         <option>--add-exports=javafx.graphics/com.sun.glass.ui=com.torrenta</option>
+                        <!-- ui.MacAppMenu: About and Settings in macOS's application menu. -->
+                        <option>${glass.mac.option}</option>
                         <option>-Dprism.order=${prism.pipeline}</option>
                     </options>
                     <launcher>torrenta</launcher>
@@ -584,6 +589,7 @@
             <id>os-mac</id>
             <activation><os><family>mac</family></os></activation>
             <properties>
+                <glass.mac.option>--add-opens=javafx.graphics/com.sun.glass.ui.mac=com.torrenta</glass.mac.option>
                 <prism.pipeline>mtl,es2,sw</prism.pipeline>
                 <jpackage.icon>${project.basedir}/branding/torrenta.icns</jpackage.icon>
                 <jpackage.imageName>Torrenta.app</jpackage.imageName>
@@ -828,6 +834,7 @@
                                     <javaOptions>
                                         <javaOption>--enable-native-access=com.torrenta,javafx.graphics,libtorrent4j</javaOption>
                                         <javaOption>--add-exports=javafx.graphics/com.sun.glass.ui=com.torrenta</javaOption>
+                                        <javaOption>${glass.mac.option}</javaOption>
                                         <javaOption>-Dprism.order=${prism.pipeline}</javaOption>
                                         <javaOption>-Dlibtorrent4j.jni.path=$APPDIR/../torrenta-native/libtorrent4j.${native.ext}</javaOption>
                                         <!-- A ceiling, not a tuning claim: without it the JVM takes a

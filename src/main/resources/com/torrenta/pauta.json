@@ -497,14 +497,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "WIN-15",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/window-shell/#win-15",
-      "kind": "pending",
-      "reason": "On macOS, Settings is not yet in the application menu.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "ICON-05",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-05",
@@ -953,14 +945,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "ABOUT-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/templates/about/#about-01",
-      "kind": "pending",
-      "reason": "On macOS, About is not yet in the application menu.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "ABOUT-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/templates/about/#about-04",
@@ -1081,35 +1065,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "MLOG-02",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/message-log/#mlog-02",
-      "kind": "pending",
-      "reason": "The status bar's error count opens the event log rather than the message history.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "MLOG-05",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/templates/message-log/#mlog-05",
       "kind": "pending",
       "reason": "A message's severity does not yet come from its key.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MLOG-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/message-log/#mlog-06",
-      "kind": "pending",
-      "reason": "Opening the message history does not yet reset an unread-error count.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MLOG-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/message-log/#mlog-07",
-      "kind": "pending",
-      "reason": "An unread error can drop out of the message history.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
