@@ -40,7 +40,7 @@ class LabelStoreTest {
         assertEquals(List.of(new Category("Movies", "/elsewhere")), again.categories());
         assertEquals(
                 "[\n  {\"name\":\"Movies\",\"savePath\":\"/elsewhere\"}\n]\n",
-                Files.readString(dir.resolve("cfg").resolve(LabelStore.CATEGORIES_FILE)));
+                ListFiles.items(dir.resolve("cfg").resolve(LabelStore.CATEGORIES_FILE)));
         try (var files = Files.list(dir.resolve("cfg"))) {
             assertTrue(files.noneMatch(p -> p.toString().endsWith(".part")), "written atomically");
         }
@@ -74,7 +74,7 @@ class LabelStoreTest {
         LabelStore again = new LabelStore(dir);
         again.load();
         assertEquals(List.of("hd"), again.tags());
-        assertEquals("[\"hd\"]\n", Files.readString(dir.resolve(LabelStore.TAGS_FILE)));
+        assertEquals("[\"hd\"]\n", ListFiles.items(dir.resolve(LabelStore.TAGS_FILE)));
     }
 
     @Test

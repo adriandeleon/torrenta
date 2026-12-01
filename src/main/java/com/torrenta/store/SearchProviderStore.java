@@ -36,6 +36,11 @@ public final class SearchProviderStore {
     private static final Logger LOG = Logger.getLogger(SearchProviderStore.class.getName());
     private static final JsonFactory JSON = new JsonFactory();
 
+    /** The files' schema (SET-09): 1 added the version, around the same list as before. */
+    public static final int SCHEMA_VERSION = 1;
+
+    static final java.util.List<java.util.function.UnaryOperator<String>> MIGRATIONS =
+            java.util.List.of(ConfigSchema.ADDED_A_FIELD);
     public static final String FILE = "search-providers.json";
     static final String TYPE_TORZNAB = "torznab";
 
@@ -55,7 +60,7 @@ public final class SearchProviderStore {
         if (!Files.isRegularFile(file)) return;
         List<TorznabEndpoint> read;
         try {
-            read = parse(Files.readString(file));
+            read = parse(ConfigSchema.readList(file, MIGRATIONS));
         } catch (IOException | RuntimeException e) {
             ConfigBackup.keepCorrupt(file, e);
             LOG.log(Level.WARNING, "Could not read " + file + "; no search providers", e);
@@ -76,7 +81,7 @@ public final class SearchProviderStore {
         }
         if (found) {
             try {
-                write(file, format(entries));
+                write(file, ConfigSchema.wrapList(SCHEMA_VERSION, format(entries)));
             } catch (IOException e) {
                 LOG.log(Level.WARNING, "Could not write " + file + " without its keys", e);
             }
@@ -88,7 +93,7 @@ public final class SearchProviderStore {
         try {
             Path file = dir.resolve(FILE);
             if (!Files.isRegularFile(file)) return List.of();
-            return parse(Files.readString(file)).stream()
+            return parse(ConfigSchema.readList(file, MIGRATIONS)).stream()
                     .map(TorznabEndpoint::url)
                     .toList();
         } catch (IOException | RuntimeException e) {
@@ -110,7 +115,7 @@ public final class SearchProviderStore {
     public synchronized void set(List<TorznabEndpoint> list) throws IOException {
         entries.clear();
         entries.addAll(list);
-        write(dir.resolve(FILE), format(entries));
+        write(dir.resolve(FILE), ConfigSchema.wrapList(SCHEMA_VERSION, format(entries)));
         Secrets secrets = Secrets.of(dir);
         java.util.Set<String> kept = new java.util.HashSet<>();
         for (TorznabEndpoint e : entries) {

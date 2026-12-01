@@ -173,6 +173,7 @@ public record TorrentStorage(
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (JsonGenerator g = JSON.createGenerator(out)) {
             g.writeStartObject();
+            g.writeNumberField(com.torrenta.store.ConfigSchema.FIELD, SCHEMA_VERSION);
             g.writeStringField("destination", destination);
             g.writeBooleanField("partSuffix", partSuffix);
             g.writeArrayFieldStart("suffixed");
@@ -203,6 +204,9 @@ public record TorrentStorage(
     }
 
     /** The inverse of {@link #encode()}; fields it does not know are skipped. */
+    /** The sidecar's schema (SET-09): 1 added the {@code schema} field, which older readers skip. */
+    public static final int SCHEMA_VERSION = 1;
+
     public static TorrentStorage decode(byte[] bytes) throws IOException {
         String destination = "";
         boolean partSuffix = false;
@@ -215,7 +219,11 @@ public record TorrentStorage(
             while (p.nextToken() == JsonToken.FIELD_NAME) {
                 String field = p.currentName();
                 JsonToken value = p.nextToken();
-                if (field.equals("destination") && value == JsonToken.VALUE_STRING) {
+                if (field.equals(com.torrenta.store.ConfigSchema.FIELD)
+                        && value == JsonToken.VALUE_NUMBER_INT
+                        && p.getIntValue() > SCHEMA_VERSION) {
+                    throw new com.torrenta.store.ConfigSchema.NewerThanThisBuild(p.getIntValue(), SCHEMA_VERSION);
+                } else if (field.equals("destination") && value == JsonToken.VALUE_STRING) {
                     destination = p.getText();
                 } else if (field.equals("partSuffix") && value.isBoolean()) {
                     partSuffix = p.getBooleanValue();

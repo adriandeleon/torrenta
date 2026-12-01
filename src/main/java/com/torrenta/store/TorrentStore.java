@@ -84,6 +84,14 @@ public final class TorrentStore {
         Files.deleteIfExists(fileFor(id, LABELS_SUFFIX));
     }
 
+    /**
+     * A sidecar a newer Torrenta wrote ({@code suffix} names which), kept as {@code
+     * <hash><suffix>.v<N>.bak} before this build writes it over (SET-10).
+     */
+    public synchronized void keepNewer(String id, String suffix, int version) {
+        ConfigSchema.keepNewer(fileFor(id, suffix), version);
+    }
+
     /** The torrent's labels sidecar, if it has one. */
     public synchronized Optional<byte[]> loadLabels(String id) throws IOException {
         Path file = fileFor(id, LABELS_SUFFIX);

@@ -657,22 +657,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "SET-09",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-09",
-      "kind": "pending",
-      "reason": "Config files carry no schema version.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-10",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-10",
-      "kind": "pending",
-      "reason": "A config file from a newer build is not kept aside before it is read.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "SET-12",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/settings/#set-12",

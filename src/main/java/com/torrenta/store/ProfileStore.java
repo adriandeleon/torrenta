@@ -37,6 +37,11 @@ public final class ProfileStore {
     private static final Logger LOG = Logger.getLogger(ProfileStore.class.getName());
     private static final JsonFactory JSON = new JsonFactory();
 
+    /** The files' schema (SET-09): 1 added the version, around the same list as before. */
+    public static final int SCHEMA_VERSION = 1;
+
+    static final java.util.List<java.util.function.UnaryOperator<String>> MIGRATIONS =
+            java.util.List.of(ConfigSchema.ADDED_A_FIELD);
     public static final String FILE = "profiles.json";
 
     private final Path dir;
@@ -59,7 +64,7 @@ public final class ProfileStore {
         if (!Files.isRegularFile(file)) return;
         List<EngineProfile> read;
         try {
-            read = parse(Files.readString(file));
+            read = parse(ConfigSchema.readList(file, MIGRATIONS));
         } catch (IOException | RuntimeException e) {
             ConfigBackup.keepCorrupt(file, e);
             LOG.log(Level.WARNING, "Could not read " + file + "; no remote engine profiles", e);
@@ -80,7 +85,7 @@ public final class ProfileStore {
         for (EngineProfile p : entries) known.add(p.id());
         if (found) {
             try {
-                write(file, format(entries));
+                write(file, ConfigSchema.wrapList(SCHEMA_VERSION, format(entries)));
             } catch (IOException e) {
                 LOG.log(Level.WARNING, "Could not write " + file + " without its passwords", e);
             }
@@ -92,7 +97,9 @@ public final class ProfileStore {
         try {
             Path file = dir.resolve(FILE);
             if (!Files.isRegularFile(file)) return List.of();
-            return parse(Files.readString(file)).stream().map(EngineProfile::id).toList();
+            return parse(ConfigSchema.readList(file, MIGRATIONS)).stream()
+                    .map(EngineProfile::id)
+                    .toList();
         } catch (IOException | RuntimeException e) {
             return List.of();
         }
@@ -127,7 +134,7 @@ public final class ProfileStore {
             entries.add(p);
             kept.add(p.id());
         }
-        write(file(), format(entries));
+        write(file(), ConfigSchema.wrapList(SCHEMA_VERSION, format(entries)));
         for (EngineProfile p : entries) secrets.put(Secrets.profile(p.id()), p.password());
         for (String gone : known) if (!kept.contains(gone)) secrets.put(Secrets.profile(gone), "");
         known.clear();
