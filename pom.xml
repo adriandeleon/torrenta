@@ -531,6 +531,9 @@
                              libGLX_nvidia. CI's runners have no GPU, so they never saw it. -->
                         <glass.platform>Headless</glass.platform>
                         <prism.order>sw</prism.order>
+                        <!-- secrets.Secrets: no test touches the developer's keychain; KeychainTest
+                             asks the real one on CI only, under a service name of its own. -->
+                        <torrenta.secretStore>none</torrenta.secretStore>
                     </systemPropertyVariables>
                     <!-- The engine's JNI class calls System.load; see the javafx plugin options.
                          A crash report goes beside the test reports, which CI uploads on failure,

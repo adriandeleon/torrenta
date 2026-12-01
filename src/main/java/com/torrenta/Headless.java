@@ -41,6 +41,8 @@ final class Headless {
 
     /** Runs until the process is told to stop, or the engine cannot start; the exit status. */
     static int run(CommandLine cli, Path configDir, @Nullable SingleInstance instance) {
+        // The keychain first; with none, a secret is kept for this run only, said on standard error.
+        Startup.secrets(configDir).sayOnStandardError();
         Settings settings = new Settings(configDir.resolve(Settings.FILE_NAME));
         settings.load();
         DebugLog.attachFile(configDir);
@@ -74,6 +76,7 @@ final class Headless {
                             session.stopEngine();
                             session.close();
                             settings.flush();
+                            com.torrenta.secrets.Secrets.flush();
                             if (instance != null) instance.close();
                         },
                         "headless-stop"));

@@ -45,6 +45,12 @@ public record TorznabEndpoint(
         this(name, url, apiKey, true, -1);
     }
 
+    /** The same entry with this key (from the keychain); an empty one leaves it as it was. */
+    public TorznabEndpoint withKey(String key) {
+        if (key == null || key.isEmpty()) return this;
+        return new TorznabEndpoint(name, url, key, enabled, categories, false);
+    }
+
     /** The same entry with the count the Test found. */
     public TorznabEndpoint tested(String foundName, int foundCategories) {
         return new TorznabEndpoint(name.isEmpty() ? foundName : name, url, apiKey, enabled, foundCategories, keyNeeded);

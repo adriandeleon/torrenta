@@ -913,14 +913,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "SET-13",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-13",
-      "kind": "pending",
-      "reason": "Passwords for remote engines are stored in a file rather than the system's keychain.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "SET-16",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/settings/#set-16",

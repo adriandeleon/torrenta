@@ -20,12 +20,15 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.torrenta.engine.EngineProfile;
+import com.torrenta.secrets.Secrets;
 
 /**
  * The engine profiles: {@code profiles.json} in the config folder, one entry per remote daemon.
  *
  * <p>Written whole and atomically on every change, owner-readable only where the file system has
- * modes (a password is in it), never synced, never logged with its passwords. The local engine is
+ * modes, never synced. A profile's password is not in it: it is in the keychain under {@link
+ * Secrets#profile} (SET-13, Pauta 6.2.0), and one an older build wrote here is moved there on the
+ * next load, which then writes the file without it. The local engine is
  * not in the file: {@link EngineProfile#LOCAL} is always first in {@link #all()}. Synchronized:
  * the Settings window writes on the FX thread while App reads at start.
  */
@@ -38,6 +41,8 @@ public final class ProfileStore {
 
     private final Path dir;
     private final List<EngineProfile> entries = new ArrayList<>();
+    /** The ids as last loaded or set: a profile that leaves the list takes its password out of the keychain. */
+    private final java.util.Set<String> known = new java.util.HashSet<>();
 
     public ProfileStore(Path dir) {
         this.dir = dir;
@@ -52,12 +57,44 @@ public final class ProfileStore {
         entries.clear();
         Path file = file();
         if (!Files.isRegularFile(file)) return;
+        List<EngineProfile> read;
         try {
-            entries.addAll(parse(Files.readString(file)));
+            read = parse(Files.readString(file));
         } catch (IOException | RuntimeException e) {
             ConfigBackup.keepCorrupt(file, e);
             LOG.log(Level.WARNING, "Could not read " + file + "; no remote engine profiles", e);
-            entries.clear();
+            return;
+        }
+        Secrets secrets = Secrets.of(dir);
+        boolean found = false;
+        for (EngineProfile p : read) {
+            String account = Secrets.profile(p.id());
+            if (!p.password().isEmpty()) {
+                secrets.put(account, p.password());
+                found = true;
+                entries.add(p);
+            } else {
+                entries.add(p.withPassword(secrets.get(account)));
+            }
+        }
+        for (EngineProfile p : entries) known.add(p.id());
+        if (found) {
+            try {
+                write(file, format(entries));
+            } catch (IOException e) {
+                LOG.log(Level.WARNING, "Could not write " + file + " without its passwords", e);
+            }
+        }
+    }
+
+    /** The ids in the file, for the keychain's accounts at start; empty when there is none or it does not read. */
+    public static List<String> ids(Path dir) {
+        try {
+            Path file = dir.resolve(FILE);
+            if (!Files.isRegularFile(file)) return List.of();
+            return parse(Files.readString(file)).stream().map(EngineProfile::id).toList();
+        } catch (IOException | RuntimeException e) {
+            return List.of();
         }
     }
 
@@ -82,9 +119,19 @@ public final class ProfileStore {
 
     /** Replaces the remote profiles and writes them at once; the local one is dropped if given. */
     public synchronized void set(List<EngineProfile> list) throws IOException {
+        Secrets secrets = Secrets.of(dir);
+        java.util.Set<String> kept = new java.util.HashSet<>();
         entries.clear();
-        for (EngineProfile p : list) if (!p.isLocal()) entries.add(p);
+        for (EngineProfile p : list) {
+            if (p.isLocal()) continue;
+            entries.add(p);
+            kept.add(p.id());
+        }
         write(file(), format(entries));
+        for (EngineProfile p : entries) secrets.put(Secrets.profile(p.id()), p.password());
+        for (String gone : known) if (!kept.contains(gone)) secrets.put(Secrets.profile(gone), "");
+        known.clear();
+        known.addAll(kept);
     }
 
     /** Beside the file and moved into place; owner-only where the file system has modes. */
@@ -112,7 +159,10 @@ public final class ProfileStore {
 
     // ---- the format, pure -----------------------------------------------------------------------
 
-    /** {@code [{"id":"…","name":"…","kind":"remote","url":"…","username":"…","password":"…"}, …]}. */
+    /**
+     * {@code [{"id":"…","name":"…","kind":"remote","url":"…","username":"…"}, …]}: never the
+     * password, which is the keychain's.
+     */
     public static String format(Collection<EngineProfile> entries) {
         StringBuilder sb = new StringBuilder("[");
         int i = 0;
@@ -133,7 +183,6 @@ public final class ProfileStore {
             g.writeStringField("kind", p.kind().name().toLowerCase(java.util.Locale.ROOT));
             g.writeStringField("url", p.url());
             g.writeStringField("username", p.username());
-            g.writeStringField("password", p.password());
             g.writeEndObject();
         } catch (IOException e) {
             throw new IllegalStateException(e);
@@ -141,7 +190,10 @@ public final class ProfileStore {
         return out.toString();
     }
 
-    /** The inverse; an entry without an id or a URL is skipped; anything unreadable throws. */
+    /**
+     * The inverse; an entry without an id or a URL is skipped; anything unreadable throws. A
+     * {@code password} an older build wrote is read, for {@link #load} to move to the keychain.
+     */
     public static List<EngineProfile> parse(String text) throws IOException {
         List<EngineProfile> out = new ArrayList<>();
         try (JsonParser p = JSON.createParser(text == null ? "" : text)) {

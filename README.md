@@ -210,8 +210,13 @@ up, seconds active) the Statistics window adds this session to, written every fi
 at quit, this machine's and never synced; `torrents/<info-hash>.fastresume`, one per torrent,
 libtorrent's resume data with the info dictionary inside, so deleting one file forgets one torrent;
 `native/<version>/`, the unpacked engine; `profiles.json`, the remote engine profiles (name, URL,
-user, password; readable by you alone where the file system has modes, never synced), chosen by
-`engine.profile` in the settings file. While Torrenta runs, `instance.lock` is held, and
+user; readable by you alone where the file system has modes, never synced), chosen by
+`engine.profile` in the settings file. No password or key you type is in any of these files: the
+proxy's password, each remote profile's and each Torznab server's API key go to the system's
+keychain (the Secret Service on Linux, the macOS Keychain, the Windows Credential Manager), and
+one an older Torrenta wrote into a file is moved there at the next start. Where no keychain answers
+(a Linux session without GNOME Keyring or KWallet, a server), they are kept for that session only,
+the field that takes one says so, and a headless run says it on standard error. While Torrenta runs, `instance.lock` is held, and
 `instance.port` and `instance.token` (readable by you alone where the file system has modes) say
 where a second Torrenta hands over its command line; both are deleted at quit, and a stale pair
 left by a crash is taken over without a word. Downloads go to `~/Downloads` until changed in
@@ -229,8 +234,9 @@ filed under which is `torrents/<info-hash>.labels` beside its resume data, writt
 changes and deleted with the torrent. Watch folders are `watch-folders.json` (folder, what to do
 with the file, save path, category, start paused), this machine's and never synced; a file that is
 not a torrent is renamed `.invalid` and left alone. Search providers are `search-providers.json`
-(name, URL, API key, enabled, the category count the last Test found); settings sync carries the
-servers but never the key, which is a secret, nor the count. Definition-file providers are
+(name, URL, enabled, the category count the last Test found, whether it takes a key; the key
+itself is in the keychain); settings sync carries the servers but never the key, which is a
+secret, nor the count. Definition-file providers are
 `search-providers/<id>.json`, one per site, read only (the shipped examples are copied in once and
 never written over); a file that differs from the shipped one syncs, and which are switched off is
 `search.disabled` in the settings file and syncs too. The RSS reader keeps its feeds in
@@ -376,8 +382,8 @@ version, RPC version and download folder. Use at next start remembers the choice
 (`engine.profile` in the settings file, this machine's, never synced); Switch now, or File → Switch
 engine profile… (also in the palette), restarts the engine in place: the list empties, the old
 engine stops, the new one comes up and the list fills from it. The profiles are `profiles.json`
-beside the settings, readable by you alone where the file system has modes, never synced, never
-logged with their passwords. The window title names the profile while a daemon is in use, the
+beside the settings, readable by you alone where the file system has modes, never synced; the
+passwords are in the system's keychain, not in the file. The window title names the profile while a daemon is in use, the
 status bar says "Connecting to …" meanwhile, and when the daemon cannot be reached the window stays
 up with the reason and two buttons, Retry and Switch profile… (both palette commands too).
 

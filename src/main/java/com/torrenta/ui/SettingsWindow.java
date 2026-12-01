@@ -491,7 +491,8 @@ final class SettingsWindow {
         selectPageForCapture("SEARCH");
         javafx.application.Platform.runLater(() -> {
             if (searchStore == null) return;
-            searchDialog = new SearchProviderDialog(stage, null, searchTester);
+            searchDialog = new SearchProviderDialog(stage, null, searchTester)
+                    .keptForSessionOnly(settings.secretsForSessionOnly());
             searchDialog.prefillUrl(url);
             if (test) javafx.application.Platform.runLater(searchDialog::runTest);
             Optional<TorznabEndpoint> made = searchDialog.showAndWait();
@@ -3349,7 +3350,8 @@ final class SettingsWindow {
 
     private void addSearchProvider() {
         if (searchStore == null) return;
-        searchDialog = new SearchProviderDialog(stage, null, searchTester);
+        searchDialog = new SearchProviderDialog(stage, null, searchTester)
+                .keptForSessionOnly(settings.secretsForSessionOnly());
         Optional<TorznabEndpoint> made = searchDialog.showAndWait();
         searchDialog = null;
         made.ifPresent(this::addSearchProvider);
@@ -3366,7 +3368,8 @@ final class SettingsWindow {
     private void editSearchProvider() {
         TorznabEndpoint selected = searchTable.getSelectionModel().getSelectedItem();
         if (searchStore == null || selected == null) return;
-        searchDialog = new SearchProviderDialog(stage, selected, searchTester);
+        searchDialog = new SearchProviderDialog(stage, selected, searchTester)
+                .keptForSessionOnly(settings.secretsForSessionOnly());
         Optional<TorznabEndpoint> edited = searchDialog.showAndWait();
         searchDialog = null;
         if (edited.isEmpty()) return;
@@ -3578,7 +3581,8 @@ final class SettingsWindow {
 
     private void addProfile() {
         if (profileStore == null) return;
-        profileDialog = new EngineProfileDialog(stage, null, profileTester);
+        profileDialog = new EngineProfileDialog(stage, null, profileTester)
+                .keptForSessionOnly(settings.secretsForSessionOnly());
         Optional<EngineProfile> made = profileDialog.showAndWait();
         profileDialog = null;
         if (made.isEmpty()) return;
@@ -3590,7 +3594,8 @@ final class SettingsWindow {
     private void editProfile() {
         EngineProfile selected = profileTable.getSelectionModel().getSelectedItem();
         if (profileStore == null || selected == null || selected.isLocal()) return;
-        profileDialog = new EngineProfileDialog(stage, selected, profileTester);
+        profileDialog = new EngineProfileDialog(stage, selected, profileTester)
+                .keptForSessionOnly(settings.secretsForSessionOnly());
         Optional<EngineProfile> edited = profileDialog.showAndWait();
         profileDialog = null;
         if (edited.isEmpty()) return;
@@ -3695,7 +3700,8 @@ final class SettingsWindow {
         selectPageForCapture("ENGINE_PROFILES");
         javafx.application.Platform.runLater(() -> {
             if (profileStore == null) return;
-            profileDialog = new EngineProfileDialog(stage, null, profileTester);
+            profileDialog = new EngineProfileDialog(stage, null, profileTester)
+                    .keptForSessionOnly(settings.secretsForSessionOnly());
             profileDialog.prefillUrl(url);
             if (test) javafx.application.Platform.runLater(profileDialog::runTest);
             Optional<EngineProfile> made = profileDialog.showAndWait();
@@ -4165,7 +4171,9 @@ final class SettingsWindow {
                 Category.CONNECTION,
                 proxy,
                 tr("settings.connection.proxyPassword"),
-                tr("settings.connection.proxyPassword.desc"),
+                settings.secretsForSessionOnly()
+                        ? tr("settings.connection.proxyPassword.desc") + " " + tr("secrets.sessionOnly")
+                        : tr("settings.connection.proxyPassword.desc"),
                 proxyPassword,
                 tr("settings.connection.proxyPassword.keywords"),
                 Engine.Capability.PROXY);
