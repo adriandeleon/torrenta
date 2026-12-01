@@ -814,3 +814,17 @@ For 1.0: a web UI or RPC server of Torrenta's own and headless mode, which come 
 qBittorrent's API (with an alternative WebUI served from a folder, not one Torrenta writes) and
 `--headless`. At all: a built-in tracker, email notifications, plugin loading of arbitrary code,
 reading qBittorrent's SQLite resume storage (1.3 asks for its file storage instead).
+
+## Where it stands
+
+0.2 through 0.9 are feature-complete; 0.4's Settings pages (Connection, Protocol, IP filter, Speed,
+Queue and share limits), the per-torrent Limits dialog, queue moves, Set Location, super seeding,
+export `.torrent` and rename (a torrent's own name, files and folders, the content layout on add)
+are in. Transmission maps the file rename (`torrent-rename-path`); super seeding, export, a name of
+its own and the layout are capabilities it lacks (`SUPER_SEEDING`, `EXPORT_TORRENT`,
+`RENAME_TORRENT`, `CONTENT_LAYOUT`), hidden for it; web seeds are listed on both and edited on
+libtorrent's alone (`WEB_SEEDS`, the Trackers tab). 0.4 is feature-complete. **0.1.0 is the first release** (the
+roadmap's numbers are milestones, not tags), after a green `workflow_dispatch` dry run of
+release.yml on 2026-10-23; master goes back to `0.1.1-SNAPSHOT` after the tag. The Homebrew/winget
+packagers need a `PACKAGES_TOKEN` secret (a PAT with `repo` scope; Termina has none either) before
+they do anything.

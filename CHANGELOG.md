@@ -1,9 +1,10 @@
 # Changelog
 
-Notable changes, newest first. Versions follow [semantic versioning](https://semver.org); until
-1.0.0 the minor number moves for anything user-visible.
+Notable changes, newest first. The format is [Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/),
+and versions follow [semantic versioning](https://semver.org); until 1.0.0 the minor number moves for
+anything user-visible.
 
-## Unreleased
+## [Unreleased]
 
 ### Added
 
@@ -42,6 +43,13 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   Check a download with `gpg --verify <file>.asc <file>`.
 
 ### Changed
+
+- **The repository's documents are reorganised.** The README is a short landing page, with every
+  feature on the website; `CONTRIBUTING.md` says how to build, test and open a pull request; the
+  developer guides are in `docs/` with an index (architecture, conventions, testing, gotchas,
+  building and packaging, releasing) and decision records; the changelog follows Keep a Changelog;
+  and the licence, the notice (now naming OpenJFX, the Java runtime and Jackson too) ship inside the
+  app.
 
 - **Command ids are dotted and grouped by area.** `recheck` is now `torrent.recheck`, `quit`
   `app.quit`, `about` `help.about`, the palette `palette.show`, the detail pane `tool.detail` and the
@@ -130,7 +138,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   switch. On Linux the desktop draws those frames and keeps its own choice; the window buttons
   beside the menu bar already followed the theme there.
 
-## 0.4.1 — 2026-10-28
+## [0.4.1] - 2026-10-28
 
 ### Fixed
 
@@ -143,7 +151,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   names, their pieces are checked, and the leftover `.part` files are named in the Debug Log, to
   be deleted.
 
-## 0.4.0 — 2026-10-27
+## [0.4.0] - 2026-10-27
 
 ### Added
 
@@ -257,7 +265,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   `torrenta-session.log`, so the record of a crash was gone by the time Torrenta was reopened to
   report it; the last session's is now kept as `torrenta-session.prev.log`.
 
-## 0.3.0 — 2026-10-26
+## [0.3.0] - 2026-10-26
 
 ### Added
 
@@ -501,7 +509,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   session had started, so the answer to opening the listening port (open, or refused because
   another program has it) could come and go unheard, and the status bar kept checking.
 
-## 0.2.0 — 2026-10-24
+## [0.2.0] - 2026-10-24
 
 ### Added
 
@@ -552,7 +560,7 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   for the next once-a-second poll; a selection change now fetches the detail at once (about
   20 ms instead of up to a whole tick).
 
-## 0.1.0 — 2026-10-22
+## [0.1.0] - 2026-10-22
 
 ### Added
 
@@ -906,7 +914,8 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
   comes back even before its metadata ever arrived.
 - **A settings file**, `~/.torrenta/settings.properties`, with `download.dir`.
 - **`--config-dir DIR`** and `TORRENTA_CONFIG_DIR` move the whole folder.
-- `Engine.remove(id, deleteFiles)`, for the window to use next.
+- **The engine can remove a torrent**, with or without its files (`Engine.remove(id, deleteFiles)`),
+  for the window to use next.
 - **A stable transfer list.** Rows are updated in place each second, so the selection, the scroll
   position and the sort survive. Fifteen columns (name, size, done, progress, state, seeds, peers,
   down, up, ETA, ratio, added, completed, tracker, save path), typed so sorting compares numbers;
