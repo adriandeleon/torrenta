@@ -19,7 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RepositoryDocsTest {
 
     private static String read(String file) throws IOException {
-        return Files.readString(Path.of(file), StandardCharsets.UTF_8);
+        // A Windows checkout writes CRLF (core.autocrlf): compared as the repository holds it.
+        return Files.readString(Path.of(file), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     @Test
