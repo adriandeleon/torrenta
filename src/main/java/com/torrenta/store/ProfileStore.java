@@ -55,6 +55,7 @@ public final class ProfileStore {
         try {
             entries.addAll(parse(Files.readString(file)));
         } catch (IOException | RuntimeException e) {
+            ConfigBackup.keepCorrupt(file, e);
             LOG.log(Level.WARNING, "Could not read " + file + "; no remote engine profiles", e);
             entries.clear();
         }

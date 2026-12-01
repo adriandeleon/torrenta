@@ -135,6 +135,7 @@ public final class Fx {
         settings.setOsBadge(false);
         settings.setOsHandler(false);
         settings.saveQuietly();
+        settings.flush();
         return settings;
     }
 }

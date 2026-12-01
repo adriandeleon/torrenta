@@ -406,7 +406,12 @@ class MainWindowEdgesTest {
             Fx.run(() -> button(f, tr("detail.trackers.reannounce")).fire());
             f.awaitCall("reannounce aaaa");
             Fx.run(() -> trackerTable(f).getSelectionModel().select(0));
-            Fx.run(() -> button(f, tr("common.remove")).fire());
+            Button remove = button(f, tr("common.remove"));
+            Modals.later(remove::fire);
+            Modals.answer(tr("confirm.remove.tracker.header"), false);
+            assertFalse(f.engine.calls().stream().anyMatch(c -> c.startsWith("removeTracker")), "a no keeps it");
+            Modals.later(remove::fire);
+            Modals.answer(tr("confirm.remove.tracker.header"), true);
             f.awaitCall("removeTracker aaaa https://tracker.example.org/announce");
             Button add = button(f, tr("detail.trackers.add"));
             Platform.runLater(add::fire);

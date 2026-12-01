@@ -1543,7 +1543,7 @@ final class DetailPane extends VBox {
     void removeWebSeedForCapture(int row) {
         selectTab("trackers");
         if (row < webSeedItems.size()) {
-            onRemoveWebSeed.accept(webSeedItems.get(row));
+            removeWebSeedAnswered(webSeedItems.get(row));
             return;
         }
         // The list arrives with the first detail poll, after the hook's actions have run.
@@ -1552,9 +1552,19 @@ final class DetailPane extends VBox {
             public void onChanged(Change<? extends String> c) {
                 if (row >= webSeedItems.size()) return;
                 webSeedItems.removeListener(this);
-                onRemoveWebSeed.accept(webSeedItems.get(row));
+                removeWebSeedAnswered(webSeedItems.get(row));
             }
         });
+    }
+
+    /** The removal with its question answered yes, as the capture's remove-confirmed is, and never left for a later one. */
+    private void removeWebSeedAnswered(String url) {
+        RemoveConfirm.answerForCapture = true;
+        try {
+            onRemoveWebSeed.accept(url);
+        } finally {
+            RemoveConfirm.answerForCapture = null;
+        }
     }
 
     private void askTrackers() {

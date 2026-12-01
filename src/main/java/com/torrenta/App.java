@@ -28,6 +28,9 @@ public final class App extends Application {
 
     private @Nullable MainWindow window;
 
+    /** Flushed in {@link #stop()}: the settings write off the FX thread, and a quit must not lose it. */
+    private @Nullable Settings settings;
+
     public static void main(String[] args) {
         // Parsed before anything else starts. --version is what somebody pastes into a bug report,
         // so it must not depend on a display, a config file, or the toolkit coming up at all.
@@ -124,6 +127,7 @@ public final class App extends Application {
         Path configDir = ConfigDir.resolve(cli.configDir());
         Settings settings = new Settings(configDir.resolve(Settings.FILE_NAME));
         settings.load();
+        this.settings = settings;
         com.torrenta.ui.DebugLog.attachFile(configDir);
         // The catalogue before any text is built: the window, the dialogs and the palette read it.
         Startup.language(settings);
@@ -174,6 +178,8 @@ public final class App extends Application {
             window.disposeTray();
             window.disposeBadge();
         }
+        Settings saved = settings;
+        if (saved != null) saved.flush();
         if (instance != null) instance.close();
         // Both tray backends leave non-daemon threads behind (the AWT event thread, D-Bus workers),
         // so a quit JVM would otherwise stay alive with no window. The engine has stopped and

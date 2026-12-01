@@ -690,6 +690,9 @@ public final class MainWindow {
         // The live setting, not one captured at startup: the checkbox can change while the window
         // is open. Conditional on a tray having actually appeared, not on the preference alone:
         // hiding a window that leaves no icon behind is how a program becomes unreachable.
+        // macOS's own Quit would arrive below as a close request and hide to the tray.
+        if (Handlers.platform(System.getProperty("os.name", "")) == Handlers.Platform.MAC)
+            LOG.info("macOS quit handler: " + MacQuit.install(this::quit));
         stage.setOnCloseRequest(e -> {
             if (!quitting && tray != null && settings.closeToTray()) {
                 e.consume();
@@ -5407,13 +5410,17 @@ public final class MainWindow {
             String id = detailId;
             if (id != null) onTorrent("status.webSeedsAdded", id, (e, t) -> e.addWebSeeds(t, urls));
         });
+        // Asked first (Pauta CONF-01): neither comes back by Undo, and a private tracker's URL
+        // carries a passkey nobody remembers.
         detail.setOnRemoveWebSeed(url -> {
             String id = detailId;
-            if (id != null) onTorrent("status.webSeedRemoved", id, (e, t) -> e.removeWebSeed(t, url));
+            if (id != null && RemoveConfirm.ask(stage, RemoveConfirm.Kind.WEB_SEED, url))
+                onTorrent("status.webSeedRemoved", id, (e, t) -> e.removeWebSeed(t, url));
         });
         detail.setOnRemoveTracker(url -> {
             String id = detailId;
-            if (id != null) onTorrent("status.trackerRemoved", id, (e, t) -> e.removeTracker(t, url));
+            if (id != null && RemoveConfirm.ask(stage, RemoveConfirm.Kind.TRACKER, url))
+                onTorrent("status.trackerRemoved", id, (e, t) -> e.removeTracker(t, url));
         });
         detail.setOnReannounce(() -> {
             String id = detailId;

@@ -57,6 +57,31 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
 
 ### Fixed
 
+- **Quit on macOS quits.** The application menu's Quit, Cmd+Q and the Dock's Quit now end Torrenta
+  as File → Quit does. With close to tray on, they used to hide the window and leave it running.
+
+- **A settings file with a typo no longer stops Torrenta from starting.** A broken `\u` escape in a
+  hand-edited `settings.properties` threw before the window opened. Now the defaults load, and the
+  file is kept beside itself as `settings.properties.corrupt.bak`; the same is done for the
+  watch-folder, category, tag, search-provider, profile and RSS files that will not parse.
+
+- **Typing in Settings no longer writes the settings file on every keystroke on the window's
+  thread.** Saves are made on a thread of their own, one for a burst of changes, and the last one is
+  waited for at quit.
+
+- **Removing a tracker or a web seed asks first**, since neither comes back with Undo. Every removal
+  and every Settings reset now has Cancel as the default button, so Enter in a question that has
+  just opened keeps what you have; the button that acts says what it does (Reset, Disconnect) and
+  is red.
+
+- **The keyboard focus shows.** A ring around the focused button, check box, link, menu button or
+  field when you move with Tab, in every theme. Editora Light's accent, warning and success text is
+  a shade darker so it reads at 4.5:1 on its own tint, and the Settings group headings and the
+  detail pane's tab counts are in the readable muted ink.
+
+- **The Debug Log keeps the informational lines** around a warning, not the warnings alone, so a
+  problem report tells what led up to one.
+
 - **Title bars follow the theme's light or dark, not the system's.** On Windows and macOS the
   Settings window, the dialogs and the main window (when the menu bar is not in its title bar) kept
   a light frame under a dark theme, or a dark one under a light theme, whenever the theme and the

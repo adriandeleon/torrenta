@@ -19,6 +19,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.Label;
@@ -833,8 +834,8 @@ final class SettingsWindow {
         ask.setHeaderText(tr("settings.sync.disconnect"));
         ask.initOwner(stage);
         Fonts.installUiFont(ask.getDialogPane());
-        StockButtons.translate(ask);
-        if (!StockButtons.confirmed(ask.showAndWait())) return;
+        ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.sync.disconnect"));
+        if (ask.showAndWait().orElse(null) != yes) return;
         if (sync != null) sync.disconnect();
         reload();
     }
@@ -1466,8 +1467,8 @@ final class SettingsWindow {
         ask.setHeaderText(tr("settings.reset.header"));
         ask.initOwner(stage);
         Fonts.installUiFont(ask.getDialogPane());
-        StockButtons.translate(ask);
-        if (!StockButtons.confirmed(ask.showAndWait())) return;
+        ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.reset"));
+        if (ask.showAndWait().orElse(null) != yes) return;
         Map<String, String> before = ownedValues();
         settings.reset(OWNED_KEYS);
         settings.replaceKeyBindings(Map.of());
@@ -1973,8 +1974,9 @@ final class SettingsWindow {
         ask.setHeaderText(header);
         ask.initOwner(stage);
         Fonts.installUiFont(ask.getDialogPane());
-        StockButtons.translate(ask);
-        return StockButtons.confirmed(ask.showAndWait());
+        // The title is the action's verb: Reset All Shortcuts, Reset.
+        ButtonType yes = RemoveConfirm.destructive(ask, title);
+        return ask.showAndWait().orElse(null) == yes;
     }
 
     /** One write and one change: the rows reload, the window moves every chord. */

@@ -444,6 +444,13 @@ public final class Settings {
     /** {@link #savedViews}, read once per change: the sidebar asks every tick. Null until asked. */
     private volatile @Nullable List<SavedView> savedViews;
 
+    /** Guards {@link #saveQueued}, {@link #writer} and the file's one writer at a time. */
+    private final Object saving = new Object();
+
+    private boolean saveQueued;
+
+    private java.util.concurrent.@Nullable ExecutorService writer;
+
     public Settings(Path file) {
         this.file = file;
     }
@@ -457,7 +464,11 @@ public final class Settings {
         return Path.of(System.getProperty("user.home"), "Downloads");
     }
 
-    /** Missing or unreadable file: defaults, and a line in the log. Never an exception. */
+    /**
+     * Missing or unreadable file: defaults, and a line in the log. Never an exception: a file that
+     * will not decode (a malformed {@code \\uXXXX} escape from a hand edit throws
+     * {@code IllegalArgumentException}) is kept as {@code settings.properties.corrupt.bak} first.
+     */
     public void load() {
         properties.clear();
         if (!Files.isRegularFile(file)) return;
@@ -466,13 +477,27 @@ public final class Settings {
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Could not read " + file + "; using defaults", e);
             properties.clear();
+        } catch (RuntimeException e) {
+            ConfigBackup.keepCorrupt(file, e);
+            properties.clear();
         } finally {
             rebuildTorrentMarks();
         }
     }
 
-    /** Written beside the file and moved into place, so a crash mid-write never truncates it. */
+    /**
+     * Written beside the file and moved into place, so a crash mid-write never truncates it. One
+     * at a time: two saves racing could otherwise move an older snapshot over a newer one.
+     */
     public void save() throws IOException {
+        synchronized (saving) {
+            write();
+        }
+        Runnable listener = onSaved;
+        if (listener != null) listener.run();
+    }
+
+    private void write() throws IOException {
         Files.createDirectories(file.getParent());
         Path tmp = Files.createTempFile(file.getParent(), "settings", ".part");
         try {
@@ -483,8 +508,6 @@ public final class Settings {
         } finally {
             Files.deleteIfExists(tmp);
         }
-        Runnable listener = onSaved;
-        if (listener != null) listener.run();
     }
 
     /** Runs after every successful save, on the saving thread: settings sync listens here. */
@@ -675,11 +698,57 @@ public final class Settings {
     }
 
     /** For callers that have nowhere to report a failed write but the log: a UI change listener. */
+    /**
+     * Saves on the {@code settings-write} thread, never the caller's: a Settings field writes
+     * through on every keystroke, and that was a file written on the FX thread each time (Pauta
+     * PERF-01). Saves asked for while one waits are that one: it reads the properties when it
+     * runs. A failure is a log line. {@link #flush()} before the JVM ends.
+     */
     public void saveQuietly() {
+        synchronized (saving) {
+            if (saveQueued) return;
+            saveQueued = true;
+        }
+        writer().execute(() -> {
+            synchronized (saving) {
+                saveQueued = false;
+            }
+            try {
+                save();
+            } catch (IOException | RuntimeException e) {
+                LOG.log(Level.WARNING, "Could not write " + file, e);
+            }
+        });
+    }
+
+    /**
+     * Waits, at most five seconds, for the saves {@link #saveQuietly()} has queued: the quit's
+     * last write, and a test's before it reads the file.
+     */
+    public void flush() {
+        java.util.concurrent.ExecutorService w;
+        synchronized (saving) {
+            w = writer;
+        }
+        if (w == null) return;
         try {
-            save();
-        } catch (IOException e) {
-            LOG.log(Level.WARNING, "Could not write " + file, e);
+            w.submit(() -> {}).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            LOG.log(Level.WARNING, "The last settings write did not finish", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private java.util.concurrent.ExecutorService writer() {
+        synchronized (saving) {
+            java.util.concurrent.ExecutorService w = writer;
+            if (w == null) {
+                w = java.util.concurrent.Executors.newSingleThreadExecutor(
+                        Thread.ofPlatform().daemon().name("settings-write").factory());
+                writer = w;
+            }
+            return w;
         }
     }
 

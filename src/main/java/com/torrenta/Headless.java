@@ -73,6 +73,7 @@ final class Headless {
                             webApi.close();
                             session.stopEngine();
                             session.close();
+                            settings.flush();
                             if (instance != null) instance.close();
                         },
                         "headless-stop"));

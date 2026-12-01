@@ -13,7 +13,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.logging.Handler;
-import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
@@ -35,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  * #PREVIOUS_FILE_NAME}): a crash is reported from the launch after it, and that launch must not erase
  * the log that recorded it. Both go into a problem report (Help → Report a Problem, {@code --report}).
  *
- * <p>This is the whole application's record and takes every logger at WARNING and above; the
+ * <p>This is the whole application's record and takes every record its loggers emit; the
  * {@link EventLog}'s bridge takes the same records from {@code com.torrenta} alone into the event
  * log, where a person reads them beside the engine's events. The two do not know about each other.
  */
@@ -82,7 +81,8 @@ public final class DebugLog {
         root.addHandler(new Handler() {
             @Override
             public void publish(LogRecord record) {
-                if (record.getLevel().intValue() < Level.WARNING.intValue()) return;
+                // Whatever the loggers let through (the root's INFO, unless one was set lower):
+                // the INFO lines are the story a WARNING needs around it (Pauta DIAG-02).
                 DebugLog.publish(record);
             }
 

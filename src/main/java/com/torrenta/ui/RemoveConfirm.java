@@ -4,6 +4,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.stage.Window;
 
@@ -28,7 +29,9 @@ final class RemoveConfirm {
         ENGINE_PROFILE,
         CATEGORY,
         TAG,
-        VIEW;
+        VIEW,
+        TRACKER,
+        WEB_SEED;
 
         /** The catalogue segment: {@code confirm.remove.<key>}. */
         String key() {
@@ -73,11 +76,25 @@ final class RemoveConfirm {
         confirm.setHeaderText(header);
         if (owner != null) confirm.initOwner(owner);
         Fonts.installUiFont(confirm.getDialogPane());
-        ButtonType yes = new ButtonType(button, ButtonType.OK.getButtonData());
-        confirm.getButtonTypes().setAll(yes, StockButtons.cancel());
-        // Red, not the accent: the default button is the one that removes.
-        confirm.getDialogPane().lookupButton(yes).getStyleClass().add(Styles.DANGER);
+        ButtonType yes = destructive(confirm, button);
         Optional<ButtonType> answer = confirm.showAndWait();
         return answer.isPresent() && answer.get() == yes;
+    }
+
+    /**
+     * Makes {@code ask} a question before a destructive action (Pauta CONF-03, CONF-13): its
+     * buttons become the action's own verb, red, and Cancel, which is the default and has the
+     * opening focus, so an Enter in a question that has just opened keeps what the person has.
+     * The red one runs from a click or from Tab then Space. Returns the action's button type.
+     */
+    static ButtonType destructive(Alert ask, String verb) {
+        ButtonType yes = new ButtonType(verb, ButtonType.OK.getButtonData());
+        ButtonType no = StockButtons.cancel();
+        ask.getButtonTypes().setAll(yes, no);
+        Button action = (Button) ask.getDialogPane().lookupButton(yes);
+        action.getStyleClass().add(Styles.DANGER);
+        action.setDefaultButton(false);
+        ((Button) ask.getDialogPane().lookupButton(no)).setDefaultButton(true);
+        return yes;
     }
 }
