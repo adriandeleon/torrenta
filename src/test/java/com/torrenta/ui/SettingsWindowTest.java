@@ -26,13 +26,30 @@ class SettingsWindowTest {
     @Test
     void aRowRanksByWhereTheWordsAre() {
         String row = "Proxy port | The port the proxy listens on. | socks http";
-        assertEquals(3, SettingsWindow.rank("PROXY", row));
-        assertEquals(2, SettingsWindow.rank("listens", row));
-        assertEquals(1, SettingsWindow.rank("socks", row));
+        int title = SettingsWindow.rank("PROXY", row);
+        int description = SettingsWindow.rank("listens", row);
+        int keyword = SettingsWindow.rank("socks", row);
+        assertTrue(
+                title > description && description > keyword && keyword > 0, title + " " + description + " " + keyword);
         assertEquals(0, SettingsWindow.rank("tracker", row));
         assertEquals(0, SettingsWindow.rank(" ", row));
-        assertEquals(1, SettingsWindow.rank("subscribe", "RSS feeds | feed subscribe"), "no description: keywords");
-        assertEquals(3, SettingsWindow.rank("rss", "RSS feeds | feed subscribe"));
+        assertTrue(SettingsWindow.rank("subscribe", "RSS feeds | feed subscribe") > 0, "no description: keywords");
+        assertTrue(SettingsWindow.rank("rss", "RSS feeds | feed subscribe")
+                > SettingsWindow.rank("subscribe", "RSS feeds | feed subscribe"));
+    }
+
+    /** SET-03: a title hit above a keyword hit, and a whole word above part of one. */
+    @Test
+    void aWholeWordRanksAboveAWordsStartAboveInsideOne() {
+        assertEquals(3, SettingsWindow.matchKind("the port the proxy listens on", "port"));
+        assertEquals(2, SettingsWindow.matchKind("the port the proxy listens on", "list"));
+        assertEquals(1, SettingsWindow.matchKind("the port the proxy listens on", "sten"));
+        assertEquals(0, SettingsWindow.matchKind("the port the proxy listens on", "tracker"));
+        assertTrue(SettingsWindow.rank("port", "Port | x | y") > SettingsWindow.rank("port", "Portable | x | y"));
+        assertTrue(
+                SettingsWindow.rank("port", "Portable | x | y") > SettingsWindow.rank("port", "Speed | the port | y"),
+                "the title first, even part of a word there");
+        assertTrue(SettingsWindow.rank("port", "Speed | x | port") > 0, "the rest: keywords, heading, page");
     }
 
     /** "proxy" opened Sync, whose description names the proxy password, ahead of Connection. */

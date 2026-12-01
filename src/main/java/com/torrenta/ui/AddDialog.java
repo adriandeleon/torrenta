@@ -864,7 +864,8 @@ final class AddDialog {
             item.setOnAction(e -> selectedNodes().forEach(n -> setPriority(n, p)));
             menu.getItems().add(item);
         }
-        tree.setContextMenu(menu);
+        tree.setContextMenu(ContextMenus.register(menu));
+        ContextMenus.keyboardOpensTheSelectedRow(tree);
         tree.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (treeKey(e.getCode())) e.consume();
         });

@@ -1154,12 +1154,13 @@ final class DetailPane extends VBox {
         files.getColumns().addAll(List.of(name, size, progress, priority));
         Headers.uppercase(files);
 
-        files.setContextMenu(buildFilesMenu());
+        files.setContextMenu(ContextMenus.register(buildFilesMenu()));
         // No row chosen: no menu, rather than an empty one. Rename works on every engine, so there
         // is always something for a row, even with the files on another machine.
         files.addEventFilter(javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED, e -> {
             if (selectedFileRow().isEmpty()) e.consume();
         });
+        ContextMenus.keyboardOpensTheSelectedRow(files);
         // F2 here, not as an accelerator: a context menu's would be the whole window's, and F2 on
         // the list renames the torrent.
         files.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
@@ -1451,7 +1452,8 @@ final class DetailPane extends VBox {
             banItem.setDisable(peerTarget == null);
             copy.setDisable(peerTarget == null);
         });
-        peers.setContextMenu(peerMenu);
+        peers.setContextMenu(ContextMenus.register(peerMenu));
+        ContextMenus.keyboardOpensTheSelectedRow(peers);
         peerTable = peers;
         return peers;
     }
