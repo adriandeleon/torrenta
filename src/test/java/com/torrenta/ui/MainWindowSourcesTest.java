@@ -324,12 +324,7 @@ class MainWindowSourcesTest {
             f.action("leak-card");
             // A click on each entry of the bar does what it says.
             for (String style : List.of(
-                    "network-status",
-                    "speed.toggleAlternative",
-                    "status-message",
-                    "error-badge",
-                    "update-badge",
-                    "leak-pill")) {
+                    "network-status", "alt-speed", "status-message", "error-badge", "update-badge", "leak-pill")) {
                 Fx.run(() -> {
                     for (Node n : f.stage.getScene().getRoot().lookupAll("." + style)) {
                         if (n.getOnMouseClicked() != null) n.getOnMouseClicked().handle(null);

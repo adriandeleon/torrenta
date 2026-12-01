@@ -55,7 +55,10 @@ code does about it. Read the entries for the part you are about to change before
   JavaFX turns it into a close request, which close-to-tray hid. It needs
   `--add-exports javafx.graphics/com.sun.glass.ui=com.torrenta` in the compile, `javafx:run`,
   `dev-run.sh` and the launcher's options; the handler forwards every other Glass event
-  (`MacQuitTest` fails if JavaFX adds one).
+  (`MacQuitTest` fails if JavaFX adds one). `ui.MacAppMenu` also needs
+  `com.sun.glass.ui.mac` *opened*, a package only macOS's JavaFX has: the pom's `glass.mac.option`
+  is that `--add-opens` in the `os-mac` profile and a harmless property elsewhere (an option naming
+  a package that is not there warns at every start), and `dev-run.sh` adds it on a Mac.
 - **A settings key read every second is a map of its own.** `shareOverrides`, `unsafePending`
   and `savedViews` are rebuilt by `rebuildTorrentMarks` on a write of their keys (`isMarkKey`),
   never scanned per poll or per tick; the sidebar parses the saved views once per change and

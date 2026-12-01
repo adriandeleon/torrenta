@@ -248,6 +248,10 @@ public final class MainWindow {
     private final Path configDir;
 
     private final Label errorBadge = new Label();
+    /** {@link MessageLog#unreadErrors}, for the badge to bind to; set on the FX thread. */
+    private final javafx.beans.property.IntegerProperty unreadErrors =
+            new javafx.beans.property.SimpleIntegerProperty(this, "unreadErrors", 0);
+
     private TableView<TorrentRow> table;
     /** The table and, over it until the first torrent, the welcome. */
     private StackPane centre;
@@ -694,8 +698,16 @@ public final class MainWindow {
         // is open. Conditional on a tray having actually appeared, not on the preference alone:
         // hiding a window that leaves no icon behind is how a program becomes unreachable.
         // macOS's own Quit would arrive below as a close request and hide to the tray.
-        if (Handlers.platform(System.getProperty("os.name", "")) == Handlers.Platform.MAC)
+        if (Handlers.platform(System.getProperty("os.name", "")) == Handlers.Platform.MAC) {
             LOG.info("macOS quit handler: " + MacQuit.install(this::quit));
+            // About and Settings in the application menu, where a Mac keeps them (ABOUT-01, WIN-15).
+            LOG.info("macOS application menu: "
+                    + MacAppMenu.install(
+                            command("help.about").label(),
+                            () -> command("help.about").run().run(),
+                            () -> MacAppMenu.title(command("app.settings").label(), chordText("app.settings")),
+                            () -> command("app.settings").run().run()));
+        }
         stage.setOnCloseRequest(e -> {
             if (!quitting && tray != null && settings.closeToTray()) {
                 e.consume();
@@ -6329,6 +6341,8 @@ public final class MainWindow {
                     WELCOME_KEYS.stream().map(k -> command(k.getKey()).hint()).toList(),
                     command("file.addFromClipboard").hint());
         }
+        // The application menu's Settings shows the chord in words, with no key of its own (WIN-15).
+        MacAppMenu.refresh();
     }
 
     private void putSceneChord(Scene scene, @Nullable KeyCombination chord, Runnable action) {
@@ -6687,13 +6701,15 @@ public final class MainWindow {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         // "3 errors", shown only while there are some; a click opens the log. Cleared with it.
         errorBadge.getStyleClass().add("error-badge");
+        // The errors the status bar said since its history was last opened (MLOG-02, -06, -07): a
+        // click opens that history, which marks them read.
+        messages.setOnChange(() -> unreadErrors.set(messages.unreadErrors()));
         errorBadge
                 .textProperty()
-                .bind(Bindings.createStringBinding(
-                        () -> tr("status.errors", log.errorsProperty().get()), log.errorsProperty()));
-        errorBadge.visibleProperty().bind(log.errorsProperty().greaterThan(0));
+                .bind(Bindings.createStringBinding(() -> tr("status.errors", unreadErrors.get()), unreadErrors));
+        errorBadge.visibleProperty().bind(unreadErrors.greaterThan(0));
         errorBadge.managedProperty().bind(errorBadge.visibleProperty());
-        errorBadge.setOnMouseClicked(e -> logWindow.show());
+        errorBadge.setOnMouseClicked(e -> command("view.messageLog").run().run());
         // "0.9.0 available", persistent where the status text is not; a click opens the download.
         updateBadge.getStyleClass().add("update-badge");
         updateBadge.setVisible(false);
@@ -6708,7 +6724,7 @@ public final class MainWindow {
             settingsWindow.selectPageForCapture("Sync");
         });
         // The alternative-speed toggle: a click flips the manual switch; the schedule shows too.
-        altSpeedToggle.getStyleClass().add("speed.toggleAlternative");
+        altSpeedToggle.getStyleClass().add("alt-speed");
         altSpeedToggle.setText(tr("status.altSpeed", com.torrenta.session.SpeedMode.Reason.NONE.pill()));
         altSpeedToggle.setOnMouseClicked(e -> toggleAlternativeSpeed());
         // The status text is the door to its own history: a click shows what scrolled past.
