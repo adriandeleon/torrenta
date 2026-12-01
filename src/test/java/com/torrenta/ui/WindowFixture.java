@@ -115,7 +115,7 @@ public final class WindowFixture implements AutoCloseable {
         return 0;
     }
 
-    /** A capture action, as {@code -Dtorrenta.captureAction=} runs it; see {@code CLAUDE.md}. */
+    /** A capture action, as {@code -Dtorrenta.captureAction=} runs it; see {@code AGENTS.md}. */
     public void action(String action) {
         Fx.run(() -> window.runForCapture(action));
         Fx.pulse();

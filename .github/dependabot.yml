@@ -1,6 +1,8 @@
-# Keeps the workflows' pinned actions current. They are pinned to a commit with the version in a
-# trailing comment (`uses: owner/action@<sha> # vX.Y.Z`), and Dependabot rewrites both together.
-# Actions only: the Maven side is bumped by hand, against the libtorrent4j pin in CLAUDE.md.
+# Keeps the workflows' pinned actions and the Maven build current. The actions are pinned to a
+# commit with the version in a trailing comment (`uses: owner/action@<sha> # vX.Y.Z`), and
+# Dependabot rewrites both together. libtorrent4j is left out of the Maven updates: it is bumped by
+# hand, against the pin and the crashes AGENTS.md records for it, since a new build of the native
+# is a change to test on every platform, not a version to take on a Monday.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,3 +10,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: 'org.libtorrent4j:*'

@@ -58,6 +58,7 @@ final class SimpleMode {
             // Help
             "check-updates",
             "report-problem",
+            "help.pauta",
             "about",
             // On no menu: the way back when the engine did not start.
             "retry-engine");

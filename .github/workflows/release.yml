@@ -516,6 +516,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+          cache: maven
 
       # jreleaser.yml names each file, so a missing one fails the checksum step before anything is
       # created; this only puts the list where the run page shows it.

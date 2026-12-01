@@ -7,6 +7,11 @@ Notable changes, newest first. Versions follow [semantic versioning](https://sem
 
 ### Added
 
+- **Help → Pauta Conformance.** Torrenta now names the edition of Pauta, the adl desktop apps
+  guidelines, it is built to (6.2.0) and how far along it is: Partial, with every rule it does not
+  meet yet listed in a window with a sentence each and a link to the work. About shows the edition
+  and the conformance among its links, and Copy details carries both.
+
 - **Undo covers pausing, resuming, queue moves and file priorities.** Shortcut+Z (or the status
   bar's Undo) now takes back a pause or resume of the selection, resuming or pausing again only
   the torrents it changed; a move in the queue, putting the whole queue back in the order it had;

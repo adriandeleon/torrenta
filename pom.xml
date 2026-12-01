@@ -32,10 +32,13 @@
              user-authored text in it, so it gets a real parser. jackson-core only — no databind —
              and it is a proper JPMS module, so jlink links it without moditect. -->
         <jackson.version>2.22.1</jackson.version>
-        <!-- Null checking (CLAUDE.md, "Null annotations"): NullAway, an Error Prone plugin,
+        <!-- Null checking (AGENTS.md, "Null annotations"): NullAway, an Error Prone plugin,
              checks every @NullMarked package of the main compile and fails the build on a null it
              cannot prove safe. JSpecify supplies the annotations. Error Prone reaches into javac,
              hence .mvn/jvm.config. Editora's setup. -->
+        <!-- The Pauta edition this app implements (ABOUT-08): the one source for About, the Pauta
+             window, AGENTS.md and the README, which EditionTest holds to it. -->
+        <pauta.version>6.2.0</pauta.version>
         <jspecify.version>1.0.1</jspecify.version>
         <errorprone.version>2.50.0</errorprone.version>
         <nullaway.version>0.14.2</nullaway.version>

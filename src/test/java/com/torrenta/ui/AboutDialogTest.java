@@ -31,6 +31,23 @@ class AboutDialogTest {
         assertTrue(details.endsWith("Config: " + Path.of("/home/x/.torrenta")), details);
     }
 
+    /** ABOUT-05, ABOUT-09: the edition and the computed conformance, right after the version line. */
+    @Test
+    void detailsNameThePautaEditionAndTheConformance() {
+        String[] lines = AboutDialog.environmentDetails(null).split("\n");
+        assertTrue(lines[1].equals("Pauta: " + AppInfo.PAUTA_EDITION), lines[1]);
+        assertTrue(
+                lines[2].equals(
+                        com.torrenta.PautaConformance.environmentLine(com.torrenta.PautaConformance.exceptions())),
+                lines[2]);
+        assertTrue(lines[2].startsWith("Pauta conformance: Partial ("), lines[2]);
+    }
+
+    @Test
+    void atPartialTheEditionLinkSaysWorkingToward() {
+        assertTrue(AboutDialog.pautaLinkText().startsWith("Working toward Pauta " + AppInfo.PAUTA_EDITION));
+    }
+
     @Test
     void noSettingsFileNoConfigLine() {
         String details = AboutDialog.environmentDetails(null);

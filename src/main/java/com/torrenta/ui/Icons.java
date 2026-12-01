@@ -137,7 +137,7 @@ final class Icons {
             case "remove" -> trash();
             case "remove-data" -> trashData();
             case "check-updates" -> download();
-            case "about" -> info();
+            case "about", "help.pauta" -> info();
             case "alt-speed" -> altSpeed();
             case "quit" -> power();
             case "settings" -> settings();

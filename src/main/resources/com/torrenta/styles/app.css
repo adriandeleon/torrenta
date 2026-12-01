@@ -1706,6 +1706,36 @@
     -fx-text-fill: -color-warning-fg;
 }
 
+/* The Pauta window (ui.PautaWindow): the conformance as a pill in its state's tint, the exceptions
+   grouped by kind. Amber is Partial (work pending), the accent Core, green Complete. */
+.pauta-conformance {
+    -fx-padding: 2 10;
+    -fx-background-radius: 999;
+    -fx-font-weight: bold;
+}
+.pauta-conformance.partial {
+    -fx-background-color: -color-warning-subtle;
+    -fx-text-fill: -color-warning-fg;
+}
+.pauta-conformance.core {
+    -fx-background-color: -color-accent-subtle;
+    -fx-text-fill: -color-accent-fg;
+}
+.pauta-conformance.complete {
+    -fx-background-color: -color-success-subtle;
+    -fx-text-fill: -color-success-fg;
+}
+.pauta-group {
+    -fx-font-weight: bold;
+    -fx-padding: 8 0 2 0;
+}
+.pauta-reason > .text {
+    -fx-fill: -color-fg-default;
+}
+.pauta-list {
+    -fx-background-color: transparent;
+}
+
 /* ---- Keyboard focus (one layer for every control; Editora's, Pauta KBD-16 and ICON-12) ----------
    AtlantaFX marks focus by recolouring a control's 1px border layer, which flat and transparent
    buttons erase, and it has no focus rule at all for check boxes, radio buttons, switches or links.
