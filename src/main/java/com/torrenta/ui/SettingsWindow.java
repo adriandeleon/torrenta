@@ -1549,18 +1549,35 @@ final class SettingsWindow {
     }
 
     /**
-     * How well a row answers a query, by where the words are: 3 in its title, 2 in its description,
-     * 1 in its keywords only, 0 not at all. {@code keywords} is {@code title | description |
-     * keywords}, or {@code title | keywords} for a row with no description of its own.
+     * How well a row answers a query (SET-03, Pauta 6.2.0): by where it is found first, its title
+     * above its description above the rest (the keywords, the card's heading and the page's name),
+     * and within each by how, a whole word above a word's start above inside a word; 0 not at all.
+     * {@code keywords} is {@code title | description | the rest}, or {@code title | the rest} for a
+     * row with no description of its own. Only the order of the numbers means anything.
      */
     static int rank(String query, String keywords) {
         if (query == null || query.isBlank()) return 0;
         String q = query.trim().toLowerCase(Locale.ROOT);
         String[] parts = keywords.toLowerCase(Locale.ROOT).split(" \\| ", 3);
-        if (parts[0].contains(q)) return 3;
-        if (parts.length == 3 && parts[1].contains(q)) return 2;
-        for (int i = 1; i < parts.length; i++) if (parts[i].contains(q)) return 1;
-        return 0;
+        int best = 0;
+        for (int i = 0; i < parts.length; i++) {
+            int weight = i == 0 ? 3 : (i == 1 && parts.length == 3) ? 2 : 1;
+            int how = matchKind(parts[i], q);
+            if (how > 0) best = Math.max(best, weight * 4 + how);
+        }
+        return best;
+    }
+
+    /** Pure: 3 when {@code q} is a whole word of {@code text}, 2 a word's start, 1 inside a word, 0 absent. */
+    static int matchKind(String text, String q) {
+        if (!text.contains(q)) return 0;
+        String quoted = java.util.regex.Pattern.quote(q);
+        String edge = "(?<![\\p{L}\\p{N}])";
+        if (java.util.regex.Pattern.compile(edge + quoted + "(?![\\p{L}\\p{N}])")
+                .matcher(text)
+                .find()) return 3;
+        if (java.util.regex.Pattern.compile(edge + quoted).matcher(text).find()) return 2;
+        return 1;
     }
 
     /**
@@ -1751,7 +1768,10 @@ final class SettingsWindow {
         String hint = description == null ? "" : description;
         // The section's heading is a keyword of each of its rows: "proxy" finds the proxy's Host.
         String heading = section.getChildren().getFirst() instanceof Label l ? " " + l.getText() : "";
-        rows.add(new Row(category, line, title + " | " + hint + " | " + keywords + heading, section, capability));
+        // And the page's name: "speed" finds every row of the Speed page (SET-03).
+        String page = " " + category.title();
+        rows.add(
+                new Row(category, line, title + " | " + hint + " | " + keywords + heading + page, section, capability));
         return line;
     }
 

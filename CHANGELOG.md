@@ -53,6 +53,12 @@ anything user-visible.
 
 ### Changed
 
+- **Right-click menus behave the same everywhere.** Only one is open at a time, a click anywhere
+  closes it (in the list it came from too), and the Menu key or Shift+F10 opens the selected row's
+  menu, scrolled into view, in the torrent list, the Files and Peers tabs, Search, RSS, the sidebar
+  and the Add dialog's file tree.
+- **Settings search ranks better.** A setting whose title has the word comes first, a whole word
+  before the start of one, and a page's name finds every row on it.
 - **A problem report carries a summary of your settings**, redacted with the logs, without
   passwords, tokens or keys, so whoever reads the issue knows how Torrenta was set up.
 - **The update check waits for the window.** The daily automatic check now starts five seconds

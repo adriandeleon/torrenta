@@ -151,6 +151,8 @@ final class Sidebar extends VBox {
         tree.setFocusTraversable(false);
         tree.getStyleClass().add("sidebar-tree");
         tree.setCellFactory(v -> new Cell());
+        // A saved view's menu is its row's own: the Menu key opens the selected one's (MENU-09).
+        ContextMenus.keyboardOpensTheSelectedRow(tree);
         tree.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         tree.setOnMouseClicked(e -> {
             if (e.getButton() != MouseButton.PRIMARY) return;
@@ -525,7 +527,7 @@ final class Sidebar extends VBox {
             ViewActions actions = viewActions;
             setContextMenu(
                     entry.filter.kind() == SidebarFilter.Kind.VIEW && actions != null
-                            ? viewMenu(actions, entry.filter.value())
+                            ? ContextMenus.register(viewMenu(actions, entry.filter.value()))
                             : null);
             setTooltip(entry.problem.isEmpty() ? null : new javafx.scene.control.Tooltip(entry.problem));
             boolean section = entry.isHeading();

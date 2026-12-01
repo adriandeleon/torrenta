@@ -203,7 +203,8 @@ final class RssPane extends VBox {
                 if (entry != null && !entry.all()) editFeed();
             }
         });
-        feedList.setContextMenu(buildFeedMenu());
+        feedList.setContextMenu(ContextMenus.register(buildFeedMenu()));
+        ContextMenus.keyboardOpensTheSelectedRow(feedList);
     }
 
     /** Title on the left, the count on the right in the muted ink, a glyph before a feed in trouble. */
@@ -325,7 +326,8 @@ final class RssPane extends VBox {
             });
             return row;
         });
-        t.setContextMenu(buildArticleMenu(t));
+        t.setContextMenu(ContextMenus.register(buildArticleMenu(t)));
+        ContextMenus.keyboardOpensTheSelectedRow(t);
         return t;
     }
 

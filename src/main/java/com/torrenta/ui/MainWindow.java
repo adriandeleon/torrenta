@@ -561,7 +561,9 @@ public final class MainWindow {
         MenuBar menuBar = buildMenuBar();
         root.setTop(new VBox(
                 stage.getStyle() == StageStyle.EXTENDED ? ExtendedWindow.header(menuBar, stage) : menuBar, bar));
-        table.setContextMenu(buildContextMenu());
+        table.setContextMenu(ContextMenus.register(buildContextMenu()));
+        ContextMenus.keyboardOpensTheSelectedRow(table);
+        ContextMenus.installEverywhere();
         // The detail header's buttons and the diagnosis's remedies run the same commands.
         detail.setCommands(
                 id -> commands.stream().filter(c -> c.id().equals(id)).findFirst());

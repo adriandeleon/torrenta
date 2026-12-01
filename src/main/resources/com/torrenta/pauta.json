@@ -577,43 +577,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "MENU-06",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-06",
-      "kind": "pending",
-      "reason": "Two right-click menus can be open at once.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-07",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-07",
-      "kind": "pending",
-      "reason": "A press inside the control a menu was opened on does not always close it.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-09",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-09",
-      "kind": "pending",
-      "reason": "The Menu key and Shift+F10 do not yet open every right-click menu.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "MENU-12",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/menus/#menu-12",
       "kind": "pending",
       "reason": "Destructive menu rows are not shown in red.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-03",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-03",
-      "kind": "pending",
-      "reason": "The Settings search does not yet find a row by every word it shows.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

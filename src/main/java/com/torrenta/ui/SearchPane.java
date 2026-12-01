@@ -660,7 +660,8 @@ final class SearchPane extends VBox {
             });
             return row;
         });
-        t.setContextMenu(buildContextMenu(t));
+        t.setContextMenu(ContextMenus.register(buildContextMenu(t)));
+        ContextMenus.keyboardOpensTheSelectedRow(t);
         return t;
     }
 
