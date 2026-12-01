@@ -56,6 +56,14 @@ final class DebugLogWindow {
             DebugLog.clear();
             refresh();
         });
+        Button export = new Button(tr("debugLog.export"));
+        export.setOnAction(e -> {
+            javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+            chooser.setTitle(tr("debugLog.exportTitle"));
+            chooser.setInitialFileName(exportName(java.time.LocalDateTime.now()));
+            java.io.File chosen = chooser.showSaveDialog(stage);
+            if (chosen != null) exportTo(chosen.toPath());
+        });
         Button report = new Button(tr("debugLog.report"));
         report.setOnAction(e -> onReport.run());
         Button close = new Button(tr("common.close"));
@@ -63,7 +71,7 @@ final class DebugLogWindow {
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox buttons = new HBox(8, refresh, copy, clear, report, spacer, close);
+        HBox buttons = new HBox(8, refresh, copy, clear, export, report, spacer, close);
         buttons.setAlignment(Pos.CENTER_LEFT);
 
         VBox root = new VBox(10, text, path, buttons);
@@ -84,6 +92,37 @@ final class DebugLogWindow {
         // Owned but not modal: the point is to watch it while provoking whatever is going wrong.
         stage.initOwner(owner);
         stage.initModality(Modality.NONE);
+    }
+
+    /** The file Export offers: {@code torrenta-debug-2026-12-01-0930.log}. */
+    static String exportName(java.time.LocalDateTime at) {
+        return "torrenta-debug-" + at.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")) + ".log";
+    }
+
+    /**
+     * Writes the log as it stands to {@code file}, whole or not at all (DIAG-03), and says where
+     * under the text; a failure is said there too.
+     */
+    void exportTo(java.nio.file.Path file) {
+        try {
+            java.nio.file.Path dir = file.toAbsolutePath().getParent();
+            java.nio.file.Path tmp =
+                    java.nio.file.Files.createTempFile(dir, file.getFileName().toString(), ".part");
+            try {
+                java.nio.file.Files.writeString(tmp, DebugLog.text(), java.nio.charset.StandardCharsets.UTF_8);
+                java.nio.file.Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                java.nio.file.Files.deleteIfExists(tmp);
+            }
+            path.setText(tr("debugLog.exported", file));
+        } catch (java.io.IOException | RuntimeException e) {
+            path.setText(tr("debugLog.exportFailed", file, String.valueOf(e.getMessage())));
+        }
+    }
+
+    /** What the line under the text says now: the log file, or what Export did. */
+    String pathLine() {
+        return path.getText();
     }
 
     private void refresh() {

@@ -83,13 +83,53 @@ public final class ProblemReport {
      */
     public static Assembled assemble(
             Path latestLog, Path previousLog, String engine, @Nullable String fallbackLog, Redactor redactor) {
+        return assemble(latestLog, previousLog, engine, java.util.Map.of(), fallbackLog, redactor);
+    }
+
+    /**
+     * The same, with a summary of {@code settings} (DIAG-06) before the logs, redacted with them:
+     * folders and addresses in it go as theirs do.
+     */
+    public static Assembled assemble(
+            Path latestLog,
+            Path previousLog,
+            String engine,
+            java.util.Map<String, String> settings,
+            @Nullable String fallbackLog,
+            Redactor redactor) {
         String latest = readLog(latestLog);
-        List<Log> logs = List.of(
-                new Log(latestLog.getFileName() + " (the latest session)", latest != null ? latest : fallbackLog),
-                new Log(previousLog.getFileName() + " (the session before it)", readLog(previousLog)));
+        List<Log> logs = new ArrayList<>();
+        if (!settings.isEmpty()) logs.add(new Log("settings (a summary)", settingsSummary(settings)));
+        logs.add(new Log(latestLog.getFileName() + " (the latest session)", latest != null ? latest : fallbackLog));
+        logs.add(new Log(previousLog.getFileName() + " (the session before it)", readLog(previousLog)));
         String details = systemDetails(engine);
         Redactor.Result body = redactor.redact(logSections(logs));
         return new Assembled(details, header(details) + body.text(), body.replaced());
+    }
+
+    /** Above this, a value is cut: a long list (trackers, a blocklist URL) says nothing more for being whole. */
+    static final int SUMMARY_VALUE_CHARS = 120;
+
+    /**
+     * Pure: the settings as {@code key = value} lines, sorted, leaving out anything that names a
+     * password, a token, a secret or an API key (whatever its value: a hash is still a secret's),
+     * and the per-torrent marks ({@code torrent.<hash>.…}), which say what is in the list rather
+     * than how Torrenta is set up.
+     */
+    static String settingsSummary(java.util.Map<String, String> settings) {
+        StringBuilder sb = new StringBuilder();
+        new java.util.TreeMap<>(settings).forEach((key, value) -> {
+            String k = key.toLowerCase(Locale.ROOT);
+            if (k.startsWith("torrent.")) return;
+            if (k.contains("password")
+                    || k.contains("token")
+                    || k.contains("secret")
+                    || k.contains("apikey")
+                    || k.endsWith(".key")) return;
+            String v = value.length() > SUMMARY_VALUE_CHARS ? value.substring(0, SUMMARY_VALUE_CHARS) + "…" : value;
+            sb.append(key).append(" = ").append(v.replace("\n", " ")).append('\n');
+        });
+        return sb.toString();
     }
 
     /** The whole report: a title, the system block, then each log under its heading. */

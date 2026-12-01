@@ -106,4 +106,33 @@ class ProblemReportTest {
         assertTrue(hinted.endsWith("&report=HINT"), hinted);
         assertTrue(hinted.length() <= ProblemReport.MAX_URL_LENGTH);
     }
+
+    @Test
+    void theSettingsSummaryLeavesOutSecretsAndTheTorrentsMarks(@org.junit.jupiter.api.io.TempDir Path dir) {
+        java.util.Map<String, String> settings = new java.util.HashMap<>();
+        settings.put("ui.theme", "nord-dark");
+        settings.put("download.dir", System.getProperty("user.home") + "/Downloads");
+        settings.put("webapi.password", "pbkdf2-sha256$600000$salt$hash");
+        settings.put("sync.token", "ghp_secret");
+        settings.put("torrent.abcdef.share", "2.0");
+        settings.put("connection.trackers", "x".repeat(500));
+        String summary = ProblemReport.settingsSummary(settings);
+        assertTrue(summary.contains("ui.theme = nord-dark\n"), summary);
+        assertTrue(summary.contains("download.dir = "), summary);
+        assertFalse(summary.contains("password") || summary.contains("pbkdf2") || summary.contains("ghp_"), summary);
+        assertFalse(summary.contains("torrent.abcdef"), summary);
+        assertTrue(summary.contains("x".repeat(ProblemReport.SUMMARY_VALUE_CHARS) + "…"), "a long value is cut");
+
+        ProblemReport.Assembled report = ProblemReport.assemble(
+                dir.resolve("none.log"),
+                dir.resolve("none.prev.log"),
+                "libtorrent (local)",
+                settings,
+                "",
+                Redactor.forThisMachine(java.util.List.of()));
+        assertTrue(report.text().contains("--- settings (a summary) ---\nconnection.trackers"), report.text());
+        assertFalse(
+                report.text().contains(System.getProperty("user.home") + "/Downloads"),
+                "this machine's home in it is redacted with the logs");
+    }
 }

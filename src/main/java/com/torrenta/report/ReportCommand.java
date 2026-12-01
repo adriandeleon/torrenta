@@ -29,8 +29,20 @@ public final class ReportCommand {
      * page and the file's folder. Returns the process exit status.
      */
     public static int run(Path latestLog, Path previousLog, String engine, Path outDir, boolean open, PrintStream out) {
-        ProblemReport.Assembled report =
-                ProblemReport.assemble(latestLog, previousLog, engine, null, Redactor.forThisMachine(List.of()));
+        return run(latestLog, previousLog, engine, java.util.Map.of(), outDir, open, out);
+    }
+
+    /** The same, with a summary of {@code settings} in the report (DIAG-06). */
+    public static int run(
+            Path latestLog,
+            Path previousLog,
+            String engine,
+            java.util.Map<String, String> settings,
+            Path outDir,
+            boolean open,
+            PrintStream out) {
+        ProblemReport.Assembled report = ProblemReport.assemble(
+                latestLog, previousLog, engine, settings, null, Redactor.forThisMachine(List.of()));
         Path file = write(report.text(), outDir, ProblemReport.fileName(LocalDateTime.now()));
         if (file == null) {
             out.println("Could not write the problem report to " + outDir + " or the temp folder.");
