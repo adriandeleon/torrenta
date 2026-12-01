@@ -111,4 +111,19 @@ class RepositoryDocsTest {
             assertTrue(agents.contains("\n@docs/" + guide + ".md\n"), guide);
         assertTrue(read("CLAUDE.md").lines().count() <= 10);
     }
+
+    /** REPO-11: every script is Java the JDK runs as it is, or sh/bash. */
+    @Test
+    void everyScriptIsJavaOrShell() throws IOException {
+        Pattern other = Pattern.compile(".*\\.(py|js|mjs|cjs|ts|rb|pl|ps1|bat|cmd|groovy|kts|lua|php)$");
+        Pattern shebang = Pattern.compile("^#! *(/usr)?/bin/(env +(-S +)?)?((ba|da)?sh|java)( |$).*");
+        try (Stream<Path> files = Files.walk(Path.of("scripts"))) {
+            for (Path f : files.filter(Files::isRegularFile).toList()) {
+                assertTrue(!other.matcher(f.toString()).matches(), f + " is not Java or shell");
+                List<String> lines = Files.readAllLines(f, StandardCharsets.ISO_8859_1);
+                if (!lines.isEmpty() && lines.getFirst().startsWith("#!"))
+                    assertTrue(shebang.matcher(lines.getFirst()).matches(), f + ": " + lines.getFirst());
+            }
+        }
+    }
 }

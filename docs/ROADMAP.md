@@ -528,8 +528,9 @@ so the order is extract, then serve.
    (the speed mode and global limits, `app/setPreferences` through `Preferences`, `log/main` from
    `session.SessionLog`), `Session.applySettings`. Item 5 is done.
 6. **Compatibility** (done, `docs/webapi.md`): `QbittorrentContractTest` against a real qBittorrent
-   5.1.0's answers recorded by `scripts/webapi-record.py` (no qBittorrent needed to run it; the
-   recordings found differences, every one fixed, and `scripts/webapi-compare.py` then found none
+   5.1.0's answers recorded by `scripts/webapi-record.py`, since ported to `scripts/webapi/Record.java`
+   (no qBittorrent needed to run it; the recordings found differences, every one fixed, and the
+   comparer, now `Compare.java`, then found none
    against a live headless Torrenta); Sonarr 4.0 and Radarr 6.4 through grab, import and removal
    after seeding. Planned as: contract tests from a real qBittorrent 5.0's recorded answers;
    `QbittorrentContractTest`, `@EnabledIf` `qbittorrent-nox` is on the PATH as

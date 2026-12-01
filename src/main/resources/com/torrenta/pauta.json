@@ -73,14 +73,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "REPO-11",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/repository/#repo-11",
-      "kind": "pending",
-      "reason": "A few helper scripts are still written in Python rather than Java.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DOCS-01",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/documentation/#docs-01",
