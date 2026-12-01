@@ -6,7 +6,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * The platform's notifier, chosen by {@code os.name}. Each is a short program run with the title
@@ -40,14 +39,15 @@ public final class Notifiers {
 
     /** The notifier for this machine. */
     public static Notifier forPlatform() {
-        return forPlatform(System.getProperty("os.name", ""));
+        return forPlatform(com.torrenta.Os.name());
     }
 
     /** The notifier for an {@code os.name}; Windows and macOS have their own, the rest is Linux's. */
     public static Notifier forPlatform(String osName) {
-        String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
-        if (os.contains("win")) return new ProcessNotifier("PowerShell", (t, m) -> windowsArgv(Script.PATH, t, m));
-        if (os.contains("mac") || os.contains("darwin")) return new ProcessNotifier("osascript", Notifiers::macArgv);
+        com.torrenta.Os.Kind os = com.torrenta.Os.parse(osName);
+        if (os == com.torrenta.Os.Kind.WINDOWS)
+            return new ProcessNotifier("PowerShell", (t, m) -> windowsArgv(Script.PATH, t, m));
+        if (os == com.torrenta.Os.Kind.MAC) return new ProcessNotifier("osascript", Notifiers::macArgv);
         return new ProcessNotifier("notify-send", Notifiers::linuxArgv);
     }
 

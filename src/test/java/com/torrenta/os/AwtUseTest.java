@@ -17,7 +17,7 @@ class AwtUseTest {
         assertFalse(AwtUse.headful(false, false, false, "Mac OS X"), "the sibling applications' guard stays");
         assertTrue(AwtUse.headful(true, true, true, "Windows 11"), "the AWT tray");
         assertFalse(AwtUse.headful(false, true, true, "Windows 11"), "no badge, registry handlers: no AWT");
-        assertTrue(AwtUse.headful(true, false, false, null), "an unknown platform is not Linux");
+        assertFalse(AwtUse.headful(true, false, false, null), "an unknown platform runs as Linux (Os.parse)");
     }
 
     /** Nothing AWT touches the toolkit under the guard; the reason is said, never thrown. */

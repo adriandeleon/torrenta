@@ -3,7 +3,6 @@ package com.torrenta.os;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -36,11 +35,11 @@ public final class SystemConditions {
             Conditions c = Conditions.parse(fixed);
             return () -> c;
         }
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        com.torrenta.Os.Kind os = com.torrenta.Os.kind();
         try {
-            if (os.contains("linux")) return new Linux();
-            if (os.contains("mac")) return new Mac();
-            if (os.contains("win")) return new Windows();
+            if (os == com.torrenta.Os.Kind.LINUX) return new Linux();
+            if (os == com.torrenta.Os.Kind.MAC) return new Mac();
+            if (os == com.torrenta.Os.Kind.WINDOWS) return new Windows();
         } catch (Exception | LinkageError e) {
             LOG.log(Level.INFO, "Battery and network cost cannot be read here: " + e.getMessage(), e);
         }

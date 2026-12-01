@@ -76,10 +76,11 @@ public final class Handlers {
     private Handlers() {}
 
     public static Platform platform(String osName) {
-        String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
-        if (os.contains("win")) return Platform.WINDOWS;
-        if (os.contains("mac") || os.contains("darwin")) return Platform.MAC;
-        return Platform.LINUX;
+        return switch (com.torrenta.Os.parse(osName)) {
+            case WINDOWS -> Platform.WINDOWS;
+            case MAC -> Platform.MAC;
+            case LINUX -> Platform.LINUX;
+        };
     }
 
     // ---- Linux ----------------------------------------------------------------------------------
@@ -281,12 +282,12 @@ public final class Handlers {
     }
 
     private static java.io.File nullDevice() {
-        return new java.io.File(platform(System.getProperty("os.name", "")) == Platform.WINDOWS ? "NUL" : "/dev/null");
+        return com.torrenta.Os.nullDevice();
     }
 
     /** This machine's registration, run now; everything resolved from the environment. */
     public static Outcome applyHere(boolean on) {
-        Platform platform = platform(System.getProperty("os.name", ""));
+        Platform platform = platform(com.torrenta.Os.name());
         Optional<String> desktopId = platform == Platform.LINUX
                 ? desktopId(applicationDirs(System.getenv(), System.getProperty("user.home", "")))
                 : Optional.empty();

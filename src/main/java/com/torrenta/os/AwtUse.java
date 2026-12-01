@@ -1,7 +1,5 @@
 package com.torrenta.os;
 
-import java.util.Locale;
-
 /**
  * Whether AWT must be headful for what the settings ask: the AWT tray (Windows, macOS), the dock
  * badge and the open-file handlers (macOS). Pure: {@code App.main} decides {@code java.awt.headless}
@@ -14,10 +12,9 @@ public final class AwtUse {
     private AwtUse() {}
 
     public static boolean headful(boolean tray, boolean badge, boolean handler, String osName) {
-        String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
-        if (os.contains("linux")) return false;
-        boolean mac = os.contains("mac") || os.contains("darwin");
-        if (mac) return tray || badge || handler;
+        com.torrenta.Os.Kind os = com.torrenta.Os.parse(osName);
+        if (os == com.torrenta.Os.Kind.LINUX) return false;
+        if (os == com.torrenta.Os.Kind.MAC) return tray || badge || handler;
         // Windows: the tray is AWT's; the badge is skipped there and the handlers are the registry's.
         return tray;
     }

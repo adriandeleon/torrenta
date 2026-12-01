@@ -6,7 +6,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
 
 import com.torrenta.AppInfo;
 import org.jspecify.annotations.Nullable;
@@ -50,7 +49,7 @@ public final class ReportCommand {
                 + (inline ? " (the report is already filled in)" : " and attach the file") + ":");
         out.println("  " + url);
         if (open) {
-            String os = System.getProperty("os.name", "");
+            String os = com.torrenta.Os.name();
             start(openUrlArgv(os, url));
             start(revealArgv(os, file));
         }
@@ -84,17 +83,17 @@ public final class ReportCommand {
      * read the {@code &} between query parameters as a command separator.
      */
     static List<String> openUrlArgv(String osName, String url) {
-        String os = osName.toLowerCase(Locale.ROOT);
-        if (os.contains("win")) return List.of("rundll32", "url.dll,FileProtocolHandler", url);
-        if (os.contains("mac")) return List.of("open", url);
+        com.torrenta.Os.Kind os = com.torrenta.Os.parse(osName);
+        if (os == com.torrenta.Os.Kind.WINDOWS) return List.of("rundll32", "url.dll,FileProtocolHandler", url);
+        if (os == com.torrenta.Os.Kind.MAC) return List.of("open", url);
         return List.of("xdg-open", url);
     }
 
     /** The file manager showing {@code file}: selected where the platform can, its folder otherwise. */
     static List<String> revealArgv(String osName, Path file) {
-        String os = osName.toLowerCase(Locale.ROOT);
-        if (os.contains("win")) return List.of("explorer", "/select," + file);
-        if (os.contains("mac")) return List.of("open", "-R", file.toString());
+        com.torrenta.Os.Kind os = com.torrenta.Os.parse(osName);
+        if (os == com.torrenta.Os.Kind.WINDOWS) return List.of("explorer", "/select," + file);
+        if (os == com.torrenta.Os.Kind.MAC) return List.of("open", "-R", file.toString());
         Path folder = file.toAbsolutePath().getParent();
         return List.of("xdg-open", String.valueOf(folder == null ? file : folder));
     }

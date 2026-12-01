@@ -111,8 +111,7 @@ public final class App extends Application {
         Startup.secrets(configDir);
         Settings early = new Settings(configDir.resolve(Settings.FILE_NAME));
         early.load();
-        boolean headful =
-                AwtUse.headful(early.tray(), early.osBadge(), early.osHandler(), System.getProperty("os.name"));
+        boolean headful = AwtUse.headful(early.tray(), early.osBadge(), early.osHandler(), Os.name());
         System.setProperty("java.awt.headless", String.valueOf(!headful));
         launch(args);
     }

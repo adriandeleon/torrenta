@@ -63,8 +63,7 @@ public final class ProblemReport {
                 + ")");
         String fx = System.getProperty("javafx.runtime.version");
         if (fx != null && !fx.isBlank()) lines.add("JavaFX: " + fx);
-        lines.add("OS: " + System.getProperty("os.name", "?") + " " + System.getProperty("os.version", "?") + " ("
-                + System.getProperty("os.arch", "?") + ")");
+        lines.add("OS: " + com.torrenta.Os.description());
         lines.add("Locale: " + Locale.getDefault().toLanguageTag());
         lines.add("Install: " + installKind(System.getProperty("jpackage.app-path"), AppInfo.isSnapshot()));
         return String.join("\n", lines);

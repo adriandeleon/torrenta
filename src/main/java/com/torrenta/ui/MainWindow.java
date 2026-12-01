@@ -537,7 +537,7 @@ public final class MainWindow {
         stage.setTitle(AppInfo.NAME);
         // Before anything else touches the stage: initStyle throws once a stage has been shown, and
         // the setting is read here, once, which is why it applies on restart.
-        if (ExtendedWindow.enabled(settings.extendedWindow(), System.getProperty("os.name"))) {
+        if (ExtendedWindow.enabled(settings.extendedWindow(), com.torrenta.Os.name())) {
             try {
                 stage.initStyle(StageStyle.EXTENDED);
             } catch (RuntimeException e) {
@@ -708,7 +708,7 @@ public final class MainWindow {
         // is open. Conditional on a tray having actually appeared, not on the preference alone:
         // hiding a window that leaves no icon behind is how a program becomes unreachable.
         // macOS's own Quit would arrive below as a close request and hide to the tray.
-        if (Handlers.platform(System.getProperty("os.name", "")) == Handlers.Platform.MAC) {
+        if (com.torrenta.Os.isMac()) {
             LOG.info("macOS quit handler: " + MacQuit.install(this::quit));
             // About and Settings in the application menu, where a Mac keeps them (ABOUT-01, WIN-15).
             LOG.info("macOS application menu: "
@@ -832,7 +832,7 @@ public final class MainWindow {
     private void installBadge() {
         if (!settings.osBadge() || badge != null) return;
         Thread.ofPlatform().daemon().name("badge-init").start(() -> {
-            String os = System.getProperty("os.name", "");
+            String os = com.torrenta.Os.name();
             Badges.Attempt attempt = Badges.create(os, Handlers.desktopIdHere());
             Platform.runLater(() -> {
                 if (attempt.badge().isEmpty()) {
@@ -886,7 +886,7 @@ public final class MainWindow {
      * thread: initialising AWT there, on macOS, is the AppKit contention the headless guard is for.
      */
     private void installOpenHandlers() {
-        if (Handlers.platform(System.getProperty("os.name", "")) != Handlers.Platform.MAC) {
+        if (!com.torrenta.Os.isMac()) {
             openHandlers = "none (not macOS)";
             return;
         }
@@ -1358,6 +1358,11 @@ public final class MainWindow {
      * The open menu's items for the capture hook, top to bottom: the text, {@code [icon]} when
      * one is set, {@code ---} for a separator, {@code >} before a submenu.
      */
+    /** The Settings window's rows, every page's, while it shows: the test's. */
+    String settingsRowsForTest() {
+        return settingsWindow.isShowing() ? String.valueOf(settingsWindow.visibleRowsForCapture()) : "";
+    }
+
     /** The Settings window's query and page while it shows, else empty: the test's. */
     String settingsStateForTest() {
         return settingsWindow.isShowing() ? settingsWindow.searchStateForCapture() : "";
@@ -2619,7 +2624,7 @@ public final class MainWindow {
         Path home = Path.of(System.getProperty("user.home"));
         List<Path> found = importFolderForCapture != null
                 ? List.of()
-                : ImportText.found(System.getProperty("os.name"), home, System.getenv());
+                : ImportText.found(com.torrenta.Os.name(), home, System.getenv());
         ImportDialog dialog = new ImportDialog(stage, found, folder -> loadImport(folder, home));
         if (importFolderForCapture != null) {
             dialog.showFolder(importFolderForCapture);
@@ -4977,6 +4982,22 @@ public final class MainWindow {
         return SimpleMode.keeps(id, simpleOn.get()) || baseCommands.stream().noneMatch(c -> c.id().equals(id));
     }
 
+    /** Every row of the menu bar as "Menu > Row", submenus' rows under theirs, separators left out: the test's. */
+    List<String> menuRowsForTest() {
+        List<String> rows = new ArrayList<>();
+        for (Menu menu : menuBar.getMenus()) addRows(rows, menu.getText(), menu.getItems());
+        return rows;
+    }
+
+    private static void addRows(List<String> rows, String path, List<MenuItem> items) {
+        for (MenuItem item : items) {
+            if (item instanceof SeparatorMenuItem) continue;
+            String here = path + " > " + item.getText();
+            rows.add(here);
+            if (item instanceof Menu sub) addRows(rows, here, sub.getItems());
+        }
+    }
+
     /** Every registered command's id, in the registry's order: the test's. */
     List<String> commandIds() {
         return commands.stream().map(Command::id).toList();
@@ -6187,7 +6208,7 @@ public final class MainWindow {
      * buttons follow the theme through {@link Theme#apply()}.)
      */
     private void applyWindowStyle() {
-        boolean wanted = ExtendedWindow.enabled(settings.extendedWindow(), System.getProperty("os.name"));
+        boolean wanted = ExtendedWindow.enabled(settings.extendedWindow(), com.torrenta.Os.name());
         if (ExtendedWindow.restartNeeded(wanted, stage.getStyle() == StageStyle.EXTENDED)) {
             setStatus(tr("status.restartWindowStyle"));
         }
@@ -7053,13 +7074,13 @@ public final class MainWindow {
         return now;
     }
 
-    /** A folder as the welcome and the status bar write it: {@code ~} under home, off Windows. */
+    /**
+     * A folder as the welcome and the status bar write it: {@code ~} under home, on every OS alike
+     * (OS-04), as the config folder is {@code ~/.torrenta} on all three.
+     */
     private static String folderText(Path dir) {
         String home = System.getProperty("user.home");
-        boolean tilde = !System.getProperty("os.name", "")
-                .toLowerCase(java.util.Locale.ROOT)
-                .startsWith("windows");
-        return WelcomeText.folder(dir, home == null ? null : Path.of(home), tilde);
+        return WelcomeText.folder(dir, home == null ? null : Path.of(home), true);
     }
 
     /** FX thread. The session's rates and their last minute, from the history the poll fills. */

@@ -1,7 +1,5 @@
 package com.torrenta.ui;
 
-import java.util.Locale;
-
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HeaderBar;
@@ -42,9 +40,8 @@ public final class ExtendedWindow {
      * window is decorated, and the failure mode of guessing wrong is a window that will not open.
      */
     public static boolean supportedOn(String osName) {
-        String os = osName == null ? "" : osName.toLowerCase(Locale.ROOT);
-        if (os.contains("mac") || os.contains("darwin")) return false;
-        return os.contains("win") || os.contains("linux") || os.contains("bsd") || os.contains("unix");
+        // macOS keeps its menu in the system bar; Windows and Linux (and what runs as Linux) draw it.
+        return com.torrenta.Os.parse(osName) != com.torrenta.Os.Kind.MAC;
     }
 
     /** Whether a window built now should be extended: the user asked for it and the OS allows it. */

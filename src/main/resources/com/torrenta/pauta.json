@@ -1,38 +1,6 @@
 {
   "exceptions": [
     {
-      "rule": "OS-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/same-on-every-os/#os-01",
-      "kind": "pending",
-      "reason": "A few commands and settings are still added only on some operating systems instead of being shown disabled with a reason.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "OS-02",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/same-on-every-os/#os-02",
-      "kind": "pending",
-      "reason": "Which operating system the app runs on is still worked out in several places rather than one.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "OS-03",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/same-on-every-os/#os-03",
-      "kind": "pending",
-      "reason": "The tests cannot yet pretend to run on another operating system.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "OS-04",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/same-on-every-os/#os-04",
-      "kind": "pending",
-      "reason": "A few behaviours and layouts still differ between operating systems.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PAUTA-13",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/conformance/#pauta-13",

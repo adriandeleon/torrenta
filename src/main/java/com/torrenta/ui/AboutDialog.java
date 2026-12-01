@@ -323,13 +323,7 @@ public final class AboutDialog {
         sb.append("JavaFX: ")
                 .append(System.getProperty("javafx.runtime.version", "?"))
                 .append('\n');
-        sb.append("OS: ")
-                .append(System.getProperty("os.name", "?"))
-                .append(' ')
-                .append(System.getProperty("os.version", "?"))
-                .append(" (")
-                .append(System.getProperty("os.arch", "?"))
-                .append(")\n");
+        sb.append("OS: ").append(com.torrenta.Os.description()).append('\n');
         if (settingsFile != null && settingsFile.getParent() != null) {
             sb.append("Config: ").append(settingsFile.getParent());
         }
