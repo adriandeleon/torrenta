@@ -8,6 +8,8 @@ anything user-visible.
 
 ### Added
 
+- **Export in the Debug Log.** The Debug Log window can save what it holds to a file of your
+  choosing, `torrenta-debug-<date>.log` by default.
 - **The theme can follow the system.** Settings → General → Theme → Follow the system uses
   Editora's light or dark theme as the desktop is, and switches when the desktop does.
 - **The Help menu has the documentation and the keys.** Help → Documentation opens the guides on
@@ -51,6 +53,10 @@ anything user-visible.
 
 ### Changed
 
+- **A problem report carries a summary of your settings**, redacted with the logs, without
+  passwords, tokens or keys, so whoever reads the issue knows how Torrenta was set up.
+- **The update check waits for the window.** The daily automatic check now starts five seconds
+  after the window is first drawn, and once a run however many windows open.
 - **Every config file carries a schema version.** The settings, statistics, categories, tags,
   engine profiles, watch folders, search providers, RSS feeds, rules and articles, downloads from
   links and each torrent's sidecars now say which version of their format they are, and a file

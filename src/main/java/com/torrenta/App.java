@@ -67,6 +67,7 @@ public final class App extends Application {
                     com.torrenta.ui.DebugLog.fileIn(configDir),
                     com.torrenta.ui.DebugLog.previousIn(configDir),
                     engine,
+                    settings.entries(),
                     Path.of(""),
                     true,
                     System.out));

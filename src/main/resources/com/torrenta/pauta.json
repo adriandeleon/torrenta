@@ -457,14 +457,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "TBAR-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-01",
-      "kind": "pending",
-      "reason": "Some icon-only buttons have no name for a screen reader.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "TBAR-14",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-14",
@@ -686,30 +678,6 @@
       "url": "https://pauta-project.dev/6.2.0/settings/#set-20",
       "kind": "pending",
       "reason": "Settings Sync takes no backup before it overwrites a value changed on both sides.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DIAG-03",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/diagnostics/#diag-03",
-      "kind": "pending",
-      "reason": "The Debug Log window lacks some of its buttons.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DIAG-05",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/diagnostics/#diag-05",
-      "kind": "pending",
-      "reason": "The update check does not yet follow every family rule.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DIAG-06",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/diagnostics/#diag-06",
-      "kind": "pending",
-      "reason": "Report a Problem does not yet gather everything a report needs.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

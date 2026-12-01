@@ -122,7 +122,6 @@ import com.torrenta.sync.SyncLabels;
 import com.torrenta.tray.TorrentaTray;
 import com.torrenta.tray.Trays;
 import com.torrenta.update.ReleaseInfo;
-import com.torrenta.update.UpdateCheck;
 import com.torrenta.update.UpdateService;
 import com.torrenta.webapi.SessionBackend;
 import com.torrenta.webapi.WebApiConfig;
@@ -751,6 +750,7 @@ public final class MainWindow {
             stage.show();
             table.requestFocus();
         }
+        checkForUpdatesAfterFirstFrame();
         installTray();
         installBadge();
         installOpenHandlers();
@@ -2102,7 +2102,6 @@ public final class MainWindow {
         applyTitle();
         engineUp.countDown();
         setStatus(engineDescription);
-        maybeCheckForUpdates();
     }
 
     // ---- watch folders --------------------------------------------------------------------------
@@ -2303,11 +2302,28 @@ public final class MainWindow {
 
     // ---- updates --------------------------------------------------------------------------------
 
-    /** After startup, at most once a day, and only if the setting allows; says nothing on failure. */
+    /**
+     * The automatic check: {@link UpdateStart#AFTER_FIRST_FRAME} after the first frame (DIAG-05),
+     * then once a process, at most once a day, and only if the setting allows; says nothing on
+     * failure. FX thread.
+     */
+    private void checkForUpdatesAfterFirstFrame() {
+        Scene scene = stage.getScene();
+        Runnable[] firstFrame = new Runnable[1];
+        // Once, after the first pulse that lays the window out: its first frame.
+        firstFrame[0] = () -> {
+            scene.removePostLayoutPulseListener(firstFrame[0]);
+            javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(
+                    javafx.util.Duration.millis(UpdateStart.AFTER_FIRST_FRAME.toMillis()));
+            wait.setOnFinished(e -> maybeCheckForUpdates());
+            wait.play();
+        };
+        scene.addPostLayoutPulseListener(firstFrame[0]);
+    }
+
     private void maybeCheckForUpdates() {
-        if (!settings.updateCheck()) return;
         long now = System.currentTimeMillis();
-        if (!UpdateCheck.isDue(settings.lastUpdateCheck(), now, UpdateCheck.DEFAULT_INTERVAL_MS)) return;
+        if (!UpdateStart.due(settings.updateCheck(), settings.lastUpdateCheck(), now)) return;
         settings.setLastUpdateCheck(now);
         settings.saveLater();
         startUpdateCheck(outcome -> onUpdateOutcome(outcome, false));
@@ -7183,6 +7199,7 @@ public final class MainWindow {
                             DebugLog.fileIn(configDir),
                             DebugLog.previousIn(configDir),
                             reportEngine,
+                            settings.entries(),
                             DebugLog.text(),
                             Redactor.forThisMachine(reportNames)),
                     opener);

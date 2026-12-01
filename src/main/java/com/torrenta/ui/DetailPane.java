@@ -709,7 +709,7 @@ final class DetailPane extends VBox {
         reannounceButton.getStyleClass().add("action-reannounce");
         openButton.getStyleClass().add("action-open");
         moreButton.getStyleClass().add("detail-more");
-        moreButton.setTooltip(new javafx.scene.control.Tooltip(tr("detail.action.more")));
+        Icons.name(moreButton, tr("detail.action.more"));
         pauseButton.setOnAction(e -> runCommand("torrent.pauseResume"));
         reannounceButton.setOnAction(e -> runCommand("torrent.reannounce"));
         openButton.setOnAction(e -> runCommand("torrent.openFolder"));

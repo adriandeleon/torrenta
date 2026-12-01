@@ -569,6 +569,13 @@ public final class Settings {
         onSaved = listener;
     }
 
+    /** Every entry as it stands, sorted: the problem report's summary reads it (DIAG-06). */
+    public Map<String, String> entries() {
+        Map<String, String> out = new java.util.TreeMap<>();
+        for (String name : properties.stringPropertyNames()) out.put(name, properties.getProperty(name, ""));
+        return out;
+    }
+
     /** The entries that travel between machines, sorted. */
     public Map<String, String> syncedEntries() {
         return com.torrenta.sync.SyncKeys.synced(properties);
