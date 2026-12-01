@@ -578,6 +578,8 @@ public final class LibtorrentEngine implements Engine {
                 try {
                     TorrentLabels l = TorrentLabels.decode(bytes);
                     if (!l.isEmpty()) labels.put(id, l);
+                } catch (com.torrenta.store.ConfigSchema.NewerThanThisBuild e) {
+                    store.keepNewer(id, TorrentStore.LABELS_SUFFIX, e.version());
                 } catch (IOException e) {
                     LOG.warning("Labels for " + id + " are unreadable (" + e.getMessage() + "); skipped");
                 }
@@ -596,6 +598,8 @@ public final class LibtorrentEngine implements Engine {
                     if (!owed.isEmpty()) storage.put(id, owed);
                     // Added to stop once its file list is in, and restarted before it came.
                     if (owed.stopOnMetadata()) stopAfterMetadata.add(id);
+                } catch (com.torrenta.store.ConfigSchema.NewerThanThisBuild e) {
+                    store.keepNewer(id, TorrentStore.STORAGE_SUFFIX, e.version());
                 } catch (IOException e) {
                     LOG.warning("Storage record for " + id + " is unreadable (" + e.getMessage() + "); skipped");
                 }

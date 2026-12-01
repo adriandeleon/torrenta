@@ -66,7 +66,10 @@ class TorrentStorageTest {
     void encodeDecodeRoundTrip() throws IOException {
         TorrentStorage owed = new TorrentStorage("/data/iso", true, Set.of(3, 0));
         String json = new String(owed.encode(), StandardCharsets.UTF_8);
-        assertEquals("{\"destination\":\"/data/iso\",\"partSuffix\":true,\"suffixed\":[0,3]}", json, "indices sorted");
+        assertEquals(
+                "{\"schema\":1,\"destination\":\"/data/iso\",\"partSuffix\":true,\"suffixed\":[0,3]}",
+                json,
+                "indices sorted");
         assertEquals(owed, TorrentStorage.decode(owed.encode()));
         assertEquals(TorrentStorage.NONE, TorrentStorage.decode(TorrentStorage.NONE.encode()));
     }

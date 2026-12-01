@@ -31,6 +31,11 @@ public final class ConfigBackup {
      * caller is a load that must not stop the start.
      */
     public static void keepCorrupt(Path file, Exception why) {
+        // Not corrupt, newer: kept under the version that wrote it (SET-10).
+        if (why instanceof ConfigSchema.NewerThanThisBuild newer) {
+            ConfigSchema.keepNewer(file, newer.version());
+            return;
+        }
         Path backup = backupOf(file);
         try {
             Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);

@@ -98,11 +98,15 @@ public record TorrentLabels(
         return List.copyOf(out);
     }
 
+    /** The sidecar's schema (SET-09): 1 added the {@code schema} field, which older readers skip. */
+    public static final int SCHEMA_VERSION = 1;
+
     /** {@code {"category":"…","tags":["…"]}}, with {@code "name":"…"} when it was renamed. */
     public byte[] encode() {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (JsonGenerator g = JSON.createGenerator(out)) {
             g.writeStartObject();
+            g.writeNumberField(com.torrenta.store.ConfigSchema.FIELD, SCHEMA_VERSION);
             g.writeStringField("category", category);
             g.writeArrayFieldStart("tags");
             for (String tag : tags) g.writeString(tag);
@@ -133,7 +137,11 @@ public record TorrentLabels(
             while (p.nextToken() == JsonToken.FIELD_NAME) {
                 String field = p.currentName();
                 JsonToken value = p.nextToken();
-                if (field.equals("category") && value == JsonToken.VALUE_STRING) {
+                if (field.equals(com.torrenta.store.ConfigSchema.FIELD)
+                        && value == JsonToken.VALUE_NUMBER_INT
+                        && p.getIntValue() > SCHEMA_VERSION) {
+                    throw new com.torrenta.store.ConfigSchema.NewerThanThisBuild(p.getIntValue(), SCHEMA_VERSION);
+                } else if (field.equals("category") && value == JsonToken.VALUE_STRING) {
                     category = p.getText();
                 } else if (field.equals("name") && value == JsonToken.VALUE_STRING) {
                     name = p.getText();

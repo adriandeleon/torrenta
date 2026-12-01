@@ -41,13 +41,13 @@ class SearchProviderStoreTest {
                         + "\"url\":\"http://nas:9117/api/v2.0/indexers/all/results/torznab/api\","
                         + "\"enabled\":false,\"categories\":-1}\n"
                         + "]\n",
-                Files.readString(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
+                ListFiles.items(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
         try (var files = Files.list(dir.resolve("cfg"))) {
             assertTrue(files.noneMatch(p -> p.toString().endsWith(".part")), "written atomically");
         }
 
         again.set(List.of());
-        assertEquals("[]\n", Files.readString(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
+        assertEquals("[]\n", ListFiles.items(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
         assertEquals(
                 "",
                 Secrets.of(dir.resolve("cfg")).get(Secrets.torznab("http://localhost:9696/1/api")),

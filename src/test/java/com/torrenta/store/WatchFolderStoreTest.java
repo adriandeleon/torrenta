@@ -38,13 +38,13 @@ class WatchFolderStoreTest {
                         + "  {\"folder\":\"/drop\",\"afterAdd\":\"rename\",\"saveTo\":\"watch_folder\",\"savePath\":\"\","
                         + "\"category\":\"\",\"startPaused\":false}\n"
                         + "]\n",
-                Files.readString(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
+                ListFiles.items(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
         try (var files = Files.list(dir.resolve("cfg"))) {
             assertTrue(files.noneMatch(p -> p.toString().endsWith(".part")), "written atomically");
         }
 
         again.set(List.of());
-        assertEquals("[]\n", Files.readString(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
+        assertEquals("[]\n", ListFiles.items(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
     }
 
     @Test

@@ -51,6 +51,15 @@ anything user-visible.
 
 ### Changed
 
+- **Every config file carries a schema version.** The settings, statistics, categories, tags,
+  engine profiles, watch folders, search providers, RSS feeds, rules and articles, downloads from
+  links and each torrent's sidecars now say which version of their format they are, and a file
+  written by a newer Torrenta is kept beside itself as `<name>.v<N>.bak` while the defaults load,
+  rather than being misread. The list files (`categories.json`, `tags.json`, `profiles.json`,
+  `watch-folders.json`, `search-providers.json`, `downloads.json`, the RSS `feeds.json` and
+  `rules.json`) are now `{"schema": 1, "items": [...]}`, so a Torrenta from before this one cannot
+  read them: going back to an older version starts those lists empty, with the files kept as
+  `.corrupt.bak`.
 - **The same window on every system.** The "on a metered network" speed rule is now shown on macOS
   too, disabled with the reason (macOS does not say whether a network is metered), and Windows
   writes a folder under your home as `~\Downloads`, as macOS and Linux write `~/Downloads`.

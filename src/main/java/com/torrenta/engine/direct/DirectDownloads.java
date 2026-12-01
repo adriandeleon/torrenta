@@ -55,6 +55,12 @@ public final class DirectDownloads {
 
     public static final String FILE = "downloads.json";
 
+    /** {@value #FILE}'s schema (SET-09): 1 added the version, around the same list. */
+    public static final int SCHEMA_VERSION = 1;
+
+    static final List<java.util.function.UnaryOperator<String>> MIGRATIONS =
+            List.of(com.torrenta.store.ConfigSchema.ADDED_A_FIELD);
+
     /** Where the headers and error output of each run go, under the config folder. */
     static final String RUNS = "downloads";
 
@@ -139,8 +145,11 @@ public final class DirectDownloads {
         Path file = configDir.resolve(FILE);
         if (Files.isRegularFile(file)) {
             try {
-                for (DirectDownload d : DirectDownload.parse(Files.readString(file))) downloads.put(d.id(), d);
+                for (DirectDownload d :
+                        DirectDownload.parse(com.torrenta.store.ConfigSchema.readList(file, MIGRATIONS)))
+                    downloads.put(d.id(), d);
             } catch (IOException | RuntimeException e) {
+                com.torrenta.store.ConfigBackup.keepCorrupt(file, e);
                 LOG.log(Level.WARNING, "Could not read " + file + "; no downloads from links", e);
             }
         }
@@ -780,7 +789,10 @@ public final class DirectDownloads {
             Files.createDirectories(configDir);
             Path tmp = Files.createTempFile(configDir, FILE, ".part");
             try {
-                Files.writeString(tmp, DirectDownload.format(downloads.values()));
+                Files.writeString(
+                        tmp,
+                        com.torrenta.store.ConfigSchema.wrapList(
+                                SCHEMA_VERSION, DirectDownload.format(downloads.values())));
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } finally {
                 Files.deleteIfExists(tmp);
