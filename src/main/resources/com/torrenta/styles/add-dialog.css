@@ -64,7 +64,7 @@
 }
 
 .add-fetch-failed {
-    -fx-text-fill: -color-warning-fg;
+    -fx-text-fill: -state-warning;
 }
 
 .disk-bar {
@@ -82,7 +82,7 @@
 }
 
 .disk-torrent:over {
-    -fx-background-color: -color-danger-emphasis;
+    -fx-background-color: -state-error-line;
 }
 
 .key-hint {
@@ -108,10 +108,10 @@
     -fx-background-color: -color-fg-subtle;
 }
 
-.swarm-dot.swarm-healthy { -fx-background-color: -color-success-fg; }
-.swarm-dot.swarm-thin { -fx-background-color: -color-warning-fg; }
-.swarm-dot.swarm-incomplete { -fx-background-color: -color-warning-fg; }
-.swarm-dot.swarm-dead { -fx-background-color: -color-danger-fg; }
+.swarm-dot.swarm-healthy { -fx-background-color: -state-success; }
+.swarm-dot.swarm-thin { -fx-background-color: -state-warning; }
+.swarm-dot.swarm-incomplete { -fx-background-color: -state-warning; }
+.swarm-dot.swarm-dead { -fx-background-color: -state-error; }
 
 .swarm-text {
     -fx-text-fill: -color-fg-muted;

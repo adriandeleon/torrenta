@@ -26,6 +26,14 @@ How code is written here, carried from Termina and Editora.
   set with matching placeholders. In a choice limb that carries a `{0}` an apostrophe needs four
   quotes (`''''`), in one without a brace two; a new key goes into all six files.
 
+## Stylesheets
+
+- **A state colour is a token** (ICON-07): `-state-error`, `-state-warning`, `-state-success` and their
+  `-line`, `-muted`, `-subtle` grounds are declared once in app.css's `.root`, from the theme's role;
+  a rule (or a `setStyle`) colours an error, a warning or a success with the token, never with
+  `-color-danger-*`, `-color-warning-*` or `-color-success-*`, and a `ladder()` lives only in a
+  token. `StyleContrastTest` holds it.
+
 ## Null annotations (JSpecify, checked by NullAway; Editora's)
 
 - **Every package is `@NullMarked`** in its `package-info.java`, and NullAway (an Error Prone plugin,

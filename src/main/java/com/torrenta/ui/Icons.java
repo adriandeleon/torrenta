@@ -163,6 +163,11 @@ final class Icons {
             case "tool.sidebar", "view.focusSidebar" -> sidebar();
             case "tool.detail" -> detailPane();
             case "view.toggleSimple" -> simpleMode();
+            case "view.density.comfortable" -> rowsComfortable();
+            case "view.density.compact" -> rowsCompact();
+            case "palette.show" -> palette();
+            case "help.downloadUpdate" -> download();
+            case "help.skipUpdate" -> skip();
             default -> null;
         };
     }

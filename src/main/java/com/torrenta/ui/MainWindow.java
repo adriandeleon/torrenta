@@ -333,9 +333,9 @@ public final class MainWindow {
     /** Built on first open (PERF-14): {@link #settingsWindow()}; {@link #settingsShowing()} builds nothing. */
     private @Nullable SettingsWindow settingsWindowBuilt;
 
-    private final MenuItem downloadUpdateItem = new MenuItem();
+    private MenuItem downloadUpdateItem;
     private MenuBar menuBar;
-    private final MenuItem skipUpdateItem = new MenuItem();
+    private MenuItem skipUpdateItem;
     private final Label updateBadge = new Label();
     private final Label altSpeedToggle = new Label();
     /** View → Alternative Speed Limits, checked while they are in force. */
@@ -2533,8 +2533,6 @@ public final class MainWindow {
         if (!outcome.available() || latest == null) return;
         if (!manual && latest.version().equals(settings.dismissedUpdate())) return;
         availableUpdate = latest;
-        downloadUpdateItem.setText(tr("menu.help.downloadUpdate", AppInfo.NAME, availableUpdate.version()));
-        skipUpdateItem.setText(tr("menu.help.skipVersion", availableUpdate.version()));
         downloadUpdateItem.setVisible(true);
         skipUpdateItem.setVisible(true);
         updateOffered.set(true);
@@ -5120,13 +5118,13 @@ public final class MainWindow {
                 new Command("help.reportProblem", tr("command.reportProblem"), null, always, this::showReportProblem),
                 new Command(
                         "view.toggleToolbar",
-                        tr("command.toggleToolbar"),
+                        tr("menu.view.toolbar"),
                         null,
                         always,
                         () -> toolbar.setVisible(!toolbar.isVisible())),
                 new Command(
                         "tool.sidebar",
-                        tr("command.toggleSidebar"),
+                        tr("menu.view.sidebar"),
                         Chords.of("tool.sidebar"),
                         always,
                         () -> setSidebarVisible(!sidebar.isVisible())),
@@ -5136,15 +5134,20 @@ public final class MainWindow {
                         Chords.of("view.focusSidebar"),
                         always,
                         this::focusSidebar),
-                new Command("view.sidebarSide", tr("command.sidebarSide"), null, always, this::switchSidebarSide),
+                new Command("view.sidebarSide", tr("menu.view.sidebarRight"), null, always, this::switchSidebarSide),
                 new Command(
-                        "tool.detail",
-                        tr("command.toggleDetail"),
-                        Chords.of("tool.detail"),
-                        always,
-                        this::toggleDetail),
-                new Command("view.detailSide", tr("command.detailSide"), null, always, this::switchDetailSide),
-                new Command("view.toggleSimple", tr("command.toggleSimple"), null, always, this::toggleSimple)));
+                        "tool.detail", tr("menu.view.detail"), Chords.of("tool.detail"), always, this::toggleDetail),
+                new Command("view.detailSide", tr("menu.view.detailBottom"), null, always, this::switchDetailSide),
+                new Command("view.toggleSimple", tr("menu.view.simple"), null, always, this::toggleSimple)));
+        // One per density, the View menu's radio rows.
+        for (Density d : Density.values()) {
+            all.add(new Command(
+                    "view.density." + d.id(),
+                    tr("menu.view.densityRows", d.toString()),
+                    null,
+                    always,
+                    () -> chooseDensity(d)));
+        }
         // One "Show: …" per status, and Show: All, so a filter is picked without the mouse.
         all.add(new Command(
                 "filter.show.all", tr("command.showAll"), null, always, () -> chooseFilter(SidebarFilter.ALL)));
@@ -5339,6 +5342,32 @@ public final class MainWindow {
         }
     }
 
+    /**
+     * The menu bar's rows that are not a command's row with its title, as "Menu > Row": the test's
+     * (MENU-01). A submenu is a group, not a row; its rows are looked at.
+     */
+    List<String> menuBarRowsNotCommands() {
+        Map<MenuItem, String> idOf = new java.util.IdentityHashMap<>();
+        commandItems.forEach((id, items) -> items.forEach(item -> idOf.put(item, id)));
+        List<String> out = new ArrayList<>();
+        java.util.ArrayDeque<Map.Entry<String, MenuItem>> todo = new java.util.ArrayDeque<>();
+        for (Menu menu : menuBar.getMenus())
+            for (MenuItem item : menu.getItems()) todo.add(Map.entry(menu.getText(), item));
+        while (!todo.isEmpty()) {
+            var next = todo.pop();
+            MenuItem item = next.getValue();
+            String path = next.getKey() + " > " + item.getText();
+            if (item instanceof SeparatorMenuItem) continue;
+            if (item instanceof Menu sub) {
+                for (MenuItem child : sub.getItems()) todo.add(Map.entry(path, child));
+                continue;
+            }
+            String id = idOf.get(item);
+            if (id == null || !command(id).label().equals(item.getText())) out.add(path);
+        }
+        return out;
+    }
+
     /** The commands the toolbar's buttons run, the palette's among them: the test's (TBAR-08). */
     java.util.Set<String> toolbarCommandIds() {
         java.util.Set<String> ids = new java.util.TreeSet<>(commandButtons.keySet());
@@ -5449,6 +5478,24 @@ public final class MainWindow {
      * A menu item for a command, with the command's glyph beside it (see {@link Icons#forCommand}),
      * remembered so a missing capability can hide every copy of it.
      */
+    /** A check row for a toggle command: the command's title, chord and gate; the caller keeps the check. */
+    private CheckMenuItem checkItem(String id) {
+        CheckMenuItem item = new CheckMenuItem();
+        asCommandRow(item, id);
+        return item;
+    }
+
+    /** {@code item} made command {@code id}'s row, as {@link Command#menuItem} makes a plain one. */
+    private void asCommandRow(MenuItem item, String id) {
+        Command c = command(id);
+        item.setText(c.label());
+        item.setAccelerator(c.menuAccelerator());
+        item.disableProperty().bind(Bindings.not(c.enabled()));
+        item.setOnAction(e -> command(id).run().run());
+        item.setGraphic(menuIcon(Icons.forCommand(id)));
+        commandItems.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
+    }
+
     private MenuItem menuItem(String id) {
         MenuItem item = command(id).menuItem();
         item.setGraphic(menuIcon(Icons.forCommand(id)));
@@ -5635,58 +5682,36 @@ public final class MainWindow {
         torrent.getItems().addAll(menuItem("edit.undo"), new SeparatorMenuItem());
         torrent.getItems().addAll(torrentItems());
 
-        paletteItem = new MenuItem(tr("menu.view.commandPalette"));
-        paletteItem.setGraphic(menuIcon(Icons.palette()));
-        paletteItem.setAccelerator(chord("palette.show"));
-        chordItems.put("palette.show", paletteItem);
-        paletteItem.setOnAction(e -> command("palette.show").run().run());
-        CheckMenuItem toolbarItem = new CheckMenuItem(tr("menu.view.toolbar"));
-        toolbarItem.setGraphic(menuIcon(Icons.toolbar()));
-        toolbarItem.selectedProperty().bindBidirectional(toolbar.visibleProperty());
-        CheckMenuItem sidebarItem = new CheckMenuItem(tr("menu.view.sidebar"));
-        sidebarItem.setGraphic(menuIcon(Icons.sidebar()));
-        sidebarItem.setAccelerator(chord("tool.sidebar"));
-        chordItems.put("tool.sidebar", sidebarItem);
-        sidebarItem.selectedProperty().bindBidirectional(sidebar.visibleProperty());
-        sidebarRightItem = new CheckMenuItem(tr("menu.view.sidebarRight"));
+        // Every row is a command's (MENU-01): its title, its chord and its gate; a check or a radio row
+        // shows the state the window keeps, which the command changes.
+        paletteItem = menuItem("palette.show");
+        CheckMenuItem toolbarItem = checkItem("view.toggleToolbar");
+        toolbarItem.setSelected(toolbar.isVisible());
+        toolbar.visibleProperty().addListener((o, was, now) -> toolbarItem.setSelected(now));
+        CheckMenuItem sidebarItem = checkItem("tool.sidebar");
+        sidebarItem.setSelected(sidebar.isVisible());
+        sidebar.visibleProperty().addListener((o, was, now) -> sidebarItem.setSelected(now));
+        sidebarRightItem = checkItem("view.sidebarSide");
         sidebarRightItem.setSelected(SidebarPlace.of(true, settings.sidebarSide()) == SidebarPlace.RIGHT);
-        sidebarRightItem.setOnAction(e -> switchSidebarSide());
-        detailItem = new CheckMenuItem(tr("menu.view.detail"));
-        detailItem.setGraphic(menuIcon(Icons.detailPane()));
-        detailItem.setAccelerator(chord("tool.detail"));
-        chordItems.put("tool.detail", detailItem);
+        detailItem = checkItem("tool.detail");
         detailItem.setSelected(detailPlace.shown());
-        detailItem.setOnAction(e -> toggleDetail());
         // Checked while the alternative limits are in force, by hand or by the schedule; the
         // command flips the manual switch, as a click on the status bar's toggle does.
-        Command altSpeed = command("speed.toggleAlternative");
-        altSpeedItem = new CheckMenuItem(altSpeed.label());
-        altSpeedItem.setGraphic(menuIcon(Icons.forCommand("speed.toggleAlternative")));
-        altSpeedItem.setAccelerator(altSpeed.accelerator());
-        chordItems.put("speed.toggleAlternative", altSpeedItem);
-        altSpeedItem.setOnAction(e -> {
-            altSpeedItem.setSelected(altSpeedOn);
-            altSpeed.run().run();
-        });
-        detailBottomItem = new CheckMenuItem(tr("menu.view.detailBottom"));
+        altSpeedItem = checkItem("speed.toggleAlternative");
+        altSpeedItem.setSelected(altSpeedOn);
+        detailBottomItem = checkItem("view.detailSide");
         detailBottomItem.setSelected(
                 !DetailPlace.of(true, settings.detailSide()).beside());
-        detailBottomItem.setOnAction(e -> switchDetailSide());
         // Checked while the mode is on, by the switch or by --simple; in both modes' View menu,
         // so whoever entered it from here finds the way out here.
-        simpleItem = new CheckMenuItem(tr("menu.view.simple"));
-        simpleItem.setGraphic(menuIcon(Icons.simpleMode()));
-        chordItems.put("view.toggleSimple", simpleItem);
+        simpleItem = checkItem("view.toggleSimple");
         simpleItem.setSelected(simpleOn.get());
-        simpleItem.setOnAction(e -> toggleSimple());
         fullOnlyItems.addAll(List.of(sidebarItem, sidebarRightItem, detailBottomItem));
         for (Density d : Density.values()) {
-            javafx.scene.control.RadioMenuItem item =
-                    new javafx.scene.control.RadioMenuItem(tr("menu.view.densityRows", d.toString()));
-            item.setGraphic(menuIcon(d == Density.COMFORTABLE ? Icons.rowsComfortable() : Icons.rowsCompact()));
+            javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem();
+            asCommandRow(item, "view.density." + d.id());
             item.setToggleGroup(densityGroup);
             item.setSelected(d == density);
-            item.setOnAction(e -> chooseDensity(d));
             densityItems.put(d, item);
             fullOnlyItems.add(item);
         }
@@ -5719,13 +5744,12 @@ public final class MainWindow {
                         menuItem("view.statistics"));
 
         // The two update items exist from the start and show only once a release is known, so the
-        // menu's shape does not change under a hand that has learned it.
+        // menu's shape does not change under a hand that has learned it; the version is the status
+        // bar's badge.
+        downloadUpdateItem = menuItem("help.downloadUpdate");
         downloadUpdateItem.setVisible(false);
-        downloadUpdateItem.setGraphic(menuIcon(Icons.download()));
-        downloadUpdateItem.setOnAction(e -> command("help.downloadUpdate").run().run());
+        skipUpdateItem = menuItem("help.skipUpdate");
         skipUpdateItem.setVisible(false);
-        skipUpdateItem.setGraphic(menuIcon(Icons.skip()));
-        skipUpdateItem.setOnAction(e -> command("help.skipUpdate").run().run());
         Menu help = new Menu(tr("menu.help"));
         // Pauta's order (DOCS-07): the palette, the documentation, the keys, updates, the logs, the
         // report, the conformance, About.

@@ -25,7 +25,7 @@ class HelpMenuTest {
                     .map(l -> l.replace(" [icon]", "").replaceAll("\\s{2,}.*$", ""))
                     .toList();
             List<String> expected = List.of(
-                    tr("menu.view.commandPalette"),
+                    tr("menu.view.commandPalette").replace("…", ""),
                     tr("command.documentation"),
                     tr("command.keyboardShortcuts"),
                     tr("command.checkUpdates"),

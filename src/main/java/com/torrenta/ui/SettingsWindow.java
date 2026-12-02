@@ -2038,7 +2038,7 @@ final class SettingsWindow {
     /** A refusal is red; a note is the warning colour. Hidden when null. */
     private static void showKeyStatus(Label status, @Nullable String message, boolean refusal) {
         status.setText(message == null ? "" : message);
-        status.setStyle(refusal ? "-fx-text-fill: -color-danger-fg;" : "-fx-text-fill: -color-warning-fg;");
+        status.setStyle(refusal ? "-fx-text-fill: -state-error;" : "-fx-text-fill: -state-warning;");
         status.setVisible(message != null);
         status.setManaged(message != null);
     }

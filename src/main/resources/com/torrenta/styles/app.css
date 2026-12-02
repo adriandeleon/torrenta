@@ -170,7 +170,7 @@
 }
 
 .status-bar .network-status.free-low {
-    -fx-text-fill: -color-warning-fg;
+    -fx-text-fill: -state-warning;
 }
 
 .port-dot {
@@ -183,16 +183,16 @@
 }
 
 .port-dot.port-open {
-    -fx-background-color: -color-success-fg;
+    -fx-background-color: -state-success;
 }
 
 .port-dot.port-checking {
-    -fx-background-color: -color-warning-fg;
+    -fx-background-color: -state-warning;
 }
 
 .port-dot.port-blocked,
 .port-dot.port-down {
-    -fx-background-color: -color-danger-fg;
+    -fx-background-color: -state-error;
 }
 
 /*
@@ -470,9 +470,20 @@
     -torrenta-shadow: rgba(0, 0, 0, 0.28);
     -torrenta-down: -color-accent-fg;
     -torrenta-up: ladder(-color-bg-default, #9aa2d4 49%, #4f58a0 50%);
-    -torrenta-stall: -color-warning-fg;
-    -torrenta-error: -color-danger-fg;
-    -torrenta-done: -color-success-fg;
+    /* The state colours (ICON-07): each named once here, from the theme's role, and every rule that
+       colours an error, a warning or a success uses the token, never the role behind it. */
+    -state-error: -color-danger-fg;
+    -state-error-line: -color-danger-emphasis;
+    -state-error-muted: -color-danger-muted;
+    -state-error-subtle: -color-danger-subtle;
+    -state-warning: -color-warning-fg;
+    -state-warning-muted: -color-warning-muted;
+    -state-warning-subtle: -color-warning-subtle;
+    -state-success: -color-success-fg;
+    -state-success-subtle: -color-success-subtle;
+    -torrenta-stall: -state-warning;
+    -torrenta-error: -state-error;
+    -torrenta-done: -state-success;
     -torrenta-idle: -color-fg-muted;
     /* The glyph's disc: the state's colour at a sixth, on either ground. */
     -torrenta-down-chip: ladder(-color-bg-default, rgba(67, 222, 197, 0.16) 49%, rgba(14, 133, 119, 0.12) 50%);
@@ -731,11 +742,11 @@
 
 /* The event log. Rows take a tint by level; the badge in the status bar is the error count. */
 .event-table .table-row-cell.event-warning {
-    -fx-background-color: -color-warning-muted;
+    -fx-background-color: -state-warning-muted;
 }
 
 .event-table .table-row-cell.event-error {
-    -fx-background-color: -color-danger-muted;
+    -fx-background-color: -state-error-muted;
 }
 
 .event-bar {
@@ -744,7 +755,7 @@
 }
 
 .error-badge {
-    -fx-text-fill: -color-danger-fg;
+    -fx-text-fill: -state-error;
     -fx-cursor: hand;
 }
 
@@ -766,7 +777,7 @@
 
 /* The line under a dialog's form that says why Save is held back. */
 .dialog-problem {
-    -fx-text-fill: -color-danger-fg;
+    -fx-text-fill: -state-error;
     -fx-font-size: 0.9em;
 }
 
@@ -805,7 +816,7 @@
 .about-tagline { -fx-font-size: 13px; -fx-text-fill: -color-fg-muted; }
 .about-copyright { -fx-text-fill: -color-fg-muted; }
 .about-update { -fx-text-fill: -color-accent-fg; -fx-font-weight: bold; }
-.about-uptodate { -fx-text-fill: -color-success-fg; }
+.about-uptodate { -fx-text-fill: -state-success; }
 .about-update-muted { -fx-text-fill: -color-fg-muted; }
 .about-env {
     -fx-font-family: monospace;
@@ -927,7 +938,7 @@
 
 /* A file that came from disk at the add rather than from the swarm: the link, in the success ink. */
 .detail-pane .file-found .icon-line {
-    -fx-stroke: -color-success-fg;
+    -fx-stroke: -state-success;
     -fx-stroke-width: 1.4;
 }
 
@@ -1105,7 +1116,7 @@
 }
 
 .rss-feed-glyph {
-    -fx-text-fill: -color-warning-fg;
+    -fx-text-fill: -state-warning;
 }
 
 .rss-table .table-row-cell:unread {
@@ -1151,12 +1162,12 @@
 
 .status-bar .status-message.status-warning,
 .message-log-text.message-log-warning {
-    -fx-text-fill: -color-warning-fg;
+    -fx-text-fill: -state-warning;
 }
 
 .status-bar .status-message.status-error,
 .message-log-text.message-log-error {
-    -fx-text-fill: -color-danger-fg;
+    -fx-text-fill: -state-error;
 }
 
 /* The message log (MessageLogPopup): the status bar's history, newest first, a card above it in
@@ -1230,22 +1241,22 @@
 }
 
 .status-bar .leak-pill .icon-line { -fx-stroke: -color-fg-muted; }
-.status-bar .leak-pill.leak-protected { -fx-text-fill: -color-success-fg; }
-.status-bar .leak-pill.leak-protected .icon-line { -fx-stroke: -color-success-fg; }
+.status-bar .leak-pill.leak-protected { -fx-text-fill: -state-success; }
+.status-bar .leak-pill.leak-protected .icon-line { -fx-stroke: -state-success; }
 .status-bar .leak-pill.leak-exposed {
-    -fx-text-fill: -color-danger-fg;
-    -fx-border-color: -color-danger-emphasis;
+    -fx-text-fill: -state-error;
+    -fx-border-color: -state-error-line;
 }
-.status-bar .leak-pill.leak-exposed .icon-line { -fx-stroke: -color-danger-fg; }
-.status-bar .leak-pill.leak-halted { -fx-text-fill: -color-warning-fg; }
-.status-bar .leak-pill.leak-halted .icon-line { -fx-stroke: -color-warning-fg; }
+.status-bar .leak-pill.leak-exposed .icon-line { -fx-stroke: -state-error; }
+.status-bar .leak-pill.leak-halted { -fx-text-fill: -state-warning; }
+.status-bar .leak-pill.leak-halted .icon-line { -fx-stroke: -state-warning; }
 
 .leak-card .leak-sentence {
     -fx-text-fill: -color-fg-default;
     -fx-padding: 0 4 0 4;
 }
 
-.leak-card .leak-sentence.leak-exposed { -fx-text-fill: -color-danger-fg; }
+.leak-card .leak-sentence.leak-exposed { -fx-text-fill: -state-error; }
 .leak-card .leak-rows { -fx-padding: 2 4 2 4; }
 .leak-card .leak-value { -fx-text-fill: -color-fg-muted; }
 .leak-card .leak-value.leak-address { -fx-text-fill: -color-fg-default; -fx-font-family: monospace; }
@@ -1272,7 +1283,7 @@
 
 /* An article whose torrent has been added, by a rule or by Download: the glyph before its title. */
 .rss-downloaded-glyph {
-    -fx-text-fill: -color-success-fg;
+    -fx-text-fill: -state-success;
 }
 
 /*
@@ -1509,14 +1520,14 @@
  */
 .diagnosis-card {
     -fx-padding: 14 16 12 16;
-    -fx-background-color: -color-warning-muted, -color-warning-subtle;
+    -fx-background-color: -state-warning-muted, -state-warning-subtle;
     -fx-background-insets: 0, 1;
     -fx-background-radius: 10, 9;
 }
 
 .diagnosis-card.diagnosis-error,
 .diagnosis-card.diagnosis-encrypted {
-    -fx-background-color: -color-danger-muted, -color-danger-subtle;
+    -fx-background-color: -state-error-muted, -state-error-subtle;
 }
 
 .diagnosis-card.diagnosis-queued,
@@ -1527,12 +1538,12 @@
 .diagnosis-title {
     -fx-font-size: 14px;
     -fx-font-weight: bold;
-    -fx-text-fill: -color-warning-fg;
+    -fx-text-fill: -state-warning;
 }
 
 .diagnosis-error .diagnosis-title,
 .diagnosis-encrypted .diagnosis-title {
-    -fx-text-fill: -color-danger-fg;
+    -fx-text-fill: -state-error;
 }
 
 .diagnosis-queued .diagnosis-title,
@@ -1669,11 +1680,11 @@
 }
 
 .detail-log .list-cell.log-warning .log-message {
-    -fx-text-fill: -color-warning-fg;
+    -fx-text-fill: -state-warning;
 }
 
 .detail-log .list-cell.log-error .log-message {
-    -fx-text-fill: -color-danger-fg;
+    -fx-text-fill: -state-error;
 }
 
 /*
@@ -1708,7 +1719,7 @@
 
 /* Remote access over plain HTTP from other machines: the password crosses the network readable. */
 .settings-row-description.settings-warning {
-    -fx-text-fill: -color-warning-fg;
+    -fx-text-fill: -state-warning;
 }
 
 /* The Pauta window (ui.PautaWindow): the conformance as a pill in its state's tint, the exceptions
@@ -1719,16 +1730,16 @@
     -fx-font-weight: bold;
 }
 .pauta-conformance.partial {
-    -fx-background-color: -color-warning-subtle;
-    -fx-text-fill: -color-warning-fg;
+    -fx-background-color: -state-warning-subtle;
+    -fx-text-fill: -state-warning;
 }
 .pauta-conformance.core {
     -fx-background-color: -color-accent-subtle;
     -fx-text-fill: -color-accent-fg;
 }
 .pauta-conformance.complete {
-    -fx-background-color: -color-success-subtle;
-    -fx-text-fill: -color-success-fg;
+    -fx-background-color: -state-success-subtle;
+    -fx-text-fill: -state-success;
 }
 .pauta-group {
     -fx-font-weight: bold;
