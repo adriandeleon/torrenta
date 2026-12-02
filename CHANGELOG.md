@@ -181,7 +181,7 @@ anything user-visible.
 
 ### Fixed
 
-- An apostrophe showed doubled in a few texts ("Result''s", and Italian and French words).
+- **Apostrophes show once.** A few texts showed one doubled ("Result''s", and some Italian and French words).
 - **Typing a source in New Torrent no longer walks the disk at every key.** The folder is sized once
   typing pauses; a dropped or browsed one at once. The web API's failed-login memory is capped at
   ten thousand addresses, and a closed window lets go of the listeners it had left on the
