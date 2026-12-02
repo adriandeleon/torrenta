@@ -24,7 +24,7 @@ class TraysTest {
         assertTrue(Trays.usesAwt(true, "Windows 11"));
         assertFalse(Trays.usesAwt(false, "Mac OS X"), "the sibling applications' guard stays");
         assertFalse(Trays.usesAwt(false, "Windows 11"));
-        assertTrue(Trays.usesAwt(true, null), "an unknown platform is not Linux");
+        assertFalse(Trays.usesAwt(true, null), "an unknown platform runs as Linux (Os.parse)");
     }
 
     /** Both backends ask for several sizes; each must come back square at the size asked. */

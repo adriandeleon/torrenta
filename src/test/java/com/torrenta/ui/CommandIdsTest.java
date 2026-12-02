@@ -18,8 +18,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @FxTest
 class CommandIdsTest {
 
-    /** An area, then one or more camel-case names: {@code torrent.queue.top}, {@code filter.show.all}. */
-    private static final String DOTTED = "[a-z]+(\\.([a-z][A-Za-z0-9]*|[0-9]+))+";
+    /**
+     * An area, then one or more camel-case names: {@code torrent.queue.top}, {@code filter.show.all}; an area
+     * is camel case too, as the template's {@code debugLog.find} is.
+     */
+    private static final String DOTTED = "[a-z][A-Za-z0-9]*(\\.([a-z][A-Za-z0-9]*|[0-9]+))+";
 
     @Test
     void everyRegisteredIdIsDottedAndTheFamilysAreThere(@TempDir Path dir) {

@@ -36,6 +36,12 @@ final class Icons {
             super(path);
             this.path = path;
             this.box = box;
+            // At the interface zoom (WIN-12): a transform of the path's own, so the box the
+            // glyph takes in its button or row grows with it.
+            javafx.scene.transform.Scale zoom = new javafx.scene.transform.Scale();
+            zoom.xProperty().bind(UiZoom.factor());
+            zoom.yProperty().bind(UiZoom.factor());
+            path.getTransforms().add(zoom);
         }
 
         /** This glyph at {@code px} tall (its box scaled to it); returns itself for chaining. */
@@ -105,6 +111,7 @@ final class Icons {
      */
     static @Nullable Glyph forCommand(String id) {
         return switch (id) {
+            case "file.create" -> newFile();
             case "file.open" -> open();
             case "file.addMagnet" -> magnet();
             case "file.addFromClipboard" -> clipboard();
@@ -133,6 +140,8 @@ final class Icons {
             case "torrent.rename" -> rename();
             case "torrent.export" -> exportFile();
             case "file.importFromClient" -> importInto();
+            case "app.exportConfiguration" -> exportFile();
+            case "app.importConfiguration" -> importInto();
             case "torrent.openFolder" -> open();
             case "torrent.remove" -> trash();
             case "torrent.removeWithData" -> trashData();
@@ -162,6 +171,11 @@ final class Icons {
             case "tool.sidebar", "view.focusSidebar" -> sidebar();
             case "tool.detail" -> detailPane();
             case "view.toggleSimple" -> simpleMode();
+            case "view.density.comfortable" -> rowsComfortable();
+            case "view.density.compact" -> rowsCompact();
+            case "palette.show" -> palette();
+            case "help.downloadUpdate" -> download();
+            case "help.skipUpdate" -> skip();
             default -> null;
         };
     }

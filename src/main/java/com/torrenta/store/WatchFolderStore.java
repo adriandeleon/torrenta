@@ -34,6 +34,12 @@ public final class WatchFolderStore {
 
     public static final String FILE = "watch-folders.json";
 
+    /** The files' schema (SET-09): 1 added the version, around the same list as before. */
+    public static final int SCHEMA_VERSION = 1;
+
+    static final java.util.List<java.util.function.UnaryOperator<String>> MIGRATIONS =
+            java.util.List.of(ConfigSchema.ADDED_A_FIELD);
+
     private final Path dir;
     private final List<WatchFolder> entries = new ArrayList<>();
 
@@ -47,7 +53,7 @@ public final class WatchFolderStore {
         Path file = dir.resolve(FILE);
         if (!Files.isRegularFile(file)) return;
         try {
-            entries.addAll(parse(Files.readString(file)));
+            entries.addAll(parse(ConfigSchema.readList(file, MIGRATIONS)));
         } catch (IOException | RuntimeException e) {
             ConfigBackup.keepCorrupt(file, e);
             LOG.log(Level.WARNING, "Could not read " + file + "; no watch folders", e);
@@ -64,7 +70,8 @@ public final class WatchFolderStore {
     public synchronized void set(List<WatchFolder> list) throws IOException {
         entries.clear();
         entries.addAll(list);
-        write(dir.resolve(FILE), format(entries));
+        List<WatchFolder> copy = List.copyOf(entries);
+        StoreWrites.later(dir.resolve(FILE), () -> ConfigSchema.wrapList(SCHEMA_VERSION, format(copy)));
     }
 
     /** Written beside the file and moved into place, so a crash mid-write never truncates it. */

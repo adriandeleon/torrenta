@@ -8,6 +8,43 @@ anything user-visible.
 
 ### Added
 
+- **An AppImage and a tarball for Linux.** Each release offers `Torrenta-X.Y.Z-linux-x64.AppImage`, one
+  file that runs on any distribution with GTK 3 and needs no root, and a `.tar.gz` of the app, each
+  signed like the `.deb` and `.rpm`.
+- **Downloads you can verify.** Every download of a release carries a build provenance attestation:
+  `gh attestation verify <file> --repo adriandeleon/torrenta` says it was built by the release workflow
+  from the tagged commit. The macOS dmg is launched after notarization, before it is published.
+- **Every setting is in the palette.** Each row of Settings is a command, "Settings: Theme",
+  "Settings: Port" and so on: it opens Settings on that row and flips its box, or puts the cursor in
+  its field.
+- **Zoom the whole interface.** View → Zoom In, Zoom Out and Actual Size (Ctrl+=, Ctrl+- and Ctrl+0,
+  Cmd on a Mac), or Settings → General → Interface zoom, make every window's text, icons and spacing
+  larger or smaller at once, from 60 % to 200 %; the size is kept for the next start.
+- **Right-click menus everywhere there is a list.** The Trackers and web seed tables, a torrent's Log
+  tab, the detail pane's tabs and the view strip, every table in Settings (watch folders, feeds, rules,
+  search providers, definitions, engine profiles, categories and tags), the Add dialog's files, the
+  tags, import and RSS rule dialogs' lists have one, and each of its rows is a command the palette
+  finds too.
+- **Export and import the whole configuration.** File → Export Configuration… writes your settings,
+  lists and torrents' resume data to a zip named for the time (`torrenta-config-2026-12-01-1530.zip`);
+  File → Import Configuration… reads one back, and it takes effect the next time Torrenta starts.
+  Publishing keys, logs and the running instance's lock stay out of it.
+- **The status bar can be hidden.** View → Status Bar shows or hides it, and the choice is kept. Its
+  message now sits at the left, with the network's entries beside the rates on the right.
+- **Every right-click action is a command.** What the Files, Peers, Search, RSS and saved-view menus
+  do, the log windows' Copy and Clear, and the Help menu's Download and Skip for an update are
+  commands now: the palette finds them ("Peers: Ban Peer", "Debug Log: Find") and Settings →
+  Keyboard can give each a key. The Debug Log's text, the Messages list and the Event Log have
+  right-click menus of their own.
+- **Screen readers can name every control.** Every button, field, list and table in the windows and
+  dialogs now has a name a screen reader reads: the label beside it, or a name of its own; rows that
+  draw their own layout (the palette, the sidebar, the feeds, the logs) read as their text.
+- **Find in the Debug Log, filters over the logs.** Ctrl+F (Cmd+F on a Mac) in the Debug Log opens a
+  find bar under the text: it searches as you type with a count, Enter and Shift+Enter step through
+  the matches, Escape closes it. The Event Log window and a torrent's Log tab have a filter field
+  that keeps the lines with every word typed; Escape empties it, then returns to the list.
+- **Export in the Debug Log.** The Debug Log window can save what it holds to a file of your
+  choosing, `torrenta-debug-<date>.log` by default.
 - **The theme can follow the system.** Settings → General → Theme → Follow the system uses
   Editora's light or dark theme as the desktop is, and switches when the desktop does.
 - **The Help menu has the documentation and the keys.** Help → Documentation opens the guides on
@@ -51,6 +88,56 @@ anything user-visible.
 
 ### Changed
 
+- **Nothing waits for the disk on the window's thread.** The settings and the lists are read before the
+  window is built, while the toolkit starts; categories, tags, watch folders, search providers and
+  engine profiles are saved on a thread of their own (a save that fails is said on the status bar);
+  the free space under a folder being typed, the folder pickers, the exports, the definitions'
+  reload and the log file are all off the window's thread, and so is the quit's last flush.
+- **The menu bar is in the title bar by default** on Windows and Linux, as in every adl app; Settings →
+  General → "Merge the menu bar into the title bar" turned off brings back the system title bar, after
+  a restart. Menus read in Inter at one size, whatever they were opened from.
+- **The palette lists every command and says what each does.** A line under the list describes the
+  selected command; one that cannot run now (nothing selected, an engine without it, Simple mode)
+  stays listed, grayed, and its line says it is not available now. What can run comes first.
+- **The View menu's toggles are commands.** Toolbar, Sidebar, Details Pane, their sides, Simple Mode
+  and the two row densities are commands the palette finds and Settings → Keyboard can bind, under
+  the same words as the menu. Help's update rows read Download the Update and Skip This Version; the
+  version is on the status bar's badge.
+- **The window comes up before the engine starts.** The engine (and the re-adding of every torrent)
+  now starts once the window's first frame is drawn; a burst of log lines, engine events or a
+  command's output reaches the window in batches a frame apart rather than one at a time; and the
+  Edit Tags and RSS rule dialogs list tags and feeds in scrolling lists that build only the rows in
+  view.
+- **Settings, the Event Log and Statistics are built when first opened**, not before the main
+  window appears, so the window comes up with less to do.
+- **Ctrl+Shift+P opens the Command Palette** (Cmd+Shift+P on a Mac), as in every adl app; Alt+X
+  still does too, as a second shortcut you can rebind on its own.
+- **Settings text fields apply on Enter or when you leave them**, not on every keystroke, and a
+  value that does not read (a time that is not HH:mm) is outlined in red and not saved.
+- **New Torrent wears its page glyph in the File menu too**, as on the toolbar; the toolbar now takes
+  every glyph from the same table as the menus.
+- **Right-click menus behave the same everywhere.** Only one is open at a time, a click anywhere
+  closes it (in the list it came from too), and the Menu key or Shift+F10 opens the selected row's
+  menu, scrolled into view, in the torrent list, the Files and Peers tabs, Search, RSS, the sidebar
+  and the Add dialog's file tree.
+- **Settings search ranks better.** A setting whose title has the word comes first, a whole word
+  before the start of one, and a page's name finds every row on it.
+- **A problem report carries a summary of your settings**, redacted with the logs, without
+  passwords, tokens or keys, so whoever reads the issue knows how Torrenta was set up.
+- **The update check waits for the window.** The daily automatic check now starts five seconds
+  after the window is first drawn, and once a run however many windows open.
+- **Every config file carries a schema version.** The settings, statistics, categories, tags,
+  engine profiles, watch folders, search providers, RSS feeds, rules and articles, downloads from
+  links and each torrent's sidecars now say which version of their format they are, and a file
+  written by a newer Torrenta is kept beside itself as `<name>.v<N>.bak` while the defaults load,
+  rather than being misread. The list files (`categories.json`, `tags.json`, `profiles.json`,
+  `watch-folders.json`, `search-providers.json`, `downloads.json`, the RSS `feeds.json` and
+  `rules.json`) are now `{"schema": 1, "items": [...]}`, so a Torrenta from before this one cannot
+  read them: going back to an older version starts those lists empty, with the files kept as
+  `.corrupt.bak`.
+- **The same window on every system.** The "on a metered network" speed rule is now shown on macOS
+  too, disabled with the reason (macOS does not say whether a network is metered), and Windows
+  writes a folder under your home as `~\Downloads`, as macOS and Linux write `~/Downloads`.
 - **No desktop notification while Torrenta is in front.** A finished download or an error you can
   already see in the window is not also posted to the desktop; every notification that fails is
   now in the Debug Log, not only the first.
@@ -119,6 +206,11 @@ anything user-visible.
 
 ### Fixed
 
+- **Apostrophes show once.** A few texts showed one doubled ("Result''s", and some Italian and French words).
+- **Typing a source in New Torrent no longer walks the disk at every key.** The folder is sized once
+  typing pauses; a dropped or browsed one at once. The web API's failed-login memory is capped at
+  ten thousand addresses, and a closed window lets go of the listeners it had left on the
+  settings, the theme and the error echo.
 - **A typo in an option no longer passes for a torrent file.** Torrenta refuses an option it does
   not know, with one dash or two, naming it, and skips the JVM options a launcher can leave
   (`--add-exports`, `--add-opens`, `-p`) instead of refusing them.

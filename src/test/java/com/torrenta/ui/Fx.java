@@ -118,6 +118,8 @@ public final class Fx {
     public static void closeAll() {
         run(() -> {
             for (Window window : List.copyOf(Window.getWindows())) window.hide();
+            // A test that zoomed (a command sweep runs Zoom In) leaves the next at 100 %.
+            UiZoom.apply(Settings.DEFAULT_UI_ZOOM);
         });
         pulse();
         // The windows save off the FX thread (Settings.saveLater): every write lands before JUnit

@@ -137,6 +137,15 @@ public final class Settings {
     public static final String WEBAPI_ROOT_FOLDER = "webapi.rootFolder";
     /** Whether the icon toolbar under the menu bar shows; View → Toolbar flips it. */
     public static final String UI_TOOLBAR = "ui.toolbar";
+    /** The interface zoom in percent (WIN-12): every window's chrome, from one root size. */
+    public static final String UI_ZOOM = "ui.zoom";
+    /** 100 %, the size the stylesheets are written at. */
+    public static final int DEFAULT_UI_ZOOM = 100;
+
+    public static final int MIN_UI_ZOOM = 60;
+    public static final int MAX_UI_ZOOM = 200;
+    /** The status bar shows (WIN-01): on unless the person hid it. */
+    public static final String UI_STATUS_BAR = "ui.statusBar";
     /** Simple mode: the window with the essentials only; View → Simple Mode flips it. */
     public static final String UI_SIMPLE = "ui.simple";
     /** Whether the sidebar of filters shows beside the list; View → Sidebar flips it. */
@@ -471,11 +480,30 @@ public final class Settings {
      * will not decode (a malformed {@code \\uXXXX} escape from a hand edit throws
      * {@code IllegalArgumentException}) is kept as {@code settings.properties.corrupt.bak} first.
      */
+    /**
+     * The file's schema (SET-09): 1 added the {@code schema} key, which older builds read as an
+     * unknown setting and ignore. The key is the file's, never a setting: read, then left out of
+     * the map, so it reaches no reader, no Reset and no sync.
+     */
+    public static final int SCHEMA_VERSION = 1;
+
+    /** One step per version below {@link #SCHEMA_VERSION}, {@code v → v+1}: 0 to 1 added the key alone. */
+    static final List<java.util.function.Consumer<Properties>> MIGRATIONS = List.of(p -> {});
+
     public void load() {
         properties.clear();
         if (!Files.isRegularFile(file)) return;
         try (InputStream in = Files.newInputStream(file)) {
             properties.load(in);
+            int version = ConfigSchema.propertiesVersion(properties);
+            properties.remove(ConfigSchema.FIELD);
+            if (version > SCHEMA_VERSION) {
+                // Written by a newer Torrenta: kept aside, and the defaults load (SET-10).
+                ConfigSchema.keepNewer(file, version);
+                properties.clear();
+            } else {
+                for (int v = version; v < SCHEMA_VERSION; v++) MIGRATIONS.get(v).accept(properties);
+            }
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Could not read " + file + "; using defaults", e);
             properties.clear();
@@ -534,6 +562,9 @@ public final class Settings {
         Path tmp = Files.createTempFile(file.getParent(), "settings", ".part");
         try {
             try (OutputStream out = Files.newOutputStream(tmp)) {
+                // The schema first, then the settings (SET-09).
+                out.write((ConfigSchema.FIELD + "=" + SCHEMA_VERSION + "\n")
+                        .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
                 properties.store(out, "Torrenta settings. Edited by the app; hand edits are honoured.");
             }
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -543,8 +574,15 @@ public final class Settings {
     }
 
     /** Runs after every successful save, on the saving thread: settings sync listens here. */
-    public void setOnSaved(Runnable listener) {
+    public void setOnSaved(@Nullable Runnable listener) {
         onSaved = listener;
+    }
+
+    /** Every entry as it stands, sorted: the problem report's summary reads it (DIAG-06). */
+    public Map<String, String> entries() {
+        Map<String, String> out = new java.util.TreeMap<>();
+        for (String name : properties.stringPropertyNames()) out.put(name, properties.getProperty(name, ""));
+        return out;
     }
 
     /** The entries that travel between machines, sorted. */
@@ -836,6 +874,28 @@ public final class Settings {
         properties.setProperty(UI_TOOLBAR, String.valueOf(shown));
     }
 
+    /** The interface zoom in percent, {@link #MIN_UI_ZOOM} to {@link #MAX_UI_ZOOM}. */
+    public int uiZoom() {
+        return readInt(UI_ZOOM, DEFAULT_UI_ZOOM, MIN_UI_ZOOM, MAX_UI_ZOOM);
+    }
+
+    public void setUiZoom(int percent) {
+        properties.setProperty(UI_ZOOM, String.valueOf(clampUiZoom(percent)));
+    }
+
+    /** {@code percent} inside the zoom's range. Pure. */
+    public static int clampUiZoom(int percent) {
+        return Math.clamp(percent, MIN_UI_ZOOM, MAX_UI_ZOOM);
+    }
+
+    public boolean statusBar() {
+        return readBoolean(UI_STATUS_BAR, true);
+    }
+
+    public void setStatusBar(boolean shown) {
+        properties.setProperty(UI_STATUS_BAR, String.valueOf(shown));
+    }
+
     public boolean simple() {
         return readBoolean(UI_SIMPLE, false);
     }
@@ -944,8 +1004,12 @@ public final class Settings {
         }
     }
 
+    /**
+     * The menu bar in the title bar (WIN-03): on by default where the OS allows it (Windows, Linux); off
+     * falls back to a decorated window with the menu bar under the title. Applied at the next start.
+     */
     public boolean extendedWindow() {
-        return readBoolean(UI_EXTENDED_WINDOW, false);
+        return readBoolean(UI_EXTENDED_WINDOW, true);
     }
 
     public void setExtendedWindow(boolean on) {

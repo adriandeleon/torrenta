@@ -122,7 +122,6 @@ import com.torrenta.sync.SyncLabels;
 import com.torrenta.tray.TorrentaTray;
 import com.torrenta.tray.Trays;
 import com.torrenta.update.ReleaseInfo;
-import com.torrenta.update.UpdateCheck;
 import com.torrenta.update.UpdateService;
 import com.torrenta.webapi.SessionBackend;
 import com.torrenta.webapi.WebApiConfig;
@@ -225,8 +224,10 @@ public final class MainWindow {
     private Button paletteButton;
     private MenuItem paletteItem;
     private final EventLog log = new EventLog();
-    private final LogWindow logWindow;
-    private final StatisticsWindow statsWindow;
+    /** Built on first open (PERF-14): {@link #logWindow()}, {@link #statsWindow()}. */
+    private @Nullable LogWindow logWindowBuilt;
+
+    private @Nullable StatisticsWindow statsWindowBuilt;
     /** Whether the poll should read the engine's counters: only while the Statistics window shows. */
     private volatile boolean statsWanted;
     /** The window's bounds when last neither maximised nor minimised; what is saved. */
@@ -248,6 +249,12 @@ public final class MainWindow {
     private final Path configDir;
 
     private final Label errorBadge = new Label();
+
+    /**
+     * Log records, engine events and a command's output lines, handed to the FX thread in batches
+     * (PERF-07): one queue, so they stay in the order they came.
+     */
+    private final FxBatch<Runnable> streamed = new FxBatch<>(batch -> batch.forEach(Runnable::run));
     /** The window is focused, showing and not minimised: set on the FX thread, read anywhere. */
     private volatile boolean windowInFront;
     /** {@link MessageLog#unreadErrors}, for the badge to bind to; set on the FX thread. */
@@ -323,10 +330,12 @@ public final class MainWindow {
     private ViewStrip viewStrip;
 
     private final UpdateService updates = new UpdateService();
-    private final SettingsWindow settingsWindow;
-    private final MenuItem downloadUpdateItem = new MenuItem();
+    /** Built on first open (PERF-14): {@link #settingsWindow()}; {@link #settingsShowing()} builds nothing. */
+    private @Nullable SettingsWindow settingsWindowBuilt;
+
+    private MenuItem downloadUpdateItem;
     private MenuBar menuBar;
-    private final MenuItem skipUpdateItem = new MenuItem();
+    private MenuItem skipUpdateItem;
     private final Label updateBadge = new Label();
     private final Label altSpeedToggle = new Label();
     /** View → Alternative Speed Limits, checked while they are in force. */
@@ -335,6 +344,14 @@ public final class MainWindow {
     private boolean altSpeedOn;
 
     private @Nullable ReleaseInfo availableUpdate;
+    /** An update is offered: the Help menu's Download and Skip commands' gate. */
+    private final javafx.beans.property.SimpleBooleanProperty updateOffered =
+            new javafx.beans.property.SimpleBooleanProperty(false);
+    /** A saved view is chosen in the sidebar: the view commands' gate. */
+    private final javafx.beans.property.SimpleBooleanProperty viewChosen =
+            new javafx.beans.property.SimpleBooleanProperty(false);
+    /** The sidebar's menu on a saved view, which the view commands run too. */
+    private final ViewActions viewActions = new ViewActions();
     /** A check is running; and the last one's failure this session, null when it answered. */
     private boolean updateChecking;
 
@@ -490,6 +507,11 @@ public final class MainWindow {
      *     host services, which only the {@code Application} can hand out
      */
     public MainWindow(Stage stage, Settings settings, Path configDir, Consumer<String> opener) {
+        this(stage, settings, configDir, opener, Stores.load(configDir));
+    }
+
+    /** With the stores read already, off the FX thread (PERF-01): {@code App.start}'s. */
+    public MainWindow(Stage stage, Settings settings, Path configDir, Consumer<String> opener, Stores stores) {
         this.stage = stage;
         this.settings = settings;
         this.opener = opener;
@@ -499,19 +521,15 @@ public final class MainWindow {
         for (Engine.Capability c : Engine.Capability.values()) {
             capabilityOn.put(c, new javafx.beans.property.SimpleBooleanProperty(true));
         }
-        this.profiles = new ProfileStore(configDir);
-        profiles.load();
-        this.labels = new LabelStore(configDir);
-        labels.load();
-        this.watchStore = new WatchFolderStore(configDir);
-        watchStore.load();
-        this.searchStore = new SearchProviderStore(configDir);
-        searchStore.load();
-        this.definitionStore = new DefinitionStore(configDir);
-        installExampleDefinitions();
-        definitionStore.load();
-        this.rssStore = new RssStore(configDir);
-        rssStore.load();
+        this.profiles = stores.profiles();
+        this.labels = stores.labels();
+        this.watchStore = stores.watchFolders();
+        this.searchStore = stores.searchProviders();
+        this.definitionStore = stores.definitions();
+        this.rssStore = stores.rss();
+        // A store's file written off the FX thread that failed is said here, as an error (PERF-01).
+        com.torrenta.store.StoreWrites.setOnFailure(
+                why -> Platform.runLater(() -> setStatus(tr("status.storeWriteFailed", why), EngineEvent.Level.ERROR)));
         this.session =
                 new Session(settings, configDir, labels, watchStore, rssStore, Platform::runLater, new SessionHost());
         session.addListener(this::polled);
@@ -524,7 +542,7 @@ public final class MainWindow {
         stage.showingProperty().addListener((o, was, now) -> windowInFront = now && stage.isFocused());
         session.setWindowInFront(() -> windowInFront);
         // "Follow the system": the desktop's light or dark, as it changes (ICON-16).
-        Theme.followSystem(settings::theme, this::applyAppearance);
+        Theme.followSystem(settings::theme, followTheme);
         // The battery and the network's cost, off the FX thread: on Linux it is the system bus.
         Thread.ofVirtual()
                 .name("conditions")
@@ -537,7 +555,7 @@ public final class MainWindow {
         stage.setTitle(AppInfo.NAME);
         // Before anything else touches the stage: initStyle throws once a stage has been shown, and
         // the setting is read here, once, which is why it applies on restart.
-        if (ExtendedWindow.enabled(settings.extendedWindow(), System.getProperty("os.name"))) {
+        if (ExtendedWindow.enabled(settings.extendedWindow(), com.torrenta.Os.name())) {
             try {
                 stage.initStyle(StageStyle.EXTENDED);
             } catch (RuntimeException e) {
@@ -551,6 +569,13 @@ public final class MainWindow {
         table = buildTable();
         root.setCenter(buildCenter());
         statusBar = buildStatusBar();
+        // Shown unless the person hid it (WIN-01): View → Status Bar, kept as ui.statusBar.
+        statusBar.setVisible(settings.statusBar());
+        statusBar.managedProperty().bind(statusBar.visibleProperty());
+        statusBar.visibleProperty().addListener((o, was, now) -> {
+            settings.setStatusBar(now);
+            settings.saveLater();
+        });
         root.setBottom(statusBar);
         baseCommands = buildCommands();
         commands = baseCommands;
@@ -562,11 +587,14 @@ public final class MainWindow {
         MenuBar menuBar = buildMenuBar();
         root.setTop(new VBox(
                 stage.getStyle() == StageStyle.EXTENDED ? ExtendedWindow.header(menuBar, stage) : menuBar, bar));
-        table.setContextMenu(buildContextMenu());
+        table.setContextMenu(ContextMenus.register(buildContextMenu()));
+        ContextMenus.keyboardOpensTheSelectedRow(table);
+        ContextMenus.installEverywhere();
         // The detail header's buttons and the diagnosis's remedies run the same commands.
         detail.setCommands(
                 id -> commands.stream().filter(c -> c.id().equals(id)).findFirst());
         detail.setMoreMenu(buildContextMenu());
+        detail.setTabMenu(new ContextMenu(menuItem("tool.detail"), menuItem("view.detailSide")));
         detail.setEvents(log.events());
         detail.setFilesToChoose(settings::filesToPick);
         // The rows' sentence reads the mark; equal snapshots redraw nothing, so a change of it does.
@@ -574,47 +602,18 @@ public final class MainWindow {
         palette = new CommandPalette(
                 host, this::focusList, Chords.of("palette.show").getDisplayText());
         palette.setResolver(this::typedCommand);
-        logWindow = new LogWindow(stage, log);
-        statsWindow = new StatisticsWindow(stage, settings.statsWindowSeconds(), this::rememberStatsWindow);
-        statsWindow.showingProperty().addListener((o, was, now) -> statsWanted = now);
         detail.setSpeedWindow(settings.statsWindowSeconds());
         detail.setOnSpeedWindowChanged(this::rememberStatsWindow);
         messagePopup = new MessageLogPopup(host, statusBar, messages, this::focusList);
         leakCard = new LeakCard(
                 host, statusBar, this::focusList, () -> exitCheckWanted = true, () -> openSettingsPage("CONNECTION"));
-        settingsWindow = new SettingsWindow(settings);
-        settingsWindow.setOnShowDebugLog(this::showDebugLog);
-        settingsWindow.setOnEngineSettingsChanged(this::applyEngineSettings);
-        settingsWindow.setLabels(labels, new LabelsHost());
-        settingsWindow.setOnIpFilterChanged(this::refreshIpFilter, this::ipFilterStatusText);
-        settingsWindow.setOnAppearanceChanged(this::applyAppearance);
-        // The page's switch is the saved one; set there, it takes over from --simple as a toggle does.
-        settingsWindow.setOnSimpleChanged(() -> {
-            simpleForSession = false;
-            applySimple();
-        });
-        settingsWindow.setOnTrayChanged(this::applyTraySetting);
-        settingsWindow.setOnHandlerChanged(() -> applyHandlerSetting(true));
-        settingsWindow.setOnBadgeChanged(this::applyBadgeSetting);
-        settingsWindow.setOnAutostartChanged(this::sayAutostart);
-        settingsWindow.setProfiles(profiles, new ProfilesHost());
         applyAppearance();
-        settingsWindow.setWatchFolders(watchStore, new WatchHost());
-        settingsWindow.setSearchProviders(searchStore, () -> {
-            searchPane.reloadProviders();
-            // The servers and the definition files travel with the settings.
-            if (sync != null) sync.markDirty();
-        });
-        settingsWindow.setSearchDefinitions(
-                definitionStore,
-                () -> opener.accept(definitionStore.dir().toUri().toString()));
-        settingsWindow.setRss(rss);
         session.open();
-        settingsWindow.setOnTestNotification(session::testNotification);
         sync = new SettingsSync(settings, labels, searchStore, definitionStore, configDir, new SyncHost());
-        settingsWindow.setSync(sync);
-        settingsWindow.setRemoteAccess(webApi::status, this::applyRemoteAccess);
-        applyRemoteAccess(settingsWindow::showRemoteStatus);
+        applyRemoteAccess(status -> {
+            SettingsWindow shown = settingsWindowBuilt;
+            if (shown != null) shown.showRemoteStatus(status);
+        });
         sync.addListener(() -> {
             boolean problem = sync.state().phase() == SettingsSync.Phase.PROBLEM;
             syncBadge.setVisible(problem);
@@ -643,16 +642,13 @@ public final class MainWindow {
             Clipboard.getSystemClipboard().setContent(content);
             setStatus(tr("status.copied.command"));
         });
-        log.installLogBridge(Platform::runLater);
+        log.installLogBridge(streamed::add);
         reportDefinitionProblems();
         host.getChildren().add(root);
 
         WindowGeometry.Bounds opening = openingBounds();
         Scene scene = new Scene(host, opening.width(), opening.height());
-        scene.getStylesheets()
-                .add(MainWindow.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         // The scene accelerators (the filter's, the palette's, the logs', Ctrl+1/2/3 …) are put in
         // by applyKeybindings, once the scene is the stage's, and moved by it after every rebind.
@@ -701,14 +697,13 @@ public final class MainWindow {
         stage.setScene(scene);
         // After the menus and the scene: the Keyboard page lists the commands under their menus,
         // and the first pass puts the scene's accelerators in.
-        settingsWindow.setKeyboard(keyboardCommands(), this::applyKeybindings);
         applyKeybindings();
         placeWindow(opening);
         // The live setting, not one captured at startup: the checkbox can change while the window
         // is open. Conditional on a tray having actually appeared, not on the preference alone:
         // hiding a window that leaves no icon behind is how a program becomes unreachable.
         // macOS's own Quit would arrive below as a close request and hide to the tray.
-        if (Handlers.platform(System.getProperty("os.name", "")) == Handlers.Platform.MAC) {
+        if (com.torrenta.Os.isMac()) {
             LOG.info("macOS quit handler: " + MacQuit.install(this::quit));
             // About and Settings in the application menu, where a Mac keeps them (ABOUT-01, WIN-15).
             LOG.info("macOS application menu: "
@@ -751,6 +746,7 @@ public final class MainWindow {
             stage.show();
             table.requestFocus();
         }
+        checkForUpdatesAfterFirstFrame();
         installTray();
         installBadge();
         installOpenHandlers();
@@ -819,8 +815,9 @@ public final class MainWindow {
     }
 
     public String autostartDescription() {
-        return autostartOutcome + " · " + settingsWindow.autostartDescription() + " · minimized=" + startMinimized
-                + " hiddenToTray=" + hiddenToTray;
+        return autostartOutcome + " · "
+                + (settingsWindowBuilt == null ? "settings not opened" : settingsWindowBuilt.autostartDescription())
+                + " · minimized=" + startMinimized + " hiddenToTray=" + hiddenToTray;
     }
 
     // ---- the desktop: badge, handlers, a second instance ----------------------------------------
@@ -832,7 +829,7 @@ public final class MainWindow {
     private void installBadge() {
         if (!settings.osBadge() || badge != null) return;
         Thread.ofPlatform().daemon().name("badge-init").start(() -> {
-            String os = System.getProperty("os.name", "");
+            String os = com.torrenta.Os.name();
             Badges.Attempt attempt = Badges.create(os, Handlers.desktopIdHere());
             Platform.runLater(() -> {
                 if (attempt.badge().isEmpty()) {
@@ -886,7 +883,7 @@ public final class MainWindow {
      * thread: initialising AWT there, on macOS, is the AppKit contention the headless guard is for.
      */
     private void installOpenHandlers() {
-        if (Handlers.platform(System.getProperty("os.name", "")) != Handlers.Platform.MAC) {
+        if (!com.torrenta.Os.isMac()) {
             openHandlers = "none (not macOS)";
             return;
         }
@@ -1185,12 +1182,22 @@ public final class MainWindow {
         Platform.exit();
     }
 
+    /** What the theme follower tells, kept so the window can take it back at shutdown. */
+    private final Runnable followTheme = this::applyAppearance;
+
     /** Once: what the window owns, before the engine is stopped behind it. */
     private void shutdown() {
         if (shutDown) return;
         shutDown = true;
         rememberDivider();
         rememberWindow();
+        // What outlives the window lets go of it (PERF-13): the settings, which are App's; the
+        // labels and session; the theme follower and the crash echo, which are the process's.
+        settings.setOnSaved(null);
+        labels.setOnChanged(null);
+        session.setWindowInFront(() -> false);
+        Theme.stopFollowing(followTheme);
+        DebugLog.onUncaught(null);
         log.removeLogBridge();
         session.close();
         webApi.close();
@@ -1198,9 +1205,110 @@ public final class MainWindow {
         sync.shutdown();
     }
 
+    /**
+     * The Settings window, built and wired the first time anything opens it (PERF-14): the first
+     * frame does not wait for its pages. FX thread.
+     */
+    private SettingsWindow settingsWindow() {
+        SettingsWindow built = settingsWindowBuilt;
+        if (built != null) return built;
+        SettingsWindow sw = new SettingsWindow(settings);
+        sw.setOnShowDebugLog(this::showDebugLog);
+        sw.setOnEngineSettingsChanged(this::applyEngineSettings);
+        sw.setLabels(labels, new LabelsHost());
+        sw.setOnIpFilterChanged(this::refreshIpFilter, this::ipFilterStatusText);
+        sw.setOnAppearanceChanged(this::applyAppearance);
+        // The page's switch is the saved one; set there, it takes over from --simple as a toggle does.
+        sw.setOnSimpleChanged(() -> {
+            simpleForSession = false;
+            applySimple();
+        });
+        sw.setOnTrayChanged(this::applyTraySetting);
+        sw.setOnHandlerChanged(() -> applyHandlerSetting(true));
+        sw.setOnBadgeChanged(this::applyBadgeSetting);
+        sw.setOnAutostartChanged(this::sayAutostart);
+        sw.setProfiles(profiles, new ProfilesHost());
+        sw.setWatchFolders(watchStore, new WatchHost());
+        sw.setSearchProviders(searchStore, () -> {
+            searchPane.reloadProviders();
+            // The servers and the definition files travel with the settings.
+            if (sync != null) sync.markDirty();
+        });
+        sw.setSearchDefinitions(
+                definitionStore,
+                () -> opener.accept(definitionStore.dir().toUri().toString()));
+        sw.setRss(rss);
+        sw.setOnTestNotification(session::testNotification);
+        sw.setSync(sync);
+        sw.setRemoteAccess(webApi::status, this::applyRemoteAccess);
+        sw.setKeyboard(keyboardCommands(), this::applyKeybindings);
+        Engine.Capabilities caps = capabilities;
+        if (caps != null) sw.applyCapabilities(caps);
+        sw.showRemoteStatus(webApi.status());
+        settingsWindowBuilt = sw;
+        return sw;
+    }
+
+    /** Which side windows exist yet, as "settings,log,stats" for those built: the test's. */
+    String sideWindowsBuilt() {
+        List<String> built = new ArrayList<>();
+        if (settingsWindowBuilt != null) built.add("settings");
+        if (logWindowBuilt != null) built.add("log");
+        if (statsWindowBuilt != null) built.add("stats");
+        return String.join(",", built);
+    }
+
+    /** Whether the Settings window is open; builds nothing. */
+    private boolean settingsShowing() {
+        SettingsWindow built = settingsWindowBuilt;
+        return built != null && built.isShowing();
+    }
+
+    /** Runs {@code then} on the Settings window if it has been built: a refresh of what is not there is nothing. */
+    private void ifSettingsBuilt(java.util.function.Consumer<SettingsWindow> then) {
+        SettingsWindow built = settingsWindowBuilt;
+        if (built != null) then.accept(built);
+    }
+
+    /** The Event Log window, built the first time it opens (PERF-14). */
+    private LogWindow logWindow() {
+        LogWindow built = logWindowBuilt;
+        if (built == null) {
+            built = new LogWindow(stage, log);
+            logWindowBuilt = built;
+        }
+        return built;
+    }
+
+    private boolean logShowing() {
+        LogWindow built = logWindowBuilt;
+        return built != null && built.isShowing();
+    }
+
+    /** The Statistics window, built the first time it opens (PERF-14). */
+    private StatisticsWindow statsWindow() {
+        StatisticsWindow built = statsWindowBuilt;
+        if (built == null) {
+            built = new StatisticsWindow(stage, settings.statsWindowSeconds(), this::rememberStatsWindow);
+            built.showingProperty().addListener((o, was, now) -> statsWanted = now);
+            statsWindowBuilt = built;
+        }
+        return built;
+    }
+
+    private void ifStatsBuilt(java.util.function.Consumer<StatisticsWindow> then) {
+        StatisticsWindow built = statsWindowBuilt;
+        if (built != null) then.accept(built);
+    }
+
+    private boolean statsShowing() {
+        StatisticsWindow built = statsWindowBuilt;
+        return built != null && built.isShowing();
+    }
+
     /** FX thread: a remote client changed the settings; an open Settings window shows them. */
     private void showRemoteSettings() {
-        if (settingsWindow.isShowing()) settingsWindow.reloadFromSettings();
+        if (settingsShowing()) settingsWindow().reloadFromSettings();
     }
 
     /**
@@ -1323,10 +1431,11 @@ public final class MainWindow {
         if (aboutDialog != null && aboutDialog.isShowing())
             return aboutDialog.getDialogPane().getScene();
         if (rssPane != null && rssPane.dialogScene() != null) return rssPane.dialogScene();
-        if (settingsWindow.dialogScene() != null) return settingsWindow.dialogScene();
-        if (settingsWindow.isShowing()) return settingsWindow.scene();
-        if (statsWindow.isShowing()) return statsWindow.scene();
-        if (logWindow.isShowing()) return logWindow.scene();
+        SettingsWindow built = settingsWindowBuilt;
+        if (built != null && built.dialogScene() != null) return built.dialogScene();
+        if (settingsShowing()) return settingsWindow().scene();
+        if (statsShowing()) return statsWindow().scene();
+        if (logShowing()) return logWindow().scene();
         javafx.stage.PopupWindow popup = shownPopup();
         if (popup != null) return popup.getScene();
         if (reportWindow != null && reportWindow.isShowing()) return reportWindow.scene();
@@ -1358,9 +1467,20 @@ public final class MainWindow {
      * The open menu's items for the capture hook, top to bottom: the text, {@code [icon]} when
      * one is set, {@code ---} for a separator, {@code >} before a submenu.
      */
+    /** The Settings window's rows, every page's, while it shows: the test's. */
+    String settingsRowsForTest() {
+        return settingsShowing() ? String.valueOf(settingsWindow().visibleRowsForCapture()) : "";
+    }
+
     /** The Settings window's query and page while it shows, else empty: the test's. */
+    /** The Settings window's rows as "PAGE title", once it is built: the test's (SET-06). */
+    List<String> settingsRowTitlesForTest() {
+        SettingsWindow sw = settingsWindowBuilt;
+        return sw == null ? List.of() : sw.rowTitlesForTest();
+    }
+
     String settingsStateForTest() {
-        return settingsWindow.isShowing() ? settingsWindow.searchStateForCapture() : "";
+        return settingsShowing() ? settingsWindow().searchStateForCapture() : "";
     }
 
     public List<String> menuLines() {
@@ -1408,7 +1528,7 @@ public final class MainWindow {
         if (promptDialog != null && promptDialog.isShowing()) promptDialog.close();
         if (aboutDialog != null && aboutDialog.isShowing()) aboutDialog.close();
         if (rssPane != null) rssPane.closeDialog();
-        settingsWindow.closeDialogsForCapture();
+        ifSettingsBuilt(SettingsWindow::closeDialogsForCapture);
         for (javafx.stage.Window w : List.copyOf(javafx.stage.Window.getWindows())) {
             if (w != stage && w.isShowing() && w instanceof Stage s && s.getModality() != javafx.stage.Modality.NONE)
                 s.hide();
@@ -1421,7 +1541,7 @@ public final class MainWindow {
      */
     public List<String> lateLinesForCapture() {
         List<String> out = new ArrayList<>();
-        if (settingsWindow.isShowing()) out.add("sync=" + settingsWindow.syncStateForCapture());
+        if (settingsShowing()) out.add("sync=" + settingsWindow().syncStateForCapture());
         out.add("statusbar-fit=" + statusBarFit());
         out.add("window=" + windowLine());
         // After the shot, so a drag's debounced save has had its moment.
@@ -1455,9 +1575,9 @@ public final class MainWindow {
             out.add("report=" + reportWindow.summaryForCapture());
             for (String line : reportWindow.textForCapture().lines().limit(60).toList()) out.add("report-line=" + line);
         }
-        if (statsWindow.isShowing()) {
-            out.add("stats=" + statsWindow.summaryForCapture());
-            out.add("stats-graph=" + statsWindow.graph().summaryForCapture());
+        if (statsShowing()) {
+            out.add("stats=" + statsWindow().summaryForCapture());
+            out.add("stats-graph=" + statsWindow().graph().summaryForCapture());
         }
         if (detailWanted && detail.activeTab().equals("speed")) out.add("speed-tab=" + detail.speedSummaryForCapture());
         if (detailWanted && detail.activeTab().equals("trackers"))
@@ -1470,14 +1590,15 @@ public final class MainWindow {
         out.add("simple=" + simpleForCapture());
         out.add("table=" + tableLineForCapture());
         out.add("columns=" + columnsForCapture());
-        if (!settingsWindow.profileDialogStatusForCapture().isEmpty()) {
-            out.add("dialog=" + settingsWindow.dialogTitle());
-            out.add("profile-test=" + settingsWindow.profileDialogStatusForCapture());
+        SettingsWindow sw = settingsWindowBuilt;
+        if (sw != null && !sw.profileDialogStatusForCapture().isEmpty()) {
+            out.add("dialog=" + sw.dialogTitle());
+            out.add("profile-test=" + sw.profileDialogStatusForCapture());
         }
-        if (!settingsWindow.ruleMatchesForCapture().isEmpty()) {
-            out.add("dialog=" + settingsWindow.dialogTitle());
-            out.add("rule-matches=" + settingsWindow.ruleMatchesForCapture());
-            out.add("rule-problem=" + settingsWindow.ruleProblemForCapture());
+        if (sw != null && !sw.ruleMatchesForCapture().isEmpty()) {
+            out.add("dialog=" + sw.dialogTitle());
+            out.add("rule-matches=" + sw.ruleMatchesForCapture());
+            out.add("rule-problem=" + sw.ruleProblemForCapture());
         }
         return out;
     }
@@ -1556,9 +1677,9 @@ public final class MainWindow {
         } else if (action.equals("select-all")) {
             table.getSelectionModel().selectAll();
         } else if (action.equals("event-log")) {
-            logWindow.show();
+            logWindow().show();
         } else if (action.equals("stats")) {
-            statsWindow.show();
+            statsWindow().show();
         } else if (action.equals("leak-card")) {
             leakCard.show();
         } else if (action.equals("leak-check")) {
@@ -1570,83 +1691,113 @@ public final class MainWindow {
             messagePopup.setFilterForCapture(action.substring("message-log:".length()));
         } else if (action.equals("debug-log")) {
             showDebugLog();
+        } else if (action.equals("debug-log-menu")) {
+            showDebugLog();
+            debugLogWindow().showMenuForCapture();
+        } else if (action.startsWith("debug-log-find:")) {
+            // The Debug Log's find bar, opened as Shortcut+F opens it, the query typed (~ a space).
+            showDebugLog();
+            DebugLogWindow w = debugLogWindow;
+            if (w != null) {
+                w.findBar().openOrNext();
+                w.findBar()
+                        .field()
+                        .setText(action.substring("debug-log-find:".length()).replace('~', ' '));
+            }
+        } else if (action.equals("debug-log-find-state")) {
+            // After a wait: the count once the search has landed, which the lines printed at the
+            // actions' time are too early for.
+            DebugLogWindow w = debugLogWindow;
+            if (w != null)
+                System.out.println(
+                        "capture: debug-log-find=\"" + w.findBar().field().getText() + "\" count=\""
+                                + w.findBar().countText() + "\" selected=\"" + w.selectedText() + "\"");
+        } else if (action.startsWith("log-filter:")) {
+            logWindow().show();
+            logWindow()
+                    .filter()
+                    .setText(action.substring("log-filter:".length()).replace('~', ' '));
+        } else if (action.startsWith("detail-log-filter:")) {
+            detail.logFilter()
+                    .setText(action.substring("detail-log-filter:".length()).replace('~', ' '));
         } else if (action.startsWith("welcome-clipboard:")) {
             // The card as it would read with this on the clipboard, without touching the real one.
             welcome.showClipboard(action.substring("welcome-clipboard:".length()));
         } else if (action.equals("settings")) {
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
         } else if (action.startsWith("settings-page:")) {
-            settingsWindow.show(stage);
-            settingsWindow.selectPageForCapture(action.substring("settings-page:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().selectPageForCapture(action.substring("settings-page:".length()));
         } else if (action.startsWith("settings:")) {
-            settingsWindow.show(stage);
-            settingsWindow.searchForCapture(action.substring("settings:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().searchForCapture(action.substring("settings:".length()));
         } else if (action.startsWith("settings-keys:")) {
             // Chords pressed into the Keyboard page's rows: settings-keys:recheck:Shortcut+K|Shortcut+K;limits:BS.
-            settingsWindow.show(stage);
-            settingsWindow.selectPageForCapture("KEYBOARD");
+            settingsWindow().show(stage);
+            settingsWindow().selectPageForCapture("KEYBOARD");
             System.out.println("capture: keys-pressed="
-                    + settingsWindow.pressKeysForCapture(action.substring("settings-keys:".length())));
+                    + settingsWindow().pressKeysForCapture(action.substring("settings-keys:".length())));
         } else if (action.startsWith("settings-key:")) {
             // A key in the open Settings window, where its focus is (settings-key:ESCAPE).
-            settingsWindow.keyForCapture(KeyCode.valueOf(action.substring("settings-key:".length())));
+            settingsWindow().keyForCapture(KeyCode.valueOf(action.substring("settings-key:".length())));
         } else if (action.equals("settings-close")) {
-            settingsWindow.hideForCapture();
+            settingsWindow().hideForCapture();
         } else if (action.startsWith("settings-layout:")) {
             // settings-layout:<sidebar>/<detail>, e.g. right/hidden: the General page's two rows.
             String[] ids = action.substring("settings-layout:".length()).split("/", 2);
-            settingsWindow.show(stage);
-            settingsWindow.chooseLayoutForCapture(ids[0], ids.length > 1 ? ids[1] : "");
-            settingsWindow.hideForCapture();
+            settingsWindow().show(stage);
+            settingsWindow().chooseLayoutForCapture(ids[0], ids.length > 1 ? ids[1] : "");
+            settingsWindow().hideForCapture();
         } else if (action.startsWith("settings-profile-add")) {
             // settings-profile-add, settings-profile-add:<url>; the Add Profile dialog, URL filled in
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
             int colon = action.indexOf(':');
-            settingsWindow.openProfileDialogForCapture(colon < 0 ? "" : action.substring(colon + 1), false);
+            settingsWindow().openProfileDialogForCapture(colon < 0 ? "" : action.substring(colon + 1), false);
         } else if (action.startsWith("settings-profile-dialog-test:")) {
-            settingsWindow.show(stage);
-            settingsWindow.openProfileDialogForCapture(
-                    action.substring("settings-profile-dialog-test:".length()), true);
+            settingsWindow().show(stage);
+            settingsWindow()
+                    .openProfileDialogForCapture(action.substring("settings-profile-dialog-test:".length()), true);
         } else if (action.startsWith("switch-profile:")) {
             // The profile by id, switched in place, as the Settings page's Switch now does.
             profiles.byId(action.substring("switch-profile:".length())).ifPresent(this::switchProfile);
         } else if (action.equals("settings-watch-add")) {
-            settingsWindow.show(stage);
-            settingsWindow.openWatchDialogForCapture();
+            settingsWindow().show(stage);
+            settingsWindow().openWatchDialogForCapture();
         } else if (action.startsWith("settings-search-add")) {
             // settings-search-add, settings-search-add:<url>, settings-search-test:<url> (Test pressed)
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
             int colon = action.indexOf(':');
-            settingsWindow.openSearchDialogForCapture(colon < 0 ? "" : action.substring(colon + 1), false);
+            settingsWindow().openSearchDialogForCapture(colon < 0 ? "" : action.substring(colon + 1), false);
         } else if (action.startsWith("settings-search-dialog-test:")) {
-            settingsWindow.show(stage);
-            settingsWindow.openSearchDialogForCapture(action.substring("settings-search-dialog-test:".length()), true);
+            settingsWindow().show(stage);
+            settingsWindow()
+                    .openSearchDialogForCapture(action.substring("settings-search-dialog-test:".length()), true);
         } else if (action.equals("settings-search-test")) {
-            settingsWindow.show(stage);
-            settingsWindow.testSearchProviderForCapture();
+            settingsWindow().show(stage);
+            settingsWindow().testSearchProviderForCapture();
         } else if (action.startsWith("settings-sync-switch:")) {
             // settings-sync-switch:on|off: the Sync page's switch, as a click.
-            settingsWindow.show(stage);
-            settingsWindow.syncSwitchForCapture(action.endsWith(":on"));
+            settingsWindow().show(stage);
+            settingsWindow().syncSwitchForCapture(action.endsWith(":on"));
         } else if (action.startsWith("settings-autostart:")) {
             // settings-autostart:on|off|tray|window: General's start-at-login box, or its tray box, as a click.
-            settingsWindow.show(stage);
-            settingsWindow.autostartForCapture(action.substring("settings-autostart:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().autostartForCapture(action.substring("settings-autostart:".length()));
         } else if (action.startsWith("settings-sync-url:")) {
             // settings-sync-url:<url>: typed into the Sync page's field, then Enter.
-            settingsWindow.show(stage);
-            settingsWindow.syncUrlForCapture(action.substring("settings-sync-url:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().syncUrlForCapture(action.substring("settings-sync-url:".length()));
         } else if (action.startsWith("settings-sync-create:")) {
             // settings-sync-create:<name>: Create on GitHub pressed, the name typed, OK pressed.
-            settingsWindow.show(stage);
-            settingsWindow.createSyncRepositoryForCapture(action.substring("settings-sync-create:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().createSyncRepositoryForCapture(action.substring("settings-sync-create:".length()));
         } else if (action.equals("settings-definitions-reload")) {
-            settingsWindow.show(stage);
-            settingsWindow.reloadDefinitionsForCapture();
+            settingsWindow().show(stage);
+            settingsWindow().reloadDefinitionsForCapture();
         } else if (action.startsWith("settings-definitions-export:")) {
             // The Search page's Export to zip, past its native chooser.
-            settingsWindow.show(stage);
-            settingsWindow.exportDefinitions(Path.of(action.substring("settings-definitions-export:".length())));
+            settingsWindow().show(stage);
+            settingsWindow().exportDefinitions(Path.of(action.substring("settings-definitions-export:".length())));
         } else if (action.startsWith("view:")) {
             ViewSwitch.parse(action.substring("view:".length()))
                     .ifPresentOrElse(this::show, () -> System.err.println("capture: no view " + action));
@@ -1677,9 +1828,9 @@ public final class MainWindow {
                     .toList());
         } else if (action.startsWith("settings-rss-rule-add")) {
             // settings-rss-rule-add, settings-rss-rule-add:<must contain>: the Add RSS Rule dialog from Settings → RSS.
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
             int colon = action.indexOf(':');
-            settingsWindow.openRuleDialogForCapture(colon < 0 ? "" : action.substring(colon + 1));
+            settingsWindow().openRuleDialogForCapture(colon < 0 ? "" : action.substring(colon + 1));
         } else if (action.equals("rss-rule-from-title")) {
             // The context menu's Create rule from title on the first article, once the feeds are fetched.
             showRss();
@@ -1688,9 +1839,9 @@ public final class MainWindow {
             showRss();
             rssPane.actOnArticleForCapture(true);
         } else if (action.startsWith("settings-rss-add")) {
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
             int colon = action.indexOf(':');
-            settingsWindow.openRssDialogForCapture(colon < 0 ? "" : action.substring(colon + 1));
+            settingsWindow().openRssDialogForCapture(colon < 0 ? "" : action.substring(colon + 1));
         } else if (action.equals("search")) {
             showSearch();
         } else if (action.startsWith("search:")) {
@@ -1859,9 +2010,13 @@ public final class MainWindow {
                 undoNewest();
             });
             later.play();
+        } else if (action.startsWith("config-export:")) {
+            exportConfigurationTo(Path.of(action.substring("config-export:".length())));
+        } else if (action.startsWith("config-import:")) {
+            importConfigurationFrom(Path.of(action.substring("config-import:".length())));
         } else if (action.startsWith("export-to:")) {
             // The selection exported into a folder, as Export does past its (native) chooser.
-            export(exportTargets(selectedTorrents(), Path.of(action.substring("export-to:".length()))));
+            exportInto(selectedTorrents(), Path.of(action.substring("export-to:".length())));
         } else if (action.equals("select-first")) {
             table.getSelectionModel().clearAndSelect(0);
         } else if (action.startsWith("select-rows:")) {
@@ -1980,7 +2135,8 @@ public final class MainWindow {
         } else if (action.equals("palette")) {
             palette.show(offeredCommands());
         } else if (action.startsWith("palette:")) {
-            palette.show(offeredCommands());
+            // A palette already open keeps showing, its query replaced.
+            if (!palette.isShowing()) palette.show(offeredCommands());
             palette.setQueryForCapture(action.substring("palette:".length()));
         } else if (List.of("torrent.remove", "torrent.removeWithData").contains(CommandRenames.current(action))) {
             // Its question is a modal showAndWait, which a capture's timeline may not open.
@@ -1996,9 +2152,22 @@ public final class MainWindow {
         System.out.println("capture: selected="
                 + table.getSelectionModel().getSelectedItems().size());
         if (palette.isShowing()) System.out.println("capture: palette=" + palette.visibleCommands());
-        if (logWindow.isShowing()) System.out.println("capture: log-window=showing");
+        if (logShowing())
+            System.out.println("capture: log-window=showing shown="
+                    + logWindow().shown() + " filter=\"" + logWindow().filter().getText() + "\"");
+        if (!detail.logFilter().getText().isEmpty())
+            System.out.println(
+                    "capture: detail-log=filter=\"" + detail.logFilter().getText() + "\" lines=" + detail.logLines());
         if (messagePopup.isShowing()) System.out.println("capture: message-log=" + messagePopup.visibleLines());
-        if (debugLogWindow != null && debugLogWindow.isShowing()) System.out.println("capture: debug-log=showing");
+        DebugLogWindow debugShown = debugLogWindow;
+        if (debugShown != null && debugShown.isShowing()) {
+            FindBar bar = debugShown.findBar();
+            System.out.println("capture: debug-log=showing"
+                    + (bar.isOpen()
+                            ? " find=\"" + bar.field().getText() + "\" count=\"" + bar.countText() + "\" selected=\""
+                                    + debugShown.selectedText() + "\""
+                            : ""));
+        }
         if (reportWindow != null && reportWindow.isShowing()) System.out.println("capture: report=showing");
         if (currentDialog != null && currentDialog.isShowing()) {
             System.out.println("capture: dialog=" + currentDialog.title());
@@ -2030,19 +2199,20 @@ public final class MainWindow {
         System.out.println("capture: layout=sidebar:"
                 + SidebarPlace.of(sidebar.isVisible(), settings.sidebarSide()).id() + " detail:" + detailPlace.id());
         if (detailWanted) System.out.println("capture: detail=" + detail.summary());
-        if (settingsWindow.isShowing())
-            System.out.println("capture: settings=" + settingsWindow.visibleRowsForCapture());
-        if (settingsWindow.isShowing())
-            System.out.println("capture: settings-search=" + settingsWindow.searchStateForCapture());
-        if (!settingsWindow.dialogTitle().isEmpty())
-            System.out.println("capture: dialog=" + settingsWindow.dialogTitle());
-        if (!settingsWindow.searchStatus().isEmpty())
-            System.out.println("capture: search=" + settingsWindow.searchStatus());
-        if (settingsWindow.isShowing())
-            for (String row : settingsWindow.definitionsForCapture()) System.out.println("capture: definition=" + row);
-        if (settingsWindow.isShowing()
-                && !settingsWindow.definitionStatusForCapture().isEmpty())
-            System.out.println("capture: definitions-status=" + settingsWindow.definitionStatusForCapture());
+        if (settingsShowing())
+            System.out.println("capture: settings=" + settingsWindow().visibleRowsForCapture());
+        if (settingsShowing())
+            System.out.println("capture: settings-search=" + settingsWindow().searchStateForCapture());
+        SettingsWindow opened = settingsWindowBuilt;
+        if (opened != null && !opened.dialogTitle().isEmpty())
+            System.out.println("capture: dialog=" + opened.dialogTitle());
+        if (opened != null && !opened.searchStatus().isEmpty())
+            System.out.println("capture: search=" + opened.searchStatus());
+        if (settingsShowing())
+            for (String row : settingsWindow().definitionsForCapture())
+                System.out.println("capture: definition=" + row);
+        if (settingsShowing() && !settingsWindow().definitionStatusForCapture().isEmpty())
+            System.out.println("capture: definitions-status=" + settingsWindow().definitionStatusForCapture());
         if (session.watcher() != null) System.out.println("capture: watch=" + watchStatusText());
         System.out.println("capture: view=" + view.id() + " focus=" + focusForCapture());
         System.out.println("capture: view-strip=" + viewStrip.describe());
@@ -2057,10 +2227,10 @@ public final class MainWindow {
             if (!rssPane.dialogTitle().isEmpty())
                 System.out.println("capture: dialog=" + rssPane.dialogTitle() + " | " + rssPane.dialogStatus());
         }
-        if (!settingsWindow.rssStatus().isEmpty())
-            System.out.println("capture: rss-settings=" + settingsWindow.rssStatus());
-        if (settingsWindow.isShowing())
-            for (String row : settingsWindow.rulesForCapture()) System.out.println("capture: rss-rule=" + row);
+        if (opened != null && !opened.rssStatus().isEmpty())
+            System.out.println("capture: rss-settings=" + opened.rssStatus());
+        if (settingsShowing())
+            for (String row : settingsWindow().rulesForCapture()) System.out.println("capture: rss-rule=" + row);
     }
 
     /** The Search tab's lines: after every action, and again once a filter typed by one applies. */
@@ -2078,7 +2248,7 @@ public final class MainWindow {
      * command's output lines go to the log only; the status bar keeps the line that says it ran.
      */
     private void reportFromWorker(EngineEvent event) {
-        Platform.runLater(() -> {
+        streamed.add(() -> {
             log.add(event);
             if (!event.message().startsWith(Automation.OUTPUT_PREFIX)) setStatus(event.message(), event.level());
         });
@@ -2097,7 +2267,6 @@ public final class MainWindow {
         applyTitle();
         engineUp.countDown();
         setStatus(engineDescription);
-        maybeCheckForUpdates();
     }
 
     // ---- watch folders --------------------------------------------------------------------------
@@ -2158,7 +2327,7 @@ public final class MainWindow {
 
         @Override
         public void event(EngineEvent event) {
-            Platform.runLater(() -> {
+            streamed.add(() -> {
                 log.add(event);
                 setStatus(event.message(), event.level());
             });
@@ -2181,7 +2350,8 @@ public final class MainWindow {
 
         @Override
         public void watchStatusChanged() {
-            Platform.runLater(settingsWindow::refreshWatchStatus);
+            // On the FX thread, and only once the window exists: a status nobody can see is no work.
+            Platform.runLater(() -> ifSettingsBuilt(SettingsWindow::refreshWatchStatus));
         }
 
         @Override
@@ -2215,7 +2385,7 @@ public final class MainWindow {
             applyAppearance();
             applyKeybindings();
             refreshIpFilter(false);
-            if (settingsWindow.isShowing()) settingsWindow.reloadFromSettings();
+            if (settingsShowing()) settingsWindow().reloadFromSettings();
         }
 
         @Override
@@ -2224,14 +2394,14 @@ public final class MainWindow {
             for (String name : change.removedCategories()) labelsHost.categoryDeleted(name);
             for (String name : change.removedTags()) labelsHost.tagDeleted(name);
             labelsHost.labelsChanged();
-            settingsWindow.reloadLabels();
+            ifSettingsBuilt(sw -> sw.reloadLabels());
         }
 
         @Override
         public void searchApplied() {
             reportDefinitionProblems();
             searchPane.reloadProviders();
-            settingsWindow.reloadSearchPage();
+            ifSettingsBuilt(sw -> sw.reloadSearchPage());
         }
 
         @Override
@@ -2249,7 +2419,7 @@ public final class MainWindow {
     private void reportIpFilter(String text) {
         Platform.runLater(() -> {
             setStatus(text);
-            settingsWindow.refreshIpFilterStatus();
+            ifSettingsBuilt(sw -> sw.refreshIpFilterStatus());
         });
     }
 
@@ -2298,11 +2468,42 @@ public final class MainWindow {
 
     // ---- updates --------------------------------------------------------------------------------
 
-    /** After startup, at most once a day, and only if the setting allows; says nothing on failure. */
+    /**
+     * The automatic check: {@link UpdateStart#AFTER_FIRST_FRAME} after the first frame (DIAG-05),
+     * then once a process, at most once a day, and only if the setting allows; says nothing on
+     * failure. FX thread.
+     */
+    private void checkForUpdatesAfterFirstFrame() {
+        afterFirstFrame(() -> {
+            javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(
+                    javafx.util.Duration.millis(UpdateStart.AFTER_FIRST_FRAME.toMillis()));
+            wait.setOnFinished(e -> maybeCheckForUpdates());
+            wait.play();
+        });
+    }
+
+    /**
+     * FX thread: runs {@code task} once the window's first frame is laid out (PERF-15), so what
+     * nobody waits for starts after it. A window that starts hidden behind the tray paints no
+     * frame: the task then runs on the next turn of the FX thread.
+     */
+    public void afterFirstFrame(Runnable task) {
+        if (!stage.isShowing()) {
+            Platform.runLater(task);
+            return;
+        }
+        Scene scene = stage.getScene();
+        Runnable[] firstFrame = new Runnable[1];
+        firstFrame[0] = () -> {
+            scene.removePostLayoutPulseListener(firstFrame[0]);
+            task.run();
+        };
+        scene.addPostLayoutPulseListener(firstFrame[0]);
+    }
+
     private void maybeCheckForUpdates() {
-        if (!settings.updateCheck()) return;
         long now = System.currentTimeMillis();
-        if (!UpdateCheck.isDue(settings.lastUpdateCheck(), now, UpdateCheck.DEFAULT_INTERVAL_MS)) return;
+        if (!UpdateStart.due(settings.updateCheck(), settings.lastUpdateCheck(), now)) return;
         settings.setLastUpdateCheck(now);
         settings.saveLater();
         startUpdateCheck(outcome -> onUpdateOutcome(outcome, false));
@@ -2349,10 +2550,9 @@ public final class MainWindow {
         if (!outcome.available() || latest == null) return;
         if (!manual && latest.version().equals(settings.dismissedUpdate())) return;
         availableUpdate = latest;
-        downloadUpdateItem.setText(tr("menu.help.downloadUpdate", AppInfo.NAME, availableUpdate.version()));
-        skipUpdateItem.setText(tr("menu.help.skipVersion", availableUpdate.version()));
         downloadUpdateItem.setVisible(true);
         skipUpdateItem.setVisible(true);
+        updateOffered.set(true);
         updateBadge.setText(tr("status.updateBadge", availableUpdate.version()));
         updateBadge.setVisible(true);
         updateBadge.setManaged(true);
@@ -2395,6 +2595,7 @@ public final class MainWindow {
         availableUpdate = null;
         downloadUpdateItem.setVisible(false);
         skipUpdateItem.setVisible(false);
+        updateOffered.set(false);
         updateBadge.setVisible(false);
         updateBadge.setManaged(false);
         refreshAboutUpdate();
@@ -2484,7 +2685,7 @@ public final class MainWindow {
     private void switchProfile(EngineProfile next) {
         settings.setEngineProfile(next.id());
         settings.saveLater();
-        settingsWindow.refreshProfiles();
+        ifSettingsBuilt(sw -> sw.refreshProfiles());
         if (next.id().equals(profile.id()) && engine != null) {
             setStatus(tr("status.profileInUse", next.displayName()));
             return;
@@ -2614,12 +2815,73 @@ public final class MainWindow {
      * this machine (or the capture hook's), each read and planned on a worker, then the chosen
      * torrents brought over on another; the session logs the summary and each failure.
      */
+    /** File → Export Configuration…: the config folder as a zip named for the time (SET-12). */
+    private void exportConfiguration() {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle(tr("dialog.exportConfig.title"));
+        chooser.setInitialFileName(com.torrenta.store.ConfigArchive.fileName(java.time.LocalDateTime.now()));
+        chooser.getExtensionFilters()
+                .add(new javafx.stage.FileChooser.ExtensionFilter(tr("settings.search.export.filter"), "*.zip"));
+        java.io.File chosen = chooser.showSaveDialog(stage);
+        if (chosen != null) exportConfigurationTo(chosen.toPath());
+    }
+
+    /** Writes the zip on a virtual thread, the settings saved first, and says how it went. */
+    void exportConfigurationTo(Path zip) {
+        Thread.ofVirtual().name("config-export").start(() -> {
+            // What is still queued lands first, off the FX thread (PERF-01).
+            settings.flush();
+            com.torrenta.store.StoreWrites.flush();
+            try {
+                int files = com.torrenta.store.ConfigArchive.export(configDir, zip);
+                Platform.runLater(() -> setStatus(tr("status.configExported", files, zip)));
+            } catch (IOException | RuntimeException e) {
+                String why = String.valueOf(e.getMessage());
+                Platform.runLater(() -> setStatus(tr("status.configExportFailed", zip, why), EngineEvent.Level.ERROR));
+            }
+        });
+    }
+
+    /** File → Import Configuration…: a zip Export wrote, put in place at the next start (SET-12). */
+    private void importConfiguration() {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle(tr("dialog.importConfig.title"));
+        chooser.getExtensionFilters()
+                .add(new javafx.stage.FileChooser.ExtensionFilter(tr("settings.search.export.filter"), "*.zip"));
+        java.io.File chosen = chooser.showOpenDialog(stage);
+        if (chosen != null) importConfigurationFrom(chosen.toPath());
+    }
+
+    /** Stages the zip's files on a virtual thread and says they take effect at the next start. */
+    void importConfigurationFrom(Path zip) {
+        Thread.ofVirtual().name("config-import").start(() -> {
+            try {
+                int files = com.torrenta.store.ConfigArchive.stage(zip, configDir);
+                Platform.runLater(() -> setStatus(tr("status.configImported", files, zip, AppInfo.NAME)));
+            } catch (IOException | RuntimeException e) {
+                String why = String.valueOf(e.getMessage());
+                Platform.runLater(() -> setStatus(tr("status.configImportFailed", zip, why), EngineEvent.Level.ERROR));
+            }
+        });
+    }
+
     private void importFromClient() {
         if (engine == null || (importDialog != null && importDialog.isShowing())) return;
         Path home = Path.of(System.getProperty("user.home"));
-        List<Path> found = importFolderForCapture != null
-                ? List.of()
-                : ImportText.found(System.getProperty("os.name"), home, System.getenv());
+        if (importFolderForCapture != null) {
+            importFrom(home, List.of());
+            return;
+        }
+        // The other clients' folders looked for on a virtual thread (PERF-01), the dialog opened after.
+        OffFx.run("import-find", () -> {
+            List<Path> found = ImportText.found(com.torrenta.Os.name(), home, System.getenv());
+            OffFx.back(() -> importFrom(home, found));
+        });
+    }
+
+    /** The Import dialog over the folders {@code found}, then the import of what was ticked. */
+    private void importFrom(Path home, List<Path> found) {
+        if (engine == null || (importDialog != null && importDialog.isShowing())) return;
         ImportDialog dialog = new ImportDialog(stage, found, folder -> loadImport(folder, home));
         if (importFolderForCapture != null) {
             dialog.showFolder(importFolderForCapture);
@@ -2639,7 +2901,7 @@ public final class MainWindow {
             try {
                 session.importTorrents(chosen.get());
             } catch (EngineException ex) {
-                Platform.runLater(() -> setStatus(ex.getMessage(), EngineEvent.Level.ERROR));
+                OffFx.back(() -> setStatus(ex.getMessage(), EngineEvent.Level.ERROR));
             }
         });
     }
@@ -3138,13 +3400,19 @@ public final class MainWindow {
         };
     }
 
+    /** The latest publications read asked for: an older read's answer, arriving late, is dropped (PERF-03). */
+    private final java.util.concurrent.atomic.AtomicLong publicationsAsked =
+            new java.util.concurrent.atomic.AtomicLong();
+
     /** Any thread: what this machine publishes, by the current version's id, read off the FX thread. */
     private void refreshPublications() {
+        long mine = publicationsAsked.incrementAndGet();
         Thread.ofVirtual().name("publications").start(() -> {
             Map<String, com.torrenta.engine.Publication> byId = new java.util.HashMap<>();
             for (com.torrenta.engine.Publication p : session.publications())
                 if (!p.torrentId().isEmpty()) byId.put(p.torrentId(), p);
             Platform.runLater(() -> {
+                if (mine != publicationsAsked.get()) return; // a newer read is on its way
                 publishedById = Map.copyOf(byId);
                 publicationMarks.set(publicationMarks.get() + 1);
             });
@@ -3307,7 +3575,8 @@ public final class MainWindow {
             draw(engine, frame, stats, work.detail());
         } else {
             ticksSkipped.incrementAndGet();
-            if (stats != null) Platform.runLater(() -> statsWindow.update(stats, session.history(), nowSeconds));
+            if (stats != null && statsWindowBuilt != null)
+                Platform.runLater(() -> ifStatsBuilt(w -> w.update(stats, session.history(), nowSeconds)));
         }
     }
 
@@ -3340,7 +3609,7 @@ public final class MainWindow {
             showNetwork(f.port(), f.dht(), space);
             showLeak(f.leak(), f.checking());
             applyDetail(shown, nowSeconds);
-            if (stats != null) statsWindow.update(stats, session.history(), nowSeconds);
+            if (stats != null) ifStatsBuilt(w -> w.update(stats, session.history(), nowSeconds));
         });
     }
 
@@ -3431,7 +3700,7 @@ public final class MainWindow {
     private void rememberStatsWindow(int seconds) {
         settings.setStatsWindowSeconds(seconds);
         settings.saveLater();
-        statsWindow.graph().setWindow(seconds);
+        ifStatsBuilt(w -> w.graph().setWindow(seconds));
         detail.setSpeedWindow(seconds);
     }
 
@@ -4362,6 +4631,7 @@ public final class MainWindow {
     /** The selection in force: the sidebar draws it, the list obeys it, the settings keep it. */
     private void setSidebarSelection(SidebarSelection selection) {
         sidebarSelection = selection;
+        viewChosen.set(selection.view().kind() == SidebarFilter.Kind.VIEW);
         sidebar.select(selection);
         applyFilters();
         selection.format().forEach((axis, text) -> settings.setSidebarChoice(axis.key(), text));
@@ -4542,9 +4812,18 @@ public final class MainWindow {
             chooser.setTitle(tr("window.export.folderTitle", selected.size()));
             java.io.File dir = chooser.showDialog(stage);
             if (dir == null) return;
-            targets.putAll(exportTargets(selected, dir.toPath()));
+            exportInto(selected, dir.toPath());
+            return;
         }
         export(targets);
+    }
+
+    /** Into {@code dir}, its listing read on a virtual thread (PERF-01), then the export as usual. */
+    private void exportInto(List<Torrent> torrents, Path dir) {
+        OffFx.run("export-names", () -> {
+            Map<Torrent, Path> targets = exportTargets(torrents, dir);
+            OffFx.back(() -> export(targets));
+        });
     }
 
     /** Each torrent's file in {@code dir}: its own name, made unique against what is there. */
@@ -4612,283 +4891,168 @@ public final class MainWindow {
                 table.getSelectionModel().getSelectedItems(),
                 publicationMarks);
         List<Command> all = new ArrayList<>(List.of(
-                new Command(
-                        "torrent.newVersion",
-                        tr("command.newVersion"),
-                        null,
-                        gate("torrent.newVersion", published),
-                        this::newVersion),
+                new Command("torrent.newVersion", null, gate("torrent.newVersion", published), this::newVersion),
                 new Command(
                         "torrent.copyUpdatableLink",
-                        tr("command.copyUpdatableLink"),
                         null,
                         gate("torrent.copyUpdatableLink", published),
                         this::copyUpdatableLink),
-                new Command(
-                        "file.create",
-                        tr("command.create"),
-                        Chords.of("file.create"),
-                        gate("file.create", always),
-                        this::createTorrent),
-                new Command("file.open", tr("command.addFile"), Chords.of("file.open"), always, this::addTorrentFile),
-                new Command(
-                        "file.addMagnet",
-                        tr("command.addMagnet"),
-                        Chords.of("file.addMagnet"),
-                        always,
-                        this::addMagnetLink),
+                new Command("file.create", Chords.of("file.create"), gate("file.create", always), this::createTorrent),
+                new Command("file.open", Chords.of("file.open"), always, this::addTorrentFile),
+                new Command("file.addMagnet", Chords.of("file.addMagnet"), always, this::addMagnetLink),
                 // The chord is a scene accelerator, not a menu one: Ctrl+V in a text field must paste.
                 new Command(
                         "file.addFromClipboard",
-                        tr("command.addClipboard"),
                         null,
                         Chords.of("file.addFromClipboard").getDisplayText(),
                         always,
                         this::addFromClipboard),
-                new Command(
-                        "torrent.pauseResume",
-                        tr("command.pauseResume"),
-                        null,
-                        tr("key.space"),
-                        selection,
-                        this::togglePause),
+                new Command("torrent.pauseResume", null, tr("key.space"), selection, this::togglePause),
                 new Command(
                         "torrent.forceResume",
-                        tr("command.forceResume"),
                         Chords.of("torrent.forceResume"),
                         selection,
                         () -> onSelection(tr("actions.verb.forced"), (e, t) -> e.forceResume(t.id()))),
                 new Command(
                         "torrent.recheck",
-                        tr("command.recheck"),
                         Chords.of("torrent.recheck"),
                         torrents,
                         () -> onTorrents(
                                 tr("actions.verb.rechecking"), torrentsSelected(), (e, t) -> e.recheck(t.id()))),
                 new Command(
                         "torrent.reannounce",
-                        tr("command.reannounce"),
                         Chords.of("torrent.reannounce"),
                         torrents,
                         () -> onTorrents(
                                 tr("actions.verb.reannounced"), torrentsSelected(), (e, t) -> e.reannounce(t.id()))),
                 new Command(
                         "torrent.sequential",
-                        tr("command.sequential"),
                         Chords.of("torrent.sequential"),
                         gate("torrent.sequential", torrents),
                         this::toggleSequential),
-                new Command(
-                        "torrent.superSeed",
-                        tr("command.superSeed"),
-                        null,
-                        gate("torrent.superSeed", torrents),
-                        this::toggleSuperSeeding),
-                new Command(
-                        "torrent.limits",
-                        tr("command.limits"),
-                        Chords.of("torrent.limits"),
-                        selection,
-                        this::editLimits),
+                new Command("torrent.superSeed", null, gate("torrent.superSeed", torrents), this::toggleSuperSeeding),
+                new Command("torrent.limits", Chords.of("torrent.limits"), selection, this::editLimits),
                 // The four chords are also taken on the table itself (onTableChord): its own
                 // Ctrl+Shift+arrow bindings would consume them before the accelerators saw them.
                 new Command(
                         "torrent.queue.top",
-                        tr("command.queueTop"),
                         Chords.of("torrent.queue.top"),
                         gate("torrent.queue.top", torrents),
                         () -> queueMove(Engine.QueueMove.TOP)),
                 new Command(
                         "torrent.queue.up",
-                        tr("command.queueUp"),
                         Chords.of("torrent.queue.up"),
                         gate("torrent.queue.up", torrents),
                         () -> queueMove(Engine.QueueMove.UP)),
                 new Command(
                         "torrent.queue.down",
-                        tr("command.queueDown"),
                         Chords.of("torrent.queue.down"),
                         gate("torrent.queue.down", torrents),
                         () -> queueMove(Engine.QueueMove.DOWN)),
                 new Command(
                         "torrent.queue.bottom",
-                        tr("command.queueBottom"),
                         Chords.of("torrent.queue.bottom"),
                         gate("torrent.queue.bottom", torrents),
                         () -> queueMove(Engine.QueueMove.BOTTOM)),
                 new Command(
                         "torrent.setLocation",
-                        tr("command.setLocation"),
                         Chords.of("torrent.setLocation"),
                         gate("torrent.setLocation", selection),
                         this::setLocation),
                 new Command(
                         "torrent.chooseFiles",
-                        tr("command.chooseFiles"),
                         null,
                         filesToChoose,
                         () -> selectedTorrents().stream().findFirst().ifPresent(t -> chooseFiles(t.id()))),
-                new Command(
-                        "torrent.setCategory",
-                        tr("command.setCategory"),
-                        Chords.of("torrent.setCategory"),
-                        selection,
-                        this::chooseCategory),
-                new Command(
-                        "torrent.editTags",
-                        tr("command.editTags"),
-                        Chords.of("torrent.editTags"),
-                        selection,
-                        this::editTags),
-                new Command("torrent.manageCategories", tr("command.manageCategories"), null, always, () -> {
-                    settingsWindow.show(stage);
-                    settingsWindow.selectPageForCapture("LABELS");
+                new Command("torrent.setCategory", Chords.of("torrent.setCategory"), selection, this::chooseCategory),
+                new Command("torrent.editTags", Chords.of("torrent.editTags"), selection, this::editTags),
+                new Command("torrent.manageCategories", null, always, () -> {
+                    settingsWindow().show(stage);
+                    settingsWindow().selectPageForCapture("LABELS");
                 }),
                 new Command(
                         "torrent.copyName",
-                        tr("command.copyName"),
                         Chords.of("torrent.copyName"),
                         selection,
                         () -> copyToClipboard("status.copied.name", Torrent::name)),
                 new Command(
                         "torrent.copyHash",
-                        tr("command.copyHash"),
                         Chords.of("torrent.copyHash"),
                         torrents,
                         () -> copyToClipboard("status.copied.infoHash", torrentsSelected(), Torrent::id)),
-                new Command(
-                        "torrent.copyMagnet",
-                        tr("command.copyMagnet"),
-                        Chords.of("torrent.copyMagnet"),
-                        torrents,
-                        this::copyMagnetLinks),
+                new Command("torrent.copyMagnet", Chords.of("torrent.copyMagnet"), torrents, this::copyMagnetLinks),
                 // F2 is handled on the table, like Space and Delete: a text field takes it too.
-                new Command(
-                        "torrent.rename",
-                        tr("command.rename"),
-                        null,
-                        "F2",
-                        gate("torrent.rename", selection),
-                        this::renameTorrent),
-                new Command(
-                        "edit.undo",
-                        tr("command.undo"),
-                        null,
-                        Chords.of("edit.undo").getDisplayText(),
-                        canUndo,
-                        this::undoNewest),
+                new Command("torrent.rename", null, "F2", gate("torrent.rename", selection), this::renameTorrent),
+                new Command("edit.undo", null, Chords.of("edit.undo").getDisplayText(), canUndo, this::undoNewest),
                 new Command(
                         "torrent.export",
-                        tr("command.exportTorrent"),
                         Chords.of("torrent.export"),
                         gate("torrent.export", torrents),
                         this::exportTorrents),
                 new Command(
                         "torrent.openFolder",
-                        tr("command.openFolder"),
                         Chords.of("torrent.openFolder"),
                         gate("torrent.openFolder", selection),
                         this::openFolder),
-                new Command(
-                        "torrent.remove", tr("command.remove"), null, tr("key.delete"), selection, () -> remove(false)),
-                new Command(
-                        "torrent.removeWithData",
-                        tr("command.removeData"),
-                        null,
-                        tr("key.shiftDelete"),
-                        selection,
-                        () -> remove(true)),
+                new Command("torrent.remove", null, tr("key.delete"), selection, () -> remove(false)),
+                new Command("torrent.removeWithData", null, tr("key.shiftDelete"), selection, () -> remove(true)),
                 new Command(
                         "speed.toggleAlternative",
-                        tr("command.altSpeed"),
                         Chords.of("speed.toggleAlternative"),
                         always,
                         this::toggleAlternativeSpeed),
-                new Command("app.quit", tr("menu.file.quit"), Chords.of("app.quit"), always, this::quit),
-                new Command("help.checkForUpdates", tr("command.checkUpdates"), null, always, this::checkForUpdatesNow),
-                new Command("help.about", tr("command.about", AppInfo.NAME), null, always, this::showAbout),
-                new Command("help.pauta", tr("command.pauta"), null, always, this::showPauta),
-                new Command(
-                        "help.documentation",
-                        tr("command.documentation"),
-                        null,
-                        always,
-                        () -> opener.accept(AppInfo.DOCS)),
+                new Command("app.quit", Chords.of("app.quit"), always, this::quit),
+                new Command("help.checkForUpdates", null, always, this::checkForUpdatesNow),
+                new Command("help.about", null, always, this::showAbout),
+                new Command("help.pauta", null, always, this::showPauta),
+                new Command("help.documentation", null, always, () -> opener.accept(AppInfo.DOCS)),
                 // The keyboard reference is the keybinding editor: Settings' Keyboard page, searchable
                 // and grouped as the menus are (DOCS-08).
-                new Command("help.keyboardShortcuts", tr("command.keyboardShortcuts"), null, always, () -> {
-                    settingsWindow.show(stage);
-                    settingsWindow.selectPage("KEYBOARD");
+                new Command("help.keyboardShortcuts", null, always, () -> {
+                    settingsWindow().show(stage);
+                    settingsWindow().selectPage("KEYBOARD");
                 }),
                 new Command(
                         "app.settings",
-                        tr("command.settings"),
                         Chords.of("app.settings"),
                         always,
-                        () -> settingsWindow.show(stage)),
-                new Command("engine.switchProfile", tr("command.switchProfile"), null, always, this::chooseProfile),
+                        () -> settingsWindow().show(stage)),
+                new Command("engine.switchProfile", null, always, this::chooseProfile),
                 new Command(
-                        "file.importFromClient",
-                        tr("command.importFromClient"),
-                        null,
-                        gate("file.importFromClient", always),
-                        this::importFromClient),
-                new Command("engine.retry", tr("command.retryEngine"), null, engineDown, () -> startEngine(profile)),
-                new Command("view.search", tr("command.search"), Chords.of("view.search"), always, this::showSearch),
+                        "file.importFromClient", null, gate("file.importFromClient", always), this::importFromClient),
+                new Command("app.exportConfiguration", null, always, this::exportConfiguration),
+                new Command("app.importConfiguration", null, always, this::importConfiguration),
+                new Command("engine.retry", null, engineDown, () -> startEngine(profile)),
+                new Command("view.search", Chords.of("view.search"), always, this::showSearch),
                 new Command(
                         "search.clear",
-                        tr("command.searchClear"),
                         null,
                         tr("dialog.common.key.esc"),
                         searchPane.clearableProperty(),
                         this::clearSearch),
-                new Command("view.rss", tr("command.rss"), Chords.of("view.rss"), always, this::showRss),
-                new Command("rss.runRules", tr("command.rssRunRules"), null, always, rss::runRulesNow),
-                new Command(
-                        "view.transfers",
-                        tr("command.transfers"),
-                        null,
-                        tr("dialog.common.key.esc"),
-                        always,
-                        this::showTransfers),
+                new Command("view.rss", Chords.of("view.rss"), always, this::showRss),
+                new Command("rss.runRules", null, always, rss::runRulesNow),
+                new Command("view.transfers", null, tr("dialog.common.key.esc"), always, this::showTransfers),
                 // The cycling chords are a scene filter, not accelerators: Ctrl+Tab is focus
                 // traversal's key, and an accelerator would lose it to the focused control.
                 new Command(
                         "view.next",
-                        tr("command.viewNext"),
                         null,
                         Chords.of("view.next").getDisplayText(),
                         always,
                         () -> show(ViewSwitch.next(view))),
                 new Command(
                         "view.previous",
-                        tr("command.viewPrevious"),
                         null,
                         Chords.of("view.previous").getDisplayText(),
                         always,
                         () -> show(ViewSwitch.previous(view))),
                 new Command(
-                        "filter.focus",
-                        tr("command.filter"),
-                        null,
-                        Chords.of("filter.focus").getDisplayText(),
-                        always,
-                        this::focusFilter),
-                new Command(
-                        "filter.saveView",
-                        tr("command.saveView"),
-                        Chords.of("filter.saveView"),
-                        filterSaveable,
-                        this::saveView),
-                new Command(
-                        "view.toggleDensity",
-                        tr("command.toggleDensity"),
-                        null,
-                        always,
-                        () -> chooseDensity(density.other())),
+                        "filter.focus", null, Chords.of("filter.focus").getDisplayText(), always, this::focusFilter),
+                new Command("filter.saveView", Chords.of("filter.saveView"), filterSaveable, this::saveView),
+                new Command("view.toggleDensity", null, always, () -> chooseDensity(density.other())),
                 new Command(
                         "edit.selectAll",
-                        tr("command.selectAll"),
                         null,
                         Chords.of("edit.selectAll").getDisplayText(),
                         always,
@@ -4896,80 +5060,213 @@ public final class MainWindow {
                 // Its chord is the scene's (palette.show in sceneActions), like the logs' below.
                 new Command(
                         "palette.show",
-                        tr("menu.view.commandPalette").replace("…", ""),
                         null,
                         Chords.of("palette.show").getDisplayText(),
                         always,
                         () -> palette.show(offeredCommands())),
                 new Command(
                         "view.eventLog",
-                        tr("command.eventLog"),
                         null,
                         Chords.of("view.eventLog").getDisplayText(),
                         always,
-                        () -> logWindow.show()),
+                        () -> logWindow().show()),
                 new Command(
                         "view.statistics",
-                        tr("command.statistics"),
                         null,
                         Chords.of("view.statistics").getDisplayText(),
                         always,
-                        () -> statsWindow.show()),
+                        () -> statsWindow().show()),
                 new Command(
                         "view.messageLog",
-                        tr("command.messageLog"),
                         null,
                         Chords.of("view.messageLog").getDisplayText(),
                         always,
                         () -> messagePopup.toggle()),
-                new Command("view.debugLog", tr("command.debugLog"), null, always, this::showDebugLog),
-                new Command("help.reportProblem", tr("command.reportProblem"), null, always, this::showReportProblem),
-                new Command(
-                        "view.toggleToolbar",
-                        tr("command.toggleToolbar"),
-                        null,
-                        always,
-                        () -> toolbar.setVisible(!toolbar.isVisible())),
+                new Command("view.debugLog", null, always, this::showDebugLog),
+                new Command("help.reportProblem", null, always, this::showReportProblem),
+                new Command("view.toggleToolbar", null, always, () -> toolbar.setVisible(!toolbar.isVisible())),
+                new Command("view.toggleStatusBar", null, always, () -> statusBar.setVisible(!statusBar.isVisible())),
                 new Command(
                         "tool.sidebar",
-                        tr("command.toggleSidebar"),
                         Chords.of("tool.sidebar"),
                         always,
                         () -> setSidebarVisible(!sidebar.isVisible())),
+                new Command("view.focusSidebar", Chords.of("view.focusSidebar"), always, this::focusSidebar),
+                new Command("view.sidebarSide", null, always, this::switchSidebarSide),
+                new Command("tool.detail", Chords.of("tool.detail"), always, this::toggleDetail),
+                new Command("view.detailSide", null, always, this::switchDetailSide),
+                new Command("view.toggleSimple", null, always, this::toggleSimple),
                 new Command(
-                        "view.focusSidebar",
-                        tr("command.focusSidebar"),
-                        Chords.of("view.focusSidebar"),
-                        always,
-                        this::focusSidebar),
-                new Command("view.sidebarSide", tr("command.sidebarSide"), null, always, this::switchSidebarSide),
+                        "view.zoomIn", Chords.of("view.zoomIn"), always, () -> zoomTo(UiZoom.in(settings.uiZoom()))),
                 new Command(
-                        "tool.detail",
-                        tr("command.toggleDetail"),
-                        Chords.of("tool.detail"),
+                        "view.zoomOut", Chords.of("view.zoomOut"), always, () -> zoomTo(UiZoom.out(settings.uiZoom()))),
+                new Command(
+                        "view.zoomReset",
+                        Chords.of("view.zoomReset"),
                         always,
-                        this::toggleDetail),
-                new Command("view.detailSide", tr("command.detailSide"), null, always, this::switchDetailSide),
-                new Command("view.toggleSimple", tr("command.toggleSimple"), null, always, this::toggleSimple)));
+                        () -> zoomTo(com.torrenta.store.Settings.DEFAULT_UI_ZOOM))));
+        // One per density, the View menu's radio rows.
+        for (Density d : Density.values()) {
+            all.add(new Command("view.density." + d.id(), null, always, () -> chooseDensity(d)));
+        }
         // One "Show: …" per status, and Show: All, so a filter is picked without the mouse.
-        all.add(new Command(
-                "filter.show.all", tr("command.showAll"), null, always, () -> chooseFilter(SidebarFilter.ALL)));
+        all.add(new Command("filter.show.all", null, always, () -> chooseFilter(SidebarFilter.ALL)));
         for (SidebarStatus status : SidebarStatus.values()) {
             all.add(new Command(
-                    "filter.show." + status.key(),
-                    tr("command.show", status.title()),
-                    null,
-                    always,
-                    () -> chooseFilter(SidebarFilter.status(status))));
+                    "filter.show." + status.key(), null, always, () -> chooseFilter(SidebarFilter.status(status))));
         }
+        all.addAll(menuCommands(always));
+        all.addAll(settingsTableCommands(always));
+        // One per setting row (SET-06): Settings opened on it, its box flipped or its field focused.
+        for (var row : SettingsRows.ROWS)
+            all.add(in(row.getKey(), always, () -> {
+                openSettingsPage(row.getValue().name());
+                settingsWindow().revealRow(row.getKey(), row.getValue());
+            }));
         return all.stream().map(this::simpleGate).toList();
+    }
+
+    /**
+     * What the right-click menus, the log windows' buttons and the Help menu's update rows do, each a
+     * command of its own (KBD-01, MENU-05): the menus and buttons call what these call, so the palette
+     * and a key reach every one. Titled from the catalogue as "Area: Row" where the row's words need their place.
+     */
+    private List<Command> menuCommands(BooleanBinding always) {
+        BooleanBinding file = detail.fileChosen();
+        BooleanBinding peer = detail.peerChosen();
+        BooleanBinding result = searchPane.resultChosen();
+        BooleanBinding article = rssPane.articleChosen();
+        BooleanBinding feed = rssPane.feedChosen();
+        return List.of(
+                in("files.open", file, detail::openSelectedFile),
+                in("files.openFolder", file, detail::openSelectedFolder),
+                in("files.rename", file, detail::renameSelectedFile),
+                in("files.stream", file, detail::streamSelectedFile),
+                in("files.copyStreamUrl", file, detail::copySelectedStreamUrl),
+                in("peers.ban", peer, () -> detail.banPeer(detail.selectedPeerAddress())),
+                in("peers.copyAddress", peer, () -> detail.copyPeerAddress(detail.selectedPeerAddress())),
+                in("search.addResult", result, searchPane::addSelected),
+                in("search.copyLink", result, searchPane::copySelectedLink),
+                in("search.openDetail", result, searchPane::openSelectedDetail),
+                in("search.onlyProvider", result, searchPane::onlySelectedProvider),
+                in("search.hideProvider", result, searchPane::hideSelectedProvider),
+                in("search.onlyCategory", result, searchPane::onlySelectedCategory),
+                in("rss.addArticle", article, rssPane::addSelectedArticle),
+                in("rss.downloadArticle", article, rssPane::downloadSelectedArticle),
+                in("rss.openLink", article, rssPane::openSelectedLink),
+                in("rss.copyLink", article, rssPane::copySelectedLink),
+                in("rss.createRule", article, rssPane::ruleFromSelected),
+                in("rss.toggleRead", article, rssPane::toggleRead),
+                in("rss.markFeedRead", always, rssPane::markFeedRead),
+                in("rss.refreshFeed", always, rssPane::refreshSelected),
+                in("rss.editFeed", feed, rssPane::editFeed),
+                in("rss.removeFeed", feed, rssPane::removeFeed),
+                in("rss.addFeed", always, () -> rssPane.addFeed("")),
+                in("filter.renameView", viewChosen, () -> chosenView().ifPresent(viewActions::rename)),
+                in(
+                        "filter.requeryView",
+                        viewChosen.and(filterSaveable),
+                        () -> chosenView().ifPresent(viewActions::useCurrentFilter)),
+                in("filter.deleteView", viewChosen, () -> chosenView().ifPresent(viewActions::delete)),
+                in("debugLog.find", always, () -> {
+                    showDebugLog();
+                    debugLogWindow().findBar().openOrNext();
+                }),
+                in("debugLog.copy", always, () -> debugLogWindow().copyAll()),
+                in("debugLog.copySelection", always, () -> debugLogWindow().copySelection()),
+                in("debugLog.export", always, () -> {
+                    showDebugLog();
+                    debugLogWindow().export();
+                }),
+                in("debugLog.clear", always, () -> debugLogWindow().clearLog()),
+                in("messageLog.copy", always, () -> messagePopup.copyLines()),
+                in("messageLog.clear", always, () -> messagePopup.clearLog()),
+                in("eventLog.copy", always, () -> logWindow().copyVisible()),
+                in("eventLog.clear", always, () -> logWindow().clearLog()),
+                new Command("help.downloadUpdate", null, updateOffered, this::downloadUpdate),
+                new Command("help.skipUpdate", null, updateOffered, this::skipUpdate),
+                in("trackers.add", always, detail::addTrackers),
+                in("trackers.remove", detail.trackerChosen(), detail::removeSelectedTracker),
+                in("trackers.copyUrl", detail.trackerChosen(), detail::copySelectedTrackerUrl),
+                in("webSeeds.add", always, detail::addWebSeeds),
+                in("webSeeds.remove", detail.webSeedChosen(), detail::removeSelectedWebSeed),
+                in("webSeeds.copyUrl", detail.webSeedChosen(), detail::copySelectedWebSeed),
+                in("detailLog.copy", always, detail::copyLogLines),
+                in("addDialog.priority.high", always, () -> prioritizeInAddDialog(com.torrenta.engine.Priority.HIGH)),
+                in(
+                        "addDialog.priority.normal",
+                        always,
+                        () -> prioritizeInAddDialog(com.torrenta.engine.Priority.NORMAL)),
+                in("addDialog.priority.low", always, () -> prioritizeInAddDialog(com.torrenta.engine.Priority.LOW)),
+                in("addDialog.priority.skip", always, () -> prioritizeInAddDialog(com.torrenta.engine.Priority.IGNORE)),
+                in("tags.onAll", always, () -> tickInTagsDialog(true)),
+                in("tags.offAll", always, () -> tickInTagsDialog(false)),
+                in("import.tick", always, () -> tickInImportDialog(true)),
+                in("import.untick", always, () -> tickInImportDialog(false)),
+                in("rule.copyMatch", always, () -> inRuleDialog(RuleDialog::copySelectedMatch)),
+                in("rule.allFeeds", always, () -> inRuleDialog(d -> d.tickAllFeeds(true))),
+                in("rule.noFeeds", always, () -> inRuleDialog(d -> d.tickAllFeeds(false))));
+    }
+
+    /** One command per Settings table action (KBD-01, MENU-05): its page opened, then the action run. */
+    private List<Command> settingsTableCommands(BooleanBinding always) {
+        List<Command> out = new ArrayList<>();
+        SettingsWindow.TABLE_ACTIONS.forEach((id, page) -> out.add(in(id, always, () -> {
+            openSettingsPage(page.name());
+            settingsWindow().runTableAction(id);
+        })));
+        return out;
+    }
+
+    private void prioritizeInAddDialog(com.torrenta.engine.Priority p) {
+        AddDialog d = currentDialog;
+        if (d != null && d.isShowing()) d.prioritizeSelected(p);
+    }
+
+    private void tickInTagsDialog(boolean on) {
+        TagsDialog d = tagsDialog;
+        if (d != null) d.tickSelected(on);
+    }
+
+    private void tickInImportDialog(boolean on) {
+        ImportDialog d = importDialog;
+        if (d != null) d.tickSelected(on);
+    }
+
+    private void inRuleDialog(Consumer<RuleDialog> then) {
+        ifSettingsBuilt(sw -> {
+            RuleDialog d = sw.openRuleDialog();
+            if (d != null) then.accept(d);
+        });
+    }
+
+    /** The interface zoom at {@code percent} (WIN-12): every window at once, kept for the next start. */
+    private void zoomTo(int percent) {
+        settings.setUiZoom(percent);
+        settings.saveLater();
+        // The sheets scaled off the FX thread, then swapped in, unless another zoom came first.
+        UiZoom.applySoon(percent, p -> p == settings.uiZoom());
+        ifSettingsBuilt(SettingsWindow::reloadFromSettings);
+        setStatus(tr("status.zoom", settings.uiZoom()));
+    }
+
+    /** A menu's command: titled from the catalogue ("Peers: Ban Peer"), with no chord until one is given. */
+    private static Command in(String id, javafx.beans.value.ObservableBooleanValue enabled, Runnable run) {
+        return new Command(id, null, enabled, run);
+    }
+
+    /** The saved view chosen in the sidebar, if one is. */
+    private java.util.Optional<String> chosenView() {
+        SidebarFilter view = sidebarSelection.view();
+        return view.kind() == SidebarFilter.Kind.VIEW
+                ? java.util.Optional.of(view.value())
+                : java.util.Optional.empty();
     }
 
     /** A command Simple mode leaves out, dead while the mode is on; a kept one as it is. */
     private Command simpleGate(Command c) {
         if (SimpleMode.COMMANDS.contains(c.id())) return c;
-        return new Command(
-                c.id(), c.label(), c.accelerator(), c.hint(), Bindings.and(c.enabled(), simpleOn.not()), c.run());
+        return new Command(c.id(), c.accelerator(), c.hint(), Bindings.and(c.enabled(), simpleOn.not()), c.run());
     }
 
     /** Whether a scene chord's action may run: anything but a command Simple mode leaves out. */
@@ -4977,14 +5274,115 @@ public final class MainWindow {
         return SimpleMode.keeps(id, simpleOn.get()) || baseCommands.stream().noneMatch(c -> c.id().equals(id));
     }
 
+    /** Every row of the menu bar as "Menu > Row", submenus' rows under theirs, separators left out: the test's. */
+    List<String> menuRowsForTest() {
+        List<String> rows = new ArrayList<>();
+        for (Menu menu : menuBar.getMenus()) addRows(rows, menu.getText(), menu.getItems());
+        return rows;
+    }
+
+    private static void addRows(List<String> rows, String path, List<MenuItem> items) {
+        for (MenuItem item : items) {
+            if (item instanceof SeparatorMenuItem) continue;
+            String here = path + " > " + item.getText();
+            rows.add(here);
+            if (item instanceof Menu sub) addRows(rows, here, sub.getItems());
+        }
+    }
+
+    /**
+     * The menu bar's rows that are not a command's row with its title, as "Menu > Row": the test's
+     * (MENU-01). A submenu is a group, not a row; its rows are looked at.
+     */
+    List<String> menuBarRowsNotCommands() {
+        Map<MenuItem, String> idOf = new java.util.IdentityHashMap<>();
+        commandItems.forEach((id, items) -> items.forEach(item -> idOf.put(item, id)));
+        List<String> out = new ArrayList<>();
+        java.util.ArrayDeque<Map.Entry<String, MenuItem>> todo = new java.util.ArrayDeque<>();
+        for (Menu menu : menuBar.getMenus())
+            for (MenuItem item : menu.getItems()) todo.add(Map.entry(menu.getText(), item));
+        while (!todo.isEmpty()) {
+            var next = todo.pop();
+            MenuItem item = next.getValue();
+            String path = next.getKey() + " > " + item.getText();
+            if (item instanceof SeparatorMenuItem) continue;
+            if (item instanceof Menu sub) {
+                for (MenuItem child : sub.getItems()) todo.add(Map.entry(path, child));
+                continue;
+            }
+            String id = idOf.get(item);
+            if (id == null || !command(id).label().equals(item.getText())) out.add(path);
+        }
+        return out;
+    }
+
+    /** The engine profile the settings name, from the store read before the window (PERF-01). */
+    public com.torrenta.engine.EngineProfile chosenProfile() {
+        return profiles.byId(settings.engineProfile()).orElse(com.torrenta.engine.EngineProfile.LOCAL);
+    }
+
+    /** Whether the status bar shows: the test's (WIN-01). */
+    boolean statusBarShowing() {
+        return statusBar.isVisible();
+    }
+
+    /** The status bar's entries, left to right, by their own (last) style class: the test's (WIN-01). */
+    List<String> statusBarOrder() {
+        return statusBar.getChildren().stream()
+                .map(n -> n.getStyleClass().isEmpty()
+                        ? n.getClass().getSimpleName()
+                        : n.getStyleClass().getLast())
+                .toList();
+    }
+
+    /** The commands the toolbar's buttons run, the palette's among them: the test's (TBAR-08). */
+    java.util.Set<String> toolbarCommandIds() {
+        java.util.Set<String> ids = new java.util.TreeSet<>(commandButtons.keySet());
+        ids.add("palette.show");
+        return ids;
+    }
+
+    /** The commands some row of the menu bar runs: the test's (TBAR-08). */
+    java.util.Set<String> menuBarCommandIds() {
+        java.util.Set<MenuItem> inBar = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.ArrayDeque<MenuItem> todo = new java.util.ArrayDeque<>();
+        for (Menu menu : menuBar.getMenus()) todo.addAll(menu.getItems());
+        while (!todo.isEmpty()) {
+            MenuItem item = todo.pop();
+            inBar.add(item);
+            if (item instanceof Menu sub) todo.addAll(sub.getItems());
+        }
+        java.util.Set<String> ids = new java.util.TreeSet<>();
+        commandItems.forEach((id, items) -> {
+            if (items.stream().anyMatch(inBar::contains)) ids.add(id);
+        });
+        chordItems.forEach((id, item) -> {
+            if (inBar.contains(item)) ids.add(id);
+        });
+        return ids;
+    }
+
+    /** The palette's line under the list, while it shows: the test's (PAL-02). */
+    String paletteDescription() {
+        return palette.descriptionLine();
+    }
+
+    /** Whether the palette lists {@code id}, enabled or grayed: the test's (PAL-02). */
+    boolean paletteLists(String id) {
+        return palette.listsForTest(id);
+    }
+
     /** Every registered command's id, in the registry's order: the test's. */
     List<String> commandIds() {
         return commands.stream().map(Command::id).toList();
     }
 
-    /** The palette's commands: the ones this engine can run and the mode offers. */
+    /**
+     * The palette's commands: the whole registry (PAL-02). One this engine cannot run, or Simple mode
+     * puts away, is disabled by its gate and listed grayed, its line saying it is not available now.
+     */
     private List<Command> offeredCommands() {
-        return SimpleMode.commands(CapabilityRules.commands(commands, capabilities), simpleOn.get());
+        return commands;
     }
 
     /**
@@ -4996,28 +5394,31 @@ public final class MainWindow {
     private ToolBar buildToolbar() {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        paletteButton =
-                Icons.toolbarButton(Icons.palette(), paletteButtonName(), () -> palette.show(offeredCommands()));
+        // The palette's command, as every button here runs one (TBAR-08): the menu and the chord run it too.
+        paletteButton = Icons.toolbarButton(
+                Icons.palette(),
+                paletteButtonName(),
+                () -> command("palette.show").run().run());
         // Settings alone at the right end, as Editora keeps it, Simple mode's switch beside it in
         // either mode, so the way back is one click. Search and RSS have no buttons: the view strip
         // right under the toolbar already switches to them.
-        simpleButton = toolButton("view.toggleSimple", Icons.simpleMode());
+        simpleButton = toolButton("view.toggleSimple");
         toolbar = new ToolBar(
-                toolButton("file.create", Icons.newFile()),
-                toolButton("file.open", Icons.open()),
-                toolButton("file.addMagnet", Icons.magnet()),
+                toolButton("file.create"),
+                toolButton("file.open"),
+                toolButton("file.addMagnet"),
                 new Separator(),
-                toolButton("torrent.pauseResume", Icons.pause()),
-                toolButton("torrent.forceResume", Icons.forceRun()),
-                toolButton("torrent.recheck", Icons.refresh()),
-                toolButton("torrent.remove", Icons.trash()),
+                toolButton("torrent.pauseResume"),
+                toolButton("torrent.forceResume"),
+                toolButton("torrent.recheck"),
+                toolButton("torrent.remove"),
                 new Separator(),
-                toolButton("filter.focus", Icons.find()),
-                toolButton("view.eventLog", Icons.history()),
+                toolButton("filter.focus"),
+                toolButton("view.eventLog"),
                 paletteButton,
                 spacer,
                 simpleButton,
-                toolButton("app.settings", Icons.settings()));
+                toolButton("app.settings"));
         toolbar.getStyleClass().add("main-toolbar");
         toolbar.setVisible(settings.toolbar());
         toolbar.managedProperty().bind(toolbar.visibleProperty());
@@ -5029,7 +5430,13 @@ public final class MainWindow {
     }
 
     /** A toolbar button for a command: its label and chord as the name, its enabled state followed. */
-    private Button toolButton(String id, javafx.scene.Node icon) {
+    /**
+     * A toolbar button for command {@code id}, its glyph the one {@link Icons#forCommand} gives the
+     * command in the menus too (ICON-20): one lookup, so the two cannot drift apart.
+     */
+    private Button toolButton(String id) {
+        Icons.Glyph icon = Icons.forCommand(id);
+        if (icon == null) throw new IllegalStateException("no glyph for the toolbar's " + id);
         Command c = command(id);
         Button b = Icons.toolbarButton(icon, toolName(c), c.run());
         b.disableProperty().bind(Bindings.not(c.enabled()));
@@ -5051,6 +5458,24 @@ public final class MainWindow {
      * A menu item for a command, with the command's glyph beside it (see {@link Icons#forCommand}),
      * remembered so a missing capability can hide every copy of it.
      */
+    /** A check row for a toggle command: the command's title, chord and gate; the caller keeps the check. */
+    private CheckMenuItem checkItem(String id) {
+        CheckMenuItem item = new CheckMenuItem();
+        asCommandRow(item, id);
+        return item;
+    }
+
+    /** {@code item} made command {@code id}'s row, as {@link Command#menuItem} makes a plain one. */
+    private void asCommandRow(MenuItem item, String id) {
+        Command c = command(id);
+        item.setText(c.label());
+        item.setAccelerator(c.menuAccelerator());
+        item.disableProperty().bind(Bindings.not(c.enabled()));
+        item.setOnAction(e -> command(id).run().run());
+        item.setGraphic(menuIcon(Icons.forCommand(id)));
+        commandItems.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
+    }
+
     private MenuItem menuItem(String id) {
         MenuItem item = command(id).menuItem();
         item.setGraphic(menuIcon(Icons.forCommand(id)));
@@ -5082,7 +5507,7 @@ public final class MainWindow {
         capabilityOn.forEach((c, on) -> on.set(caps.has(c)));
         applyCommandVisibility();
         detail.applyCapabilities(caps);
-        settingsWindow.applyCapabilities(caps);
+        ifSettingsBuilt(sw -> sw.applyCapabilities(caps));
         if (welcome != null) showDownloadFolder(welcome);
     }
 
@@ -5144,7 +5569,7 @@ public final class MainWindow {
         settings.setSimple(next);
         settings.saveLater();
         applySimple();
-        if (settingsWindow.isShowing()) settingsWindow.reloadFromSettings();
+        if (settingsShowing()) settingsWindow().reloadFromSettings();
         setStatus(tr(next ? "status.simple.on" : "status.simple.off"));
     }
 
@@ -5227,6 +5652,9 @@ public final class MainWindow {
                         new SeparatorMenuItem(),
                         menuItem("file.importFromClient"),
                         new SeparatorMenuItem(),
+                        menuItem("app.exportConfiguration"),
+                        menuItem("app.importConfiguration"),
+                        new SeparatorMenuItem(),
                         menuItem("rss.runRules"),
                         menuItem("app.settings"),
                         menuItem("engine.switchProfile"),
@@ -5237,58 +5665,39 @@ public final class MainWindow {
         torrent.getItems().addAll(menuItem("edit.undo"), new SeparatorMenuItem());
         torrent.getItems().addAll(torrentItems());
 
-        paletteItem = new MenuItem(tr("menu.view.commandPalette"));
-        paletteItem.setGraphic(menuIcon(Icons.palette()));
-        paletteItem.setAccelerator(chord("palette.show"));
-        chordItems.put("palette.show", paletteItem);
-        paletteItem.setOnAction(e -> palette.show(offeredCommands()));
-        CheckMenuItem toolbarItem = new CheckMenuItem(tr("menu.view.toolbar"));
-        toolbarItem.setGraphic(menuIcon(Icons.toolbar()));
-        toolbarItem.selectedProperty().bindBidirectional(toolbar.visibleProperty());
-        CheckMenuItem sidebarItem = new CheckMenuItem(tr("menu.view.sidebar"));
-        sidebarItem.setGraphic(menuIcon(Icons.sidebar()));
-        sidebarItem.setAccelerator(chord("tool.sidebar"));
-        chordItems.put("tool.sidebar", sidebarItem);
-        sidebarItem.selectedProperty().bindBidirectional(sidebar.visibleProperty());
-        sidebarRightItem = new CheckMenuItem(tr("menu.view.sidebarRight"));
+        // Every row is a command's (MENU-01): its title, its chord and its gate; a check or a radio row
+        // shows the state the window keeps, which the command changes.
+        paletteItem = menuItem("palette.show");
+        CheckMenuItem toolbarItem = checkItem("view.toggleToolbar");
+        toolbarItem.setSelected(toolbar.isVisible());
+        toolbar.visibleProperty().addListener((o, was, now) -> toolbarItem.setSelected(now));
+        CheckMenuItem statusBarItem = checkItem("view.toggleStatusBar");
+        statusBarItem.setSelected(statusBar.isVisible());
+        statusBar.visibleProperty().addListener((o, was, now) -> statusBarItem.setSelected(now));
+        CheckMenuItem sidebarItem = checkItem("tool.sidebar");
+        sidebarItem.setSelected(sidebar.isVisible());
+        sidebar.visibleProperty().addListener((o, was, now) -> sidebarItem.setSelected(now));
+        sidebarRightItem = checkItem("view.sidebarSide");
         sidebarRightItem.setSelected(SidebarPlace.of(true, settings.sidebarSide()) == SidebarPlace.RIGHT);
-        sidebarRightItem.setOnAction(e -> switchSidebarSide());
-        detailItem = new CheckMenuItem(tr("menu.view.detail"));
-        detailItem.setGraphic(menuIcon(Icons.detailPane()));
-        detailItem.setAccelerator(chord("tool.detail"));
-        chordItems.put("tool.detail", detailItem);
+        detailItem = checkItem("tool.detail");
         detailItem.setSelected(detailPlace.shown());
-        detailItem.setOnAction(e -> toggleDetail());
         // Checked while the alternative limits are in force, by hand or by the schedule; the
         // command flips the manual switch, as a click on the status bar's toggle does.
-        Command altSpeed = command("speed.toggleAlternative");
-        altSpeedItem = new CheckMenuItem(altSpeed.label());
-        altSpeedItem.setGraphic(menuIcon(Icons.forCommand("speed.toggleAlternative")));
-        altSpeedItem.setAccelerator(altSpeed.accelerator());
-        chordItems.put("speed.toggleAlternative", altSpeedItem);
-        altSpeedItem.setOnAction(e -> {
-            altSpeedItem.setSelected(altSpeedOn);
-            altSpeed.run().run();
-        });
-        detailBottomItem = new CheckMenuItem(tr("menu.view.detailBottom"));
+        altSpeedItem = checkItem("speed.toggleAlternative");
+        altSpeedItem.setSelected(altSpeedOn);
+        detailBottomItem = checkItem("view.detailSide");
         detailBottomItem.setSelected(
                 !DetailPlace.of(true, settings.detailSide()).beside());
-        detailBottomItem.setOnAction(e -> switchDetailSide());
         // Checked while the mode is on, by the switch or by --simple; in both modes' View menu,
         // so whoever entered it from here finds the way out here.
-        simpleItem = new CheckMenuItem(tr("menu.view.simple"));
-        simpleItem.setGraphic(menuIcon(Icons.simpleMode()));
-        chordItems.put("view.toggleSimple", simpleItem);
+        simpleItem = checkItem("view.toggleSimple");
         simpleItem.setSelected(simpleOn.get());
-        simpleItem.setOnAction(e -> toggleSimple());
         fullOnlyItems.addAll(List.of(sidebarItem, sidebarRightItem, detailBottomItem));
         for (Density d : Density.values()) {
-            javafx.scene.control.RadioMenuItem item =
-                    new javafx.scene.control.RadioMenuItem(tr("menu.view.densityRows", d.toString()));
-            item.setGraphic(menuIcon(d == Density.COMFORTABLE ? Icons.rowsComfortable() : Icons.rowsCompact()));
+            javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem();
+            asCommandRow(item, "view.density." + d.id());
             item.setToggleGroup(densityGroup);
             item.setSelected(d == density);
-            item.setOnAction(e -> chooseDensity(d));
             densityItems.put(d, item);
             fullOnlyItems.add(item);
         }
@@ -5302,6 +5711,7 @@ public final class MainWindow {
                         menuItem("view.previous"),
                         new SeparatorMenuItem(),
                         toolbarItem,
+                        statusBarItem,
                         sidebarItem,
                         sidebarRightItem,
                         detailItem,
@@ -5310,6 +5720,10 @@ public final class MainWindow {
                         new SeparatorMenuItem(),
                         densityItems.get(Density.COMFORTABLE),
                         densityItems.get(Density.COMPACT),
+                        new SeparatorMenuItem(),
+                        menuItem("view.zoomIn"),
+                        menuItem("view.zoomOut"),
+                        menuItem("view.zoomReset"),
                         new SeparatorMenuItem(),
                         altSpeedItem,
                         new SeparatorMenuItem(),
@@ -5321,13 +5735,12 @@ public final class MainWindow {
                         menuItem("view.statistics"));
 
         // The two update items exist from the start and show only once a release is known, so the
-        // menu's shape does not change under a hand that has learned it.
+        // menu's shape does not change under a hand that has learned it; the version is the status
+        // bar's badge.
+        downloadUpdateItem = menuItem("help.downloadUpdate");
         downloadUpdateItem.setVisible(false);
-        downloadUpdateItem.setGraphic(menuIcon(Icons.download()));
-        downloadUpdateItem.setOnAction(e -> downloadUpdate());
+        skipUpdateItem = menuItem("help.skipUpdate");
         skipUpdateItem.setVisible(false);
-        skipUpdateItem.setGraphic(menuIcon(Icons.skip()));
-        skipUpdateItem.setOnAction(e -> skipUpdate());
         Menu help = new Menu(tr("menu.help"));
         // Pauta's order (DOCS-07): the palette, the documentation, the keys, updates, the logs, the
         // report, the conformance, About.
@@ -5550,7 +5963,7 @@ public final class MainWindow {
             settings.saveLater();
         });
         sidebar.setSidebarWidth(settings.sidebarWidth(SidebarWidth.DEFAULT));
-        sidebar.setViewActions(new ViewActions());
+        sidebar.setViewActions(viewActions);
         sidebar.managedProperty().bind(sidebar.visibleProperty());
         sidebar.setVisible(settings.sidebar());
         sidebar.setCollapsed(settings.sidebarCollapsed().stream()
@@ -5569,6 +5982,7 @@ public final class MainWindow {
                 settings.sidebarChoice("tracker"),
                 settings.sidebarChoice("view"));
         sidebar.select(sidebarSelection);
+        viewChosen.set(sidebarSelection.view().kind() == SidebarFilter.Kind.VIEW);
         applyFilters();
         transfersFrame = new BorderPane(split);
         placeSidebar(SidebarPlace.of(true, settings.sidebarSide()));
@@ -5583,6 +5997,9 @@ public final class MainWindow {
         StackPane centre2 = new StackPane(transfersFrame, searchPane, rssPane);
         VBox.setVgrow(centre2, Priority.ALWAYS);
         viewStrip = new ViewStrip(this::show);
+        // Built on the first right-click: the commands come after the centre.
+        viewStrip.setMenu(
+                () -> new ContextMenu(menuItem("view.transfers"), menuItem("view.search"), menuItem("view.rss")));
         place(View.TRANSFERS);
         return new VBox(viewStrip, centre2);
     }
@@ -5604,7 +6021,7 @@ public final class MainWindow {
 
         @Override
         public void openProviderSettings() {
-            settingsWindow.showSearchProviders(stage);
+            settingsWindow().showSearchProviders(stage);
         }
 
         @Override
@@ -5684,8 +6101,8 @@ public final class MainWindow {
 
         @Override
         public void createRule(Article article) {
-            settingsWindow.show(stage);
-            settingsWindow.createRuleFromTitle(article.displayTitle());
+            settingsWindow().show(stage);
+            settingsWindow().createRuleFromTitle(article.displayTitle());
         }
 
         @Override
@@ -5750,18 +6167,6 @@ public final class MainWindow {
         viewStrip.select(wanted);
     }
 
-    /**
-     * The shipped definition files into the folder, the ones not there yet; a failure is a log
-     * line, not a failed start.
-     */
-    private void installExampleDefinitions() {
-        try {
-            definitionStore.installExamples();
-        } catch (IOException e) {
-            LOG.log(Level.WARNING, "Could not copy the example search definitions into " + definitionStore.dir(), e);
-        }
-    }
-
     /** FX thread: every definition file that did not load, said once in the log. */
     private void reportDefinitionProblems() {
         for (DefinitionStore.Entry entry : definitionStore.problems()) {
@@ -5783,11 +6188,15 @@ public final class MainWindow {
 
     /** The folder is re-read when Search opens, so a definition dropped in is a chip at once. */
     private void refreshSearchDefinitions() {
-        if (definitionStore.refresh()) {
-            reportDefinitionProblems();
-            searchPane.reloadProviders();
-            if (sync != null) sync.markDirty();
-        }
+        // The folder listed and the changed files read on a virtual thread (PERF-01).
+        OffFx.run("definitions-refresh", () -> {
+            if (!definitionStore.refresh()) return;
+            OffFx.back(() -> {
+                reportDefinitionProblems();
+                searchPane.reloadProviders();
+                if (sync != null) sync.markDirty();
+            });
+        });
     }
 
     /** Escape in the query or the articles, the strip, the menu: the transfers back, as they were. */
@@ -5882,6 +6291,7 @@ public final class MainWindow {
      */
     private HBox buildFilterBar() {
         filter.setPromptText(tr("window.filter.prompt"));
+        Accessible.name(filter, tr("window.filter.prompt"));
         // Not traversable: the scene hands initial focus to the first traversable node, and while
         // the table is hidden (no torrents yet) that would be this box, so every keystroke on a
         // fresh launch would land in the filter. Ctrl+K reaches it; Tab does not need to.
@@ -6055,6 +6465,7 @@ public final class MainWindow {
         // tick's one update change (TorrentRows) re-filters and re-sorts once, without a sort() call.
         SortedList<TorrentRow> sorted = new SortedList<>(filtered);
         TableView<TorrentRow> table = new TableView<>(sorted);
+        Accessible.name(table, tr("a11y.torrents"));
         // The rows' own comparator, not the table's: JavaFX's compares two rows by calling each
         // sort column's cell value factory (a binding, a RowView, a StatusLine per call), which
         // the tick's one re-sort ran O(n log n) times: measured 10-17 ms a tick sorted by Name at
@@ -6129,7 +6540,10 @@ public final class MainWindow {
     }
 
     private void styleForDensity(TableView<TorrentRow> t) {
-        t.setFixedCellSize(density.cellSize() > 0 ? density.cellSize() : Region.USE_COMPUTED_SIZE);
+        // A fixed row height at the interface zoom (WIN-12); compact rows size themselves.
+        t.fixedCellSizeProperty().unbind();
+        if (density.cellSize() > 0) UiZoom.bind(t.fixedCellSizeProperty(), density.cellSize());
+        else t.setFixedCellSize(Region.USE_COMPUTED_SIZE);
         t.getStyleClass().removeAll("comfortable", "compact");
         t.getStyleClass().add(density.id());
     }
@@ -6187,7 +6601,7 @@ public final class MainWindow {
      * buttons follow the theme through {@link Theme#apply()}.)
      */
     private void applyWindowStyle() {
-        boolean wanted = ExtendedWindow.enabled(settings.extendedWindow(), System.getProperty("os.name"));
+        boolean wanted = ExtendedWindow.enabled(settings.extendedWindow(), com.torrenta.Os.name());
         if (ExtendedWindow.restartNeeded(wanted, stage.getStyle() == StageStyle.EXTENDED)) {
             setStatus(tr("status.restartWindowStyle"));
         }
@@ -6209,10 +6623,11 @@ public final class MainWindow {
     private Map<String, Runnable> sceneActions() {
         Map<String, Runnable> actions = new java.util.LinkedHashMap<>();
         actions.put("filter.find", this::focusFilter);
+        actions.put("palette.metaX", () -> palette.show(offeredCommands()));
         actions.put("filter.focus", this::focusFilter);
         actions.put("palette.show", () -> palette.show(offeredCommands()));
-        actions.put("view.eventLog", logWindow::show);
-        actions.put("view.statistics", statsWindow::show);
+        actions.put("view.eventLog", () -> logWindow().show());
+        actions.put("view.statistics", () -> statsWindow().show());
         actions.put("view.messageLog", messagePopup::toggle);
         actions.put("file.addFromClipboard", this::addFromClipboard);
         actions.put("torrent.setCategory", this::chooseCategoryByChord);
@@ -6300,6 +6715,7 @@ public final class MainWindow {
         for (Command c : baseCommands) if (c.id().equals(id)) return c.label();
         if (id.equals("palette.show")) return tr("menu.view.commandPalette").replace("…", "");
         if (id.equals("filter.find")) return tr("settings.keys.filterFind");
+        if (id.equals("palette.metaX")) return tr("settings.keys.paletteMetaX");
         for (View v : View.values()) if (id.equals(Chords.viewName(v))) return tr("settings.keys.view", v.label());
         if (id.startsWith("filter.savedView."))
             return tr("settings.keys.savedView", id.substring("filter.savedView.".length()));
@@ -6581,6 +6997,7 @@ public final class MainWindow {
             glyph.setText(item.state().glyph());
             lead.setText(item.lead());
             rest.setText(item.rest());
+            setAccessibleText(item.lead() + " " + item.rest());
             setGraphic(box);
         }
     }
@@ -6717,16 +7134,15 @@ public final class MainWindow {
 
     /** The welcome footer's "change": the download folder, chosen and saved; the engine reads it live. */
     private void changeDownloadFolder() {
-        javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
-        chooser.setTitle(tr("settings.general.downloadDir"));
-        java.io.File current = settings.downloadDir().toFile();
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        if (current != null) chooser.setInitialDirectory(current);
-        java.io.File chosen = chooser.showDialog(stage);
-        if (chosen == null) return;
-        settings.downloadDir(chosen.toPath());
-        settings.saveLater();
-        showDownloadFolder(welcome);
+        FolderChooser.pick(
+                stage,
+                tr("settings.general.downloadDir"),
+                settings.downloadDir().toString(),
+                chosen -> {
+                    settings.downloadDir(chosen.toPath());
+                    settings.saveLater();
+                    showDownloadFolder(welcome);
+                });
     }
 
     private HBox buildStatusBar() {
@@ -6753,8 +7169,8 @@ public final class MainWindow {
         syncBadge.setVisible(false);
         syncBadge.setManaged(false);
         syncBadge.setOnMouseClicked(e -> {
-            settingsWindow.show(stage);
-            settingsWindow.selectPageForCapture("Sync");
+            settingsWindow().show(stage);
+            settingsWindow().selectPageForCapture("Sync");
         });
         // The alternative-speed toggle: a click flips the manual switch; the schedule shows too.
         altSpeedToggle.getStyleClass().add("alt-speed");
@@ -6808,14 +7224,16 @@ public final class MainWindow {
         undoOffer.setVisible(false);
         undoOffer.setOnMouseClicked(e -> undoNewest());
         undoOfferTimeout.setOnFinished(e -> undoOffer.setVisible(false));
+        // The echo area at the left (WIN-01, WIN-16): the message and its Undo; the network's
+        // entries open the right-hand group.
         HBox bar = new HBox(
                 12,
-                portStatus,
-                leakPill,
-                dhtStatus,
                 status,
                 undoOffer,
                 spacer,
+                portStatus,
+                leakPill,
+                dhtStatus,
                 down,
                 up,
                 altSpeedToggle,
@@ -6841,8 +7259,8 @@ public final class MainWindow {
     }
 
     private void openSettingsPage(String page) {
-        settingsWindow.show(stage);
-        settingsWindow.selectPageForCapture(page);
+        settingsWindow().show(stage);
+        settingsWindow().selectPageForCapture(page);
     }
 
     /** FX thread: the network entries as the poll found them; an absent one is hidden. */
@@ -7053,13 +7471,13 @@ public final class MainWindow {
         return now;
     }
 
-    /** A folder as the welcome and the status bar write it: {@code ~} under home, off Windows. */
+    /**
+     * A folder as the welcome and the status bar write it: {@code ~} under home, on every OS alike
+     * (OS-04), as the config folder is {@code ~/.torrenta} on all three.
+     */
     private static String folderText(Path dir) {
         String home = System.getProperty("user.home");
-        boolean tilde = !System.getProperty("os.name", "")
-                .toLowerCase(java.util.Locale.ROOT)
-                .startsWith("windows");
-        return WelcomeText.folder(dir, home == null ? null : Path.of(home), tilde);
+        return WelcomeText.folder(dir, home == null ? null : Path.of(home), true);
     }
 
     /** FX thread. The session's rates and their last minute, from the history the poll fills. */
@@ -7143,8 +7561,17 @@ public final class MainWindow {
 
     /** The debug log's window, built the first time it is asked for. */
     private void showDebugLog() {
-        if (debugLogWindow == null) debugLogWindow = new DebugLogWindow(stage, this::showReportProblem);
-        debugLogWindow.show();
+        debugLogWindow().show();
+    }
+
+    /** The Debug Log's window, built the first time something asks for it (PERF-14). */
+    private DebugLogWindow debugLogWindow() {
+        DebugLogWindow built = debugLogWindow;
+        if (built == null) {
+            built = new DebugLogWindow(stage, this::showReportProblem);
+            debugLogWindow = built;
+        }
+        return built;
     }
 
     /**
@@ -7162,6 +7589,7 @@ public final class MainWindow {
                             DebugLog.fileIn(configDir),
                             DebugLog.previousIn(configDir),
                             reportEngine,
+                            settings.entries(),
                             DebugLog.text(),
                             Redactor.forThisMachine(reportNames)),
                     opener);

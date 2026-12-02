@@ -130,11 +130,7 @@ public final class AboutDialog {
         alert.setHeaderText(null);
         alert.setGraphic(null);
         alert.getDialogPane().getStyleClass().add("about-dialog");
-        alert.getDialogPane()
-                .getStylesheets()
-                .add(AboutDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        alert.getDialogPane().getStylesheets().add(UiZoom.sheet("app.css"));
         DialogPanes.styled(alert.getDialogPane());
 
         Label name = new Label(AppInfo.NAME);
@@ -148,9 +144,10 @@ public final class AboutDialog {
         titleBox.setAlignment(Pos.CENTER_LEFT);
 
         HBox header = new HBox(16, titleBox);
-        var icon = AboutDialog.class.getResourceAsStream("/com/torrenta/icons/icon-128.png");
+        var icon = AboutDialog.class.getResource("/com/torrenta/icons/icon-128.png");
         if (icon != null) {
-            ImageView logo = new ImageView(new Image(icon));
+            // Loaded in the background (PERF-01): the image's own loader reads it, never this thread.
+            ImageView logo = new ImageView(new Image(icon.toExternalForm(), true));
             logo.setFitWidth(72);
             logo.setFitHeight(72);
             logo.setPreserveRatio(true);
@@ -323,13 +320,7 @@ public final class AboutDialog {
         sb.append("JavaFX: ")
                 .append(System.getProperty("javafx.runtime.version", "?"))
                 .append('\n');
-        sb.append("OS: ")
-                .append(System.getProperty("os.name", "?"))
-                .append(' ')
-                .append(System.getProperty("os.version", "?"))
-                .append(" (")
-                .append(System.getProperty("os.arch", "?"))
-                .append(")\n");
+        sb.append("OS: ").append(com.torrenta.Os.description()).append('\n');
         if (settingsFile != null && settingsFile.getParent() != null) {
             sb.append("Config: ").append(settingsFile.getParent());
         }

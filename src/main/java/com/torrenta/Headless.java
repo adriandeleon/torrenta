@@ -76,6 +76,7 @@ final class Headless {
                             session.stopEngine();
                             session.close();
                             settings.flush();
+                            com.torrenta.store.StoreWrites.flush();
                             com.torrenta.secrets.Secrets.flush();
                             if (instance != null) instance.close();
                         },

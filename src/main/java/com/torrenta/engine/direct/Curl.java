@@ -113,11 +113,11 @@ public final class Curl {
         WINDOWS;
 
         public static Shell of(String osName) {
-            return osName != null && osName.toLowerCase(java.util.Locale.ROOT).startsWith("windows") ? WINDOWS : POSIX;
+            return com.torrenta.Os.parse(osName) == com.torrenta.Os.Kind.WINDOWS ? WINDOWS : POSIX;
         }
 
         public static Shell current() {
-            return of(System.getProperty("os.name", ""));
+            return of(com.torrenta.Os.name());
         }
 
         /** Characters this shell does nothing with outside quotes; a comma splits words in cmd. */

@@ -82,9 +82,11 @@ final class MessageLogPopup {
 
         filter.getStyleClass().add("message-log-filter");
         filter.setPromptText(tr("messageLog.filter.prompt"));
+        Accessible.name(filter, tr("messageLog.filter.prompt"));
         filter.textProperty().addListener((o, was, now) -> applyFilter());
 
         list.getStyleClass().add("message-log-list");
+        Accessible.name(list, tr("command.messageLog"));
         list.setPrefSize(WIDTH, LIST_HEIGHT);
         list.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         Label empty = new Label(tr("messageLog.empty"));
@@ -94,17 +96,16 @@ final class MessageLogPopup {
 
         Button copy = new Button(tr("common.copy"));
         copy.getStyleClass().add("flat");
-        copy.setOnAction(e -> {
-            if (list.getSelectionModel().getSelectedItems().isEmpty())
-                list.getSelectionModel().selectAll();
-            copySelection();
-        });
+        copy.setOnAction(e -> copyLines());
         Button clear = new Button(tr("messageLog.clear"));
         clear.getStyleClass().add("flat");
-        clear.setOnAction(e -> {
-            log.clear();
-            reload();
-        });
+        clear.setOnAction(e -> clearLog());
+        // The list's own menu (MENU-05): the footer's two, which the window's commands run too.
+        javafx.scene.control.MenuItem copyItem = new javafx.scene.control.MenuItem(tr("common.copy"));
+        copyItem.setOnAction(e -> copyLines());
+        javafx.scene.control.MenuItem clearItem = new javafx.scene.control.MenuItem(tr("messageLog.clear"));
+        clearItem.setOnAction(e -> clearLog());
+        list.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(copyItem, clearItem)));
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Label hint = new Label(tr(
@@ -128,6 +129,18 @@ final class MessageLogPopup {
 
     boolean isShowing() {
         return host.getChildren().contains(card);
+    }
+
+    /** Copy: the selected lines, or every line the filter shows when none is selected. */
+    void copyLines() {
+        if (list.getSelectionModel().getSelectedItems().isEmpty())
+            list.getSelectionModel().selectAll();
+        copySelection();
+    }
+
+    void clearLog() {
+        log.clear();
+        reload();
     }
 
     /** Opens the card, or closes it when it is open: a click on the status bar toggles. */
@@ -247,6 +260,7 @@ final class MessageLogPopup {
             if (item.level() == EngineEvent.Level.ERROR) text.getStyleClass().add("message-log-error");
             else if (item.level() == EngineEvent.Level.WARNING)
                 text.getStyleClass().add("message-log-warning");
+            setAccessibleText(time.getText() + " " + item.text());
             setGraphic(box);
         }
     }

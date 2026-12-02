@@ -39,6 +39,12 @@ public final class LabelStore {
     public static final String CATEGORIES_FILE = "categories.json";
     public static final String TAGS_FILE = "tags.json";
 
+    /** The files' schema (SET-09): 1 added the version, around the same list as before. */
+    public static final int SCHEMA_VERSION = 1;
+
+    static final java.util.List<java.util.function.UnaryOperator<String>> MIGRATIONS =
+            java.util.List.of(ConfigSchema.ADDED_A_FIELD);
+
     private final Path dir;
     private final TreeMap<String, Category> categories = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private final TreeSet<String> tags = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
@@ -53,7 +59,7 @@ public final class LabelStore {
     }
 
     /** Runs {@code listener} after every write, on the writing thread; how a change reaches settings sync. */
-    public void setOnChanged(Runnable listener) {
+    public void setOnChanged(java.lang.@org.jspecify.annotations.Nullable Runnable listener) {
         onChanged = listener == null ? () -> {} : listener;
     }
 
@@ -64,7 +70,7 @@ public final class LabelStore {
         Path c = dir.resolve(CATEGORIES_FILE);
         if (Files.isRegularFile(c)) {
             try {
-                for (Category category : parseCategories(Files.readString(c)))
+                for (Category category : parseCategories(ConfigSchema.readList(c, MIGRATIONS)))
                     categories.put(category.name(), category);
             } catch (IOException | RuntimeException e) {
                 ConfigBackup.keepCorrupt(c, e);
@@ -75,7 +81,7 @@ public final class LabelStore {
         Path t = dir.resolve(TAGS_FILE);
         if (Files.isRegularFile(t)) {
             try {
-                tags.addAll(parseTags(Files.readString(t)));
+                tags.addAll(parseTags(ConfigSchema.readList(t, MIGRATIONS)));
             } catch (IOException | RuntimeException e) {
                 ConfigBackup.keepCorrupt(t, e);
                 LOG.log(Level.WARNING, "Could not read " + t + "; no tags", e);
@@ -120,12 +126,16 @@ public final class LabelStore {
     }
 
     private void writeCategories() throws IOException {
-        write(dir.resolve(CATEGORIES_FILE), formatCategories(categories.values()));
+        // The text made on the writer's thread from a copy (PERF-01): the caller never waits for the disk.
+        List<Category> copy = List.copyOf(categories.values());
+        StoreWrites.later(
+                dir.resolve(CATEGORIES_FILE), () -> ConfigSchema.wrapList(SCHEMA_VERSION, formatCategories(copy)));
         onChanged.run();
     }
 
     private void writeTags() throws IOException {
-        write(dir.resolve(TAGS_FILE), formatTags(tags));
+        List<String> copy = List.copyOf(tags);
+        StoreWrites.later(dir.resolve(TAGS_FILE), () -> ConfigSchema.wrapList(SCHEMA_VERSION, formatTags(copy)));
         onChanged.run();
     }
 

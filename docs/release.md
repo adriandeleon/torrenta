@@ -28,7 +28,7 @@ own installers and JReleaser is handed the finished files.
 
 | Target | Runner | Files |
 |---|---|---|
-| `linux-x64` | `ubuntu-latest` | `Torrenta-X.Y.Z-linux-x64.deb`, `.rpm` |
+| `linux-x64` | `ubuntu-latest` | `Torrenta-X.Y.Z-linux-x64.deb`, `.rpm`, `.AppImage`, `.tar.gz` |
 | `macos-arm64` | `macos-latest` | `Torrenta-X.Y.Z-macos-arm64.dmg` |
 | `windows-x64` | `windows-latest` | `Torrenta-X.Y.Z-windows-x64.msi` |
 
@@ -130,6 +130,23 @@ Renew the membership first, then make a new certificate and replace `MACOS_CERT_
 `MACOS_CERT_PASSWORD` here and in Editora. Apps signed before expiry keep working: the secure
 timestamp proves when they were signed.
 
+After stapling, the workflow launches the app from the stapled dmg, under the hardened runtime,
+and fails the release unless its engine starts (REL-15): the dmg that is published is one that was
+seen to run.
+
+## Build provenance
+
+Before JReleaser publishes anything, the release job attests every download with
+`actions/attest-build-provenance` (REL-18): a statement, signed through GitHub, that the file was
+built by this workflow from this commit. Anyone can check a download:
+
+```bash
+gh attestation verify Torrenta-1.2.3-linux-x64.deb --repo adriandeleon/torrenta
+```
+
+The step's patterns cover every file `jreleaser.yml` attaches; `ReleaseSupplyChainTest` fails when the
+two lists drift, and when the launch moves before the stapling.
+
 ## Linux signing
 
 The **Sign Linux packages** job (`sign-linux`) signs the `linux-x64` leg's downloads once the build
@@ -195,7 +212,7 @@ not a directory), so run it in a clone:
 
 ```bash
 git clone -q . /tmp/torrenta-jr && cd /tmp/torrenta-jr && mkdir artifacts
-for f in macos-arm64.dmg windows-x64.msi linux-x64.deb linux-x64.rpm; do echo x > artifacts/Torrenta-0.1.0-$f; done
+for f in macos-arm64.dmg windows-x64.msi linux-x64.deb linux-x64.rpm linux-x64.AppImage linux-x64.tar.gz; do echo x > artifacts/Torrenta-0.1.0-$f; done
 java scripts/release/ReleaseNotes.java --unreleased 0.1.0 CHANGELOG.md .github/release-notes.md out/release-notes.md
 JRELEASER_PROJECT_VERSION=0.1.0 JRELEASER_GITHUB_TOKEN=$(gh auth token) jreleaser full-release --dry-run
 ```

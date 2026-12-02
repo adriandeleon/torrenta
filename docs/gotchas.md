@@ -95,7 +95,7 @@ code does about it. Read the entries for the part you are about to change before
 - **The menu bar in the title bar is `StageStyle.EXTENDED`** (`ui.ExtendedWindow`, Editora's, with
   JavaFX 27's `HeaderBar`), never `UNDECORATED`: the platform keeps its buttons, drag, double-click
   and edge resize. `initStyle` throws once a stage has been shown, so `MainWindow`'s constructor
-  reads `ui.extendedWindow` first and the setting applies on restart; the top of the window asks
+  reads `ui.extendedWindow` first (on by default, WIN-03; off falls back to a decorated window) and the setting applies on restart; the top of the window asks
   `stage.getStyle()`, never the setting, so the two cannot disagree. The menu bar is
   `HeaderDragType.NONE` (a header drags by default, and a menu that drags cannot open) and the title
   `DRAGGABLE_SUBTREE` (`DRAGGABLE` misses the label's text node). The buttons' style (and, on Windows
@@ -195,7 +195,9 @@ code does about it. Read the entries for the part you are about to change before
   libtorrent's `piece_availability`, empty for a seed), a `Sparkline` whose window shrinks to the
   history the selection has (`Sparkline.window`), then the facts. Two columns at `WIDE` (760 px)
   and up, one below. The Log tab is the event log filtered by torrent id.
-- **The status bar's right-hand group keeps its width; the message gives way.** Rates with a
+- **The status bar's right-hand group keeps its width; the message gives way.** The message (the
+  echo area, WIN-01) and its Undo are at the left; the port, the leak pill and the DHT open the
+  right-hand group, then the rates with a
   minute's `Sparkline` each (zero before the session's first sample: it starts idle), the
   alternative-speed pill, free space on the download folder's volume (read every ten polls on the
   poll thread, `FreeSpace.sentence(disk, -1)`), the error pill.
@@ -547,7 +549,10 @@ code does about it. Read the entries for the part you are about to change before
   button through `toolButton` so they can be found. `CapabilityRules` is the one map (command id →
   capability, page → capabilities); Settings rows carry theirs in `row(…, capability)`, dialogs get
   `applyCapabilities(caps)` before showing. Add a capability by adding the enum value, its
-  `capability.*` key in six catalogues, and the places that need it; never grey out, never imitate.
+  `capability.*` key in six catalogues, and the places that need it; never grey out, never imitate,
+  in the menus. The palette is the exception Pauta asks for (PAL-02): it lists the whole registry,
+  and a command the engine or Simple mode leaves out is a grayed row whose line says it is not
+  available now.
 - **The Transmission engine owns no store and pushes no settings at start.** The daemon keeps its
   torrents, resume data and labels; `applySettings` sends `sessionDiff(lastApplied, next)`, the keys
   that differ from the record it was built with (this machine's file), so a page edit sets one key

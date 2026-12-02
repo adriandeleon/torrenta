@@ -23,11 +23,12 @@ class ExtendedWindowTest {
     }
 
     @Test
-    void anUnknownOsIsNotAssumedToWork() {
-        // This decides how the window is decorated, and guessing wrong means a window that will not open.
-        assertFalse(ExtendedWindow.supportedOn(""));
-        assertFalse(ExtendedWindow.supportedOn(null));
-        assertFalse(ExtendedWindow.supportedOn("Some Future OS"));
+    void anOsThatIsNeitherWindowsNorMacRunsAsLinux() {
+        // Os.parse is the one rule (OS-02): what is neither Windows nor macOS runs as Linux, which
+        // draws its own menu bar. Torrenta ships only where its engine's native library exists.
+        assertTrue(ExtendedWindow.supportedOn(""));
+        assertTrue(ExtendedWindow.supportedOn(null));
+        assertTrue(ExtendedWindow.supportedOn("Some Future OS"));
     }
 
     @Test

@@ -285,6 +285,23 @@ jobs:
             echo "::error::the engine did not start in the packaged app"; exit 1; }
           echo "packaged smoke test: OK"
 
+      # The AppImage as a user runs it (REL-11): GitHub's runners have no FUSE to mount it, so the
+      # runtime unpacks it first, which runs the same tree. It must start its engine as the image did.
+      - name: Smoke-test the AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          set -euo pipefail
+          appimage="$(ls target/installers/*.AppImage)"
+          export TORRENTA_CAPTURE="$RUNNER_TEMP/appimage.png"
+          xvfb-run -a "$appimage" --config-dir "$RUNNER_TEMP/appimagecfg" > "$RUNNER_TEMP/appimage.log" 2>&1 || true
+          grep -q "capture: engine=libtorrent" "$RUNNER_TEMP/appimage.log" || {
+            grep -E '^capture:' "$RUNNER_TEMP/appimage.log" || cat "$RUNNER_TEMP/appimage.log"
+            echo "::error::the engine did not start in the AppImage"; exit 1; }
+          echo "AppImage smoke test: OK"
+
       # Apple scans the signed dmg and, if it passes, issues a ticket; stapling attaches it so Gatekeeper
       # accepts the dmg offline too. A rejection prints Apple's log, which names each offending file. The
       # checks at the end are what Gatekeeper does on a user's Mac: the dmg and the app inside it must both
@@ -368,7 +385,16 @@ jobs:
           app="$(ls -d "$mnt"/*.app | head -1)"
           codesign --verify --deep --strict --verbose=2 "$app"
           spctl --assess --type execute --verbose=2 "$app"
-          echo "- ✅ ${{ matrix.target }}: signed, notarized and stapled" >> "$GITHUB_STEP_SUMMARY"
+          # The notarized app as a user gets it, launched from the stapled dmg under the hardened
+          # runtime (REL-15): it must start its engine, as the packaged app's smoke test did before
+          # the dmg was made. A failure here keeps the release from publishing a dmg that does not run.
+          TORRENTA_CAPTURE="$RUNNER_TEMP/notarized.png" "$app/Contents/MacOS/Torrenta" \
+            --config-dir "$RUNNER_TEMP/notarizedcfg" > "$RUNNER_TEMP/notarized.log" 2>&1 || true
+          grep -q "capture: engine=libtorrent" "$RUNNER_TEMP/notarized.log" || {
+            grep -E '^capture:' "$RUNNER_TEMP/notarized.log" || cat "$RUNNER_TEMP/notarized.log"
+            echo "::error title=Notarized app did not start::the app in the stapled dmg did not start its engine"
+            exit 1; }
+          echo "- ✅ ${{ matrix.target }}: signed, notarized, stapled and launched" >> "$GITHUB_STEP_SUMMARY"
 
       # jpackage names its output after the version it was given, which on macOS is the bumped
       # placeholder (1.1.0 for a 0.1.0 release) and everywhere else carries no target. Renaming to
@@ -383,7 +409,10 @@ jobs:
           shopt -s nullglob
           produced=0
           for file in *; do
-            ext="${file##*.}"
+            case "$file" in
+              *.tar.gz) ext=tar.gz ;;
+              *)        ext="${file##*.}" ;;
+            esac
             mv -v "$file" "Torrenta-$version-${{ matrix.target }}.$ext"
             produced=$((produced + 1))
           done
@@ -492,6 +521,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      # The build provenance attestation (REL-18): a token GitHub signs with, and the right to keep it.
+      id-token: write
+      attestations: write
     steps:
       # JReleaser talks to the API with its own token and only reads the local history; nothing
       # here pushes with git, so the checkout's token is not left in .git/config.
@@ -517,6 +549,24 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+
+      # A signed statement, kept by GitHub, that each download was built by this workflow from this
+      # commit (REL-18):
+      #   gh attestation verify <file> --repo adriandeleon/torrenta --source-ref refs/tags/vX.Y.Z
+      # The patterns cover every file jreleaser.yml attaches; ReleaseSupplyChainTest keeps the two
+      # lists in step. Before JReleaser, so a release never publishes a download without one. A dry
+      # run attests too: the statement says which run made the file, and a dry run's files go nowhere.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            artifacts/Torrenta-*.dmg
+            artifacts/Torrenta-*.msi
+            artifacts/Torrenta-*.deb
+            artifacts/Torrenta-*.rpm
+            artifacts/Torrenta-*.AppImage
+            artifacts/Torrenta-*.tar.gz
+            artifacts/*.asc
 
       # jreleaser.yml names each file, so a missing one fails the checksum step before anything is
       # created; this only puts the list where the run page shows it.

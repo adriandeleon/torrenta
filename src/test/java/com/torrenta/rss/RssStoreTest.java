@@ -57,11 +57,12 @@ class RssStoreTest {
                         + "  {\"id\":\"f1\",\"url\":\"https://tracker.example/rss\",\"name\":\"Tracker\",\"refreshMinutes\":0},\n"
                         + "  {\"id\":\"f2\",\"url\":\"https://atom.example/feed\",\"name\":\"\",\"refreshMinutes\":15}\n"
                         + "]\n",
-                Files.readString(root.resolve(RssStore.FEEDS_FILE)));
+                com.torrenta.store.ListFiles.items(root.resolve(RssStore.FEEDS_FILE)));
         String articles = Files.readString(root.resolve(RssStore.ARTICLES_DIR).resolve("f1.json"));
         assertTrue(
-                articles.startsWith("{\"etag\":\"\\\"v1\\\"\",\"lastModified\":\"Sun, 18 Oct 2026 09:12:00 GMT\","
-                        + "\"refreshedEpochMs\":1760000000000,\"error\":\"\",\"articles\":[\n"),
+                articles.startsWith(
+                        "{\"schema\":1,\"etag\":\"\\\"v1\\\"\",\"lastModified\":\"Sun, 18 Oct 2026 09:12:00 GMT\","
+                                + "\"refreshedEpochMs\":1760000000000,\"error\":\"\",\"articles\":[\n"),
                 articles);
         assertTrue(articles.contains("\"published\":\"2026-10-18T00:00:00Z\""), articles);
         assertTrue(
@@ -110,7 +111,8 @@ class RssStoreTest {
                 List.of("1x2", "1x3"));
         Rule everything = Rule.blank("Everything").withEnabled(false);
         store.setRules(List.of(show, everything));
-        String text = Files.readString(dir.resolve(RssStore.DIR).resolve(RssStore.RULES_FILE));
+        String text =
+                com.torrenta.store.ListFiles.items(dir.resolve(RssStore.DIR).resolve(RssStore.RULES_FILE));
         assertEquals(
                 "[\n"
                         + "  {\"name\":\"Show\",\"enabled\":true,\"mustContain\":\"show 720p|show 1080p\","
@@ -220,7 +222,7 @@ class RssStoreTest {
         assertEquals(articles, kept.articles(), "the articles held stay, whatever the facts carried");
         assertEquals(written, Files.readString(articlesFile), "the articles file is not written again");
         assertEquals(
-                "{\"etag\":\"\\\"v1\\\"\",\"lastModified\":\"\",\"refreshedEpochMs\":2000,\"error\":\"\",\"articles\":[]}\n",
+                "{\"schema\":1,\"etag\":\"\\\"v1\\\"\",\"lastModified\":\"\",\"refreshedEpochMs\":2000,\"error\":\"\",\"articles\":[]}\n",
                 Files.readString(factsFile));
         store.setFacts("f1", store.state("f1").failed(3000, "the server answered 500"));
 

@@ -126,6 +126,7 @@ final class ImportDialog {
                 box.selectedProperty().unbind();
                 box.setSelected(row.chosen.get());
                 box.setDisable(!row.item.verdict().choosable());
+                box.setAccessibleText(row.item.candidate().shownName());
                 box.setOnAction(e -> {
                     row.chosen.set(box.isSelected());
                     updateButton();
@@ -167,10 +168,7 @@ final class ImportDialog {
         VBox content = new VBox(12, top, table, notes, buttons);
         content.setPadding(new Insets(14));
         Scene scene = new Scene(content, 840, 480);
-        scene.getStylesheets()
-                .add(ImportDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) cancel();
@@ -231,6 +229,14 @@ final class ImportDialog {
 
     private List<ImportPlan.Item> chosen() {
         return rows.stream().filter(r -> r.chosen.get()).map(r -> r.item).toList();
+    }
+
+    /** The selected rows ticked for import ({@code on}) or not, where the plan lets them be: the menu's and the commands'. */
+    void tickSelected(boolean on) {
+        for (Row row : table.getSelectionModel().getSelectedItems())
+            if (row.item.verdict().choosable()) row.chosen.set(on);
+        table.refresh();
+        updateButton();
     }
 
     private void updateButton() {

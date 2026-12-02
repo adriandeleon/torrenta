@@ -56,12 +56,12 @@ public final class TransmissionReader {
 
     /** Transmission's config folders on this kind of machine: the daemon's, the app's, Flatpak's. */
     public static List<Path> knownLocations(String osName, Path home, Map<String, String> env) {
-        String os = osName.toLowerCase(Locale.ROOT);
+        com.torrenta.Os.Kind os = com.torrenta.Os.parse(osName);
         List<Path> out = new ArrayList<>();
-        if (os.contains("win")) {
+        if (os == com.torrenta.Os.Kind.WINDOWS) {
             String local = env.get("LOCALAPPDATA");
             if (local != null && !local.isBlank()) out.add(Path.of(local, "transmission"));
-        } else if (os.contains("mac")) {
+        } else if (os == com.torrenta.Os.Kind.MAC) {
             out.add(home.resolve("Library/Application Support/Transmission"));
         } else {
             String config = env.getOrDefault("XDG_CONFIG_HOME", "");

@@ -41,7 +41,7 @@ class TorrentLabelsTest {
         assertEquals("My film", l.withCategory("").withTags(List.of()).name());
         assertTrue(!TorrentLabels.NONE.withName("x").isEmpty(), "a name alone is worth a sidecar");
         assertEquals(
-                "{\"category\":\"\",\"tags\":[]}",
+                "{\"schema\":1,\"category\":\"\",\"tags\":[]}",
                 new String(TorrentLabels.NONE.encode(), StandardCharsets.UTF_8),
                 "no name, no field: older sidecars and newer ones read the same");
     }
@@ -51,7 +51,7 @@ class TorrentLabelsTest {
         TorrentLabels l = new TorrentLabels("Linux \"ISOs\"", List.of("ubuntu", "ünïcödé"));
         byte[] bytes = l.encode();
         assertEquals(
-                "{\"category\":\"Linux \\\"ISOs\\\"\",\"tags\":[\"ubuntu\",\"ünïcödé\"]}",
+                "{\"schema\":1,\"category\":\"Linux \\\"ISOs\\\"\",\"tags\":[\"ubuntu\",\"ünïcödé\"]}",
                 new String(bytes, StandardCharsets.UTF_8));
         assertEquals(l, TorrentLabels.decode(bytes));
         assertEquals(TorrentLabels.NONE, TorrentLabels.decode(TorrentLabels.NONE.encode()));

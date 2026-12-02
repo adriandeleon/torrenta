@@ -146,6 +146,7 @@ final class SearchPane extends VBox {
         VBox.setVgrow(table, Priority.ALWAYS);
 
         query.setPromptText(tr("search.prompt"));
+        Accessible.name(query, tr("search.prompt"));
         query.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ENTER) {
                 runSearch();
@@ -207,6 +208,7 @@ final class SearchPane extends VBox {
         statusRow.setAlignment(Pos.CENTER_LEFT);
 
         filter.setPromptText(tr("search.filter.prompt"));
+        Accessible.name(filter, tr("search.filter.prompt"));
         filter.getStyleClass().add("search-filter");
         filter.textProperty().addListener((o, was, now) -> applyFilter());
         filter.setOnKeyPressed(e -> {
@@ -595,6 +597,7 @@ final class SearchPane extends VBox {
         t.setTableMenuButtonVisible(true);
         t.setPlaceholder(new Label(tr("search.placeholder.none")));
         t.getStyleClass().addAll("torrent-table", "search-table");
+        Accessible.name(t, tr("a11y.searchResults"));
 
         TableColumn<SearchRow, String> name = column("name", tr("common.name"), 420, SearchResult::name, s -> s);
         name.setComparator(String.CASE_INSENSITIVE_ORDER);
@@ -660,7 +663,8 @@ final class SearchPane extends VBox {
             });
             return row;
         });
-        t.setContextMenu(buildContextMenu(t));
+        t.setContextMenu(ContextMenus.register(buildContextMenu(t)));
+        ContextMenus.keyboardOpensTheSelectedRow(t);
         return t;
     }
 
@@ -678,23 +682,18 @@ final class SearchPane extends VBox {
         MenuItem onlyCategory = new MenuItem();
         onlyCategory.setGraphic(Icons.tag().at(Icons.MENU_SIZE));
         SeparatorMenuItem filterGroup = new SeparatorMenuItem();
-        onlyProvider.setOnAction(
-                e -> selected(t).ifPresent(r -> addFilterTerm(SearchFilter.providerTerm(r.provider()))));
-        hideProvider.setOnAction(e ->
-                selected(t).ifPresent(r -> addFilterTerm("-" + SearchFilter.providerTerm(r.provider()))));
-        onlyCategory.setOnAction(e -> selected(t).ifPresent(r -> {
-            SearchCategory category = r.category();
-            if (category != null) addFilterTerm(SearchFilter.categoryTerm(category));
-        }));
+        onlyProvider.setOnAction(e -> onlySelectedProvider());
+        hideProvider.setOnAction(e -> hideSelectedProvider());
+        onlyCategory.setOnAction(e -> onlySelectedCategory());
         MenuItem clear = new MenuItem(tr("command.searchClear"));
         clear.setGraphic(Icons.trash().at(Icons.MENU_SIZE));
         clear.setOnAction(e -> {
             clear();
             focusQuery();
         });
-        add.setOnAction(e -> selected(t).ifPresent(host::add));
-        copy.setOnAction(e -> selected(t).ifPresent(r -> host.copy(r.link().value())));
-        detail.setOnAction(e -> selected(t).ifPresent(r -> host.openDetail(r.detailUrl())));
+        add.setOnAction(e -> addSelected());
+        copy.setOnAction(e -> copySelectedLink());
+        detail.setOnAction(e -> openSelectedDetail());
         ContextMenu menu = new ContextMenu(
                 add,
                 copy,
@@ -725,6 +724,44 @@ final class SearchPane extends VBox {
             clear.setDisable(!clearable.get());
         });
         return menu;
+    }
+
+    // ---- what the results' menu does, which the window's commands run too (KBD-01) ------------
+
+    /** Whether a result is selected: the result commands' gate. */
+    javafx.beans.binding.BooleanBinding resultChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(table.getSelectionModel().selectedItemProperty());
+    }
+
+    void addSelected() {
+        selected(table).ifPresent(host::add);
+    }
+
+    void copySelectedLink() {
+        selected(table).ifPresent(r -> host.copy(r.link().value()));
+    }
+
+    void openSelectedDetail() {
+        selected(table).filter(r -> !r.detailUrl().isEmpty()).ifPresent(r -> host.openDetail(r.detailUrl()));
+    }
+
+    void onlySelectedProvider() {
+        selected(table)
+                .filter(r -> !r.provider().isEmpty())
+                .ifPresent(r -> addFilterTerm(SearchFilter.providerTerm(r.provider())));
+    }
+
+    void hideSelectedProvider() {
+        selected(table)
+                .filter(r -> !r.provider().isEmpty())
+                .ifPresent(r -> addFilterTerm("-" + SearchFilter.providerTerm(r.provider())));
+    }
+
+    void onlySelectedCategory() {
+        selected(table).ifPresent(r -> {
+            SearchCategory category = r.category();
+            if (category != null) addFilterTerm(SearchFilter.categoryTerm(category));
+        });
     }
 
     private static java.util.Optional<SearchResult> selected(TableView<SearchRow> t) {

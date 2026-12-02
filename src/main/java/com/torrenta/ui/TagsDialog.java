@@ -12,7 +12,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
@@ -42,7 +41,32 @@ final class TagsDialog {
     record Result(List<String> add, List<String> remove) {}
 
     private final Stage stage = new Stage();
-    private final Map<String, CheckBox> boxes = new LinkedHashMap<>();
+    /** A tag's box: on, off, or mixed (some of the selected torrents have it), the model the cells show. */
+    enum Tri {
+        ON,
+        OFF,
+        MIXED
+    }
+
+    /** Every tag's state, in the list's order; the cells draw only the visible ones (PERF-08). */
+    private final Map<String, javafx.beans.property.ObjectProperty<Tri>> states = new LinkedHashMap<>();
+    /** The list of tags, for the menu's and the commands' selected row. */
+    private javafx.scene.control.@Nullable ListView<String> tagList;
+
+    /** The selected tag on every torrent ({@code on}) or on none: the window's commands run it too. */
+    void tickSelected(boolean on) {
+        var list = tagList;
+        if (list == null) return;
+        String tag = list.getSelectionModel().getSelectedItem();
+        var state = tag == null ? null : states.get(tag);
+        if (state == null) return;
+        state.set(on ? Tri.ON : Tri.OFF);
+        list.refresh();
+    }
+
+    /** The tags that started mixed: only those can be set back to mixed. */
+    private final java.util.Set<String> startedMixed = new java.util.HashSet<>();
+
     private final TextField newTags = new TextField();
     private final Button apply = new Button(tr("dialog.common.apply"));
     private @Nullable Result result;
@@ -60,26 +84,31 @@ final class TagsDialog {
         TreeSet<String> all = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         all.addAll(existing);
         for (List<String> tags : selected) all.addAll(tags);
-        VBox list = new VBox(6);
         for (String tag : all) {
-            CheckBox box = new CheckBox(tag);
             long holders = selected.stream().filter(tags -> tags.contains(tag)).count();
-            if (holders == selected.size()) box.setSelected(true);
-            else if (holders > 0) {
-                box.setAllowIndeterminate(true);
-                box.setIndeterminate(true);
-            }
-            boxes.put(tag, box);
-            list.getChildren().add(box);
+            Tri state = holders == selected.size() ? Tri.ON : holders > 0 ? Tri.MIXED : Tri.OFF;
+            if (state == Tri.MIXED) startedMixed.add(tag);
+            states.put(tag, new javafx.beans.property.SimpleObjectProperty<>(state));
         }
-        if (all.isEmpty()) list.getChildren().add(hint(tr("dialog.tags.noTags")));
-        ScrollPane scroll = new ScrollPane(list);
-        scroll.setFitToWidth(true);
+        // A list of every tag there is: virtualised, so a thousand tags build a screenful of boxes.
+        javafx.scene.control.ListView<String> scroll =
+                new javafx.scene.control.ListView<>(javafx.collections.FXCollections.observableArrayList(all));
+        scroll.setCellFactory(v -> new TagCell());
+        UiZoom.bind(scroll.fixedCellSizeProperty(), 28);
+        scroll.setPlaceholder(hint(tr("dialog.tags.noTags")));
         scroll.setPrefHeight(Math.min(260, 28 * Math.max(1, all.size()) + 16));
         scroll.getStyleClass().add("tags-list");
-        list.setPadding(new Insets(8));
+        tagList = scroll;
+        // Its right-click menu (MENU-05): the selected tag on every torrent, or on none; commands too.
+        javafx.scene.control.MenuItem on = new javafx.scene.control.MenuItem(tr("dialog.tags.onAll"));
+        on.setOnAction(e -> tickSelected(true));
+        javafx.scene.control.MenuItem off = new javafx.scene.control.MenuItem(tr("dialog.tags.offAll"));
+        off.setOnAction(e -> tickSelected(false));
+        scroll.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(on, off)));
+        Accessible.name(scroll, tr("sidebar.section.tags"));
 
         newTags.setPromptText(tr("dialog.tags.newTags.prompt"));
+        Accessible.name(newTags, tr("dialog.tags.newTags.prompt"));
         HBox.setHgrow(newTags, Priority.ALWAYS);
         HBox newRow = new HBox(8, muted(tr("common.add")), newTags);
         newRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -96,10 +125,7 @@ final class TagsDialog {
         VBox content = new VBox(12, muted(tr("dialog.common.tags")), scroll, newRow, buttons);
         content.setPadding(new Insets(14));
         Scene scene = new Scene(content, 420, 150 + scroll.getPrefHeight());
-        scene.getStylesheets()
-                .add(TagsDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) cancel();
@@ -136,14 +162,55 @@ final class TagsDialog {
     void confirm() {
         List<String> add = new ArrayList<>();
         List<String> remove = new ArrayList<>();
-        boxes.forEach((tag, box) -> {
-            if (box.isIndeterminate()) return;
-            if (box.isSelected()) add.add(tag);
-            else remove.add(tag);
+        states.forEach((tag, state) -> {
+            if (state.get() == Tri.ON) add.add(tag);
+            else if (state.get() == Tri.OFF) remove.add(tag);
         });
         add.addAll(TorrentLabels.normalizeTags(List.of(newTags.getText())));
         result = new Result(TorrentLabels.normalizeTags(add), TorrentLabels.normalizeTags(remove));
         stage.hide();
+    }
+
+    /** A visible row's box, showing its tag's state and writing what a click makes of it. */
+    private final class TagCell extends javafx.scene.control.ListCell<String> {
+        private final CheckBox box = new CheckBox();
+        private @Nullable String tag;
+        private boolean drawing;
+
+        TagCell() {
+            box.selectedProperty().addListener(o -> written());
+            box.indeterminateProperty().addListener(o -> written());
+        }
+
+        private void written() {
+            String t = tag;
+            if (drawing || t == null) return;
+            var state = states.get(t);
+            if (state != null) state.set(box.isIndeterminate() ? Tri.MIXED : box.isSelected() ? Tri.ON : Tri.OFF);
+        }
+
+        @Override
+        protected void updateItem(@Nullable String item, boolean empty) {
+            super.updateItem(item, empty);
+            drawing = true;
+            try {
+                String shown = empty ? null : item;
+                tag = shown;
+                var held = shown == null ? null : states.get(shown);
+                if (shown == null || held == null) {
+                    setGraphic(null);
+                    return;
+                }
+                Tri state = held.get();
+                box.setText(shown);
+                box.setAllowIndeterminate(startedMixed.contains(shown));
+                box.setIndeterminate(state == Tri.MIXED);
+                box.setSelected(state == Tri.ON);
+                setGraphic(box);
+            } finally {
+                drawing = false;
+            }
+        }
     }
 
     private static Label hint(String text) {

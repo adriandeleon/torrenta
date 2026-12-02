@@ -32,6 +32,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableCell;
@@ -172,6 +173,11 @@ final class DetailPane extends VBox {
     private final ObservableList<TorrentDetail.Tracker> trackerItems = FXCollections.observableArrayList();
     private final TableView<TorrentDetail.Tracker> trackers = new TableView<>(trackerItems);
     private final ListView<EventLog.Line> logList = new ListView<>();
+    /** The Log tab's filter field (FIND-03): words a line must have. */
+    private final TextField logFilter = new TextField();
+    /** The torrent whose lines the Log tab lists, or null for none. */
+    private @Nullable String logTorrent;
+
     private FilteredList<EventLog.Line> logItems;
     /** The selected torrent's graph; fed every tick, painted only while its tab shows. */
     private final SpeedGraph speed = new SpeedGraph(600, false);
@@ -285,6 +291,12 @@ final class DetailPane extends VBox {
         pauseButton.setGraphic(actionGraphic(pauseButton, pauseGlyph, "torrent.pauseResume"));
         reannounceButton.setGraphic(actionGraphic(reannounceButton, Icons.broadcast(), "torrent.reannounce"));
         openButton.setGraphic(actionGraphic(openButton, Icons.open(), "torrent.openFolder"));
+    }
+
+    /** Every tab's right-click menu (MENU-05): the window's commands for the pane itself. */
+    void setTabMenu(ContextMenu menu) {
+        ContextMenus.register(menu);
+        for (Tab tab : tabs.getTabs()) tab.setContextMenu(menu);
     }
 
     /** The ··· button's menu: the Torrent menu's items, as the list's context menu has them. */
@@ -550,8 +562,8 @@ final class DetailPane extends VBox {
         tabs.setVisible(true);
         tabs.setManaged(true);
         if (another && logItems != null) {
-            String id = g.id();
-            logItems.setPredicate(e -> id.equals(e.event().torrentId()));
+            logTorrent = g.id();
+            refilterLog();
             if (!logItems.isEmpty()) logList.scrollTo(logItems.size() - 1);
         }
 
@@ -657,6 +669,7 @@ final class DetailPane extends VBox {
         webSeedItems.clear();
         lastPieces = new boolean[0];
         shownFileCount = 0;
+        logTorrent = null;
         if (logItems != null) logItems.setPredicate(e -> false);
         speedHistory = null;
         speed.clear();
@@ -709,7 +722,7 @@ final class DetailPane extends VBox {
         reannounceButton.getStyleClass().add("action-reannounce");
         openButton.getStyleClass().add("action-open");
         moreButton.getStyleClass().add("detail-more");
-        moreButton.setTooltip(new javafx.scene.control.Tooltip(tr("detail.action.more")));
+        Icons.name(moreButton, tr("detail.action.more"));
         pauseButton.setOnAction(e -> runCommand("torrent.pauseResume"));
         reannounceButton.setOnAction(e -> runCommand("torrent.reannounce"));
         openButton.setOnAction(e -> runCommand("torrent.openFolder"));
@@ -1042,7 +1055,10 @@ final class DetailPane extends VBox {
 
     private Node buildLog() {
         logList.getStyleClass().add("detail-log");
+        Accessible.name(logList, tr("detail.tab.log"));
         logList.setFocusTraversable(false);
+        logList.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+        logList.setContextMenu(ContextMenus.register(menu(tr("common.copy"), (Runnable) this::copyLogLines)));
         logList.setPlaceholder(new Label(tr("detail.log.empty")));
         logList.setCellFactory(v -> new ListCell<>() {
             private final Label time = new Label();
@@ -1068,10 +1084,46 @@ final class DetailPane extends VBox {
                 message.setText(e.text());
                 if (e.level() == EngineEvent.Level.ERROR) getStyleClass().add("log-error");
                 else if (e.level() == EngineEvent.Level.WARNING) getStyleClass().add("log-warning");
+                setAccessibleText(time.getText() + " " + e.text());
                 setGraphic(box);
             }
         });
-        return logList;
+        logFilter.setPromptText(tr("logFilter.prompt"));
+        logFilter.setAccessibleText(tr("logFilter.prompt"));
+        logFilter.getStyleClass().add("detail-log-filter");
+        logFilter.textProperty().addListener((o, was, now) -> refilterLog());
+        logFilter.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() != javafx.scene.input.KeyCode.ESCAPE) return;
+            // A box with words empties; an empty one gives the list the keyboard (FIND-14).
+            if (!logFilter.getText().isEmpty()) logFilter.clear();
+            else logList.requestFocus();
+            e.consume();
+        });
+        VBox.setVgrow(logList, Priority.ALWAYS);
+        VBox box = new VBox(6, logFilter, logList);
+        box.getStyleClass().add("detail-log-box");
+        box.setPadding(new javafx.geometry.Insets(6, 0, 0, 0));
+        return box;
+    }
+
+    private void refilterLog() {
+        FilteredList<EventLog.Line> items = logItems;
+        if (items == null) return;
+        String id = logTorrent;
+        String words = logFilter.getText();
+        items.setPredicate(e -> id != null && id.equals(e.event().torrentId()) && LogFilter.matches(words, e.text()));
+    }
+
+    TextField logFilter() {
+        return logFilter;
+    }
+
+    /** The Log tab's lines as it lists them now. */
+    List<String> logLines() {
+        FilteredList<EventLog.Line> items = logItems;
+        return items == null
+                ? List.of()
+                : items.stream().map(EventLog.Line::text).toList();
     }
 
     // ---- tabs -----------------------------------------------------------------------------------
@@ -1118,6 +1170,7 @@ final class DetailPane extends VBox {
         files.setEditable(true);
         files.setColumnResizePolicy(TreeTableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         files.setPlaceholder(new Label(tr("detail.files.empty")));
+        Accessible.name(files, tr("detail.tab.files"));
         TreeTableColumn<FileRows.Row, String> name = treeColumn(tr("common.name"), 320, FileRows.Row::name);
         name.setCellFactory(c -> new NameCell());
         TreeTableColumn<FileRows.Row, String> size = new TreeTableColumn<>(tr("common.size"));
@@ -1154,12 +1207,13 @@ final class DetailPane extends VBox {
         files.getColumns().addAll(List.of(name, size, progress, priority));
         Headers.uppercase(files);
 
-        files.setContextMenu(buildFilesMenu());
+        files.setContextMenu(ContextMenus.register(buildFilesMenu()));
         // No row chosen: no menu, rather than an empty one. Rename works on every engine, so there
         // is always something for a row, even with the files on another machine.
         files.addEventFilter(javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED, e -> {
             if (selectedFileRow().isEmpty()) e.consume();
         });
+        ContextMenus.keyboardOpensTheSelectedRow(files);
         // F2 here, not as an accelerator: a context menu's would be the whole window's, and F2 on
         // the list renames the torrent.
         files.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
@@ -1178,21 +1232,20 @@ final class DetailPane extends VBox {
     private ContextMenu buildFilesMenu() {
         MenuItem open = new MenuItem(tr("detail.files.openFile"));
         open.setGraphic(Icons.files().at(Icons.MENU_SIZE));
-        open.setOnAction(e -> selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onOpenFile));
+        open.setOnAction(e -> openSelectedFile());
         MenuItem folder = new MenuItem(tr("detail.files.openFolder"));
         folder.setGraphic(Icons.open().at(Icons.MENU_SIZE));
-        folder.setOnAction(e -> selectedFileRow().ifPresent(onOpenFolder));
+        folder.setOnAction(e -> openSelectedFolder());
         MenuItem rename = new MenuItem(tr("detail.files.rename"));
         rename.setGraphic(Icons.rename().at(Icons.MENU_SIZE));
-        rename.setOnAction(e -> selectedFileRow().ifPresent(this::askRename));
+        rename.setOnAction(e -> renameSelectedFile());
         // A file played while it downloads: in a player, or its URL for one of the person's choosing.
         MenuItem stream = new MenuItem(tr("detail.files.stream"));
         stream.setGraphic(Icons.forKind(com.torrenta.content.FileKind.VIDEO).at(Icons.MENU_SIZE));
-        stream.setOnAction(e -> selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onStream));
+        stream.setOnAction(e -> streamSelectedFile());
         MenuItem copyStream = new MenuItem(tr("detail.files.copyStream"));
         copyStream.setGraphic(Icons.copy().at(Icons.MENU_SIZE));
-        copyStream.setOnAction(
-                e -> selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onCopyStream));
+        copyStream.setOnAction(e -> copySelectedStreamUrl());
         javafx.scene.control.SeparatorMenuItem gap = new javafx.scene.control.SeparatorMenuItem();
         javafx.scene.control.SeparatorMenuItem streamGap = new javafx.scene.control.SeparatorMenuItem();
         ContextMenu menu = new ContextMenu(open, folder, gap, stream, copyStream, streamGap, rename);
@@ -1289,6 +1342,55 @@ final class DetailPane extends VBox {
         }
         files.getSelectionModel().clearAndSelect(n);
         selectedFileRow().ifPresent(row -> commitPriority(row, chosen));
+    }
+
+    // ---- what the Files and Peers menus do, which the window's commands run too (KBD-01) -------
+
+    /** Whether the Files tab has a row selected: the file commands' gate. */
+    javafx.beans.binding.BooleanBinding fileChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(files.getSelectionModel().selectedItemProperty());
+    }
+
+    /** Whether the Peers tab has a row selected: the peer commands' gate. */
+    javafx.beans.binding.BooleanBinding peerChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(
+                peerTable.getSelectionModel().selectedItemProperty());
+    }
+
+    void openSelectedFile() {
+        if (localFiles) selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onOpenFile);
+    }
+
+    void openSelectedFolder() {
+        if (localFiles) selectedFileRow().ifPresent(onOpenFolder);
+    }
+
+    void renameSelectedFile() {
+        selectedFileRow().ifPresent(this::askRename);
+    }
+
+    void streamSelectedFile() {
+        if (streaming) selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onStream);
+    }
+
+    void copySelectedStreamUrl() {
+        if (streaming) selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onCopyStream);
+    }
+
+    /** The selected peer's address, or null: what a peer command acts on from the palette. */
+    @Nullable
+    String selectedPeerAddress() {
+        PeerRows.Row peer = peerTable.getSelectionModel().getSelectedItem();
+        return peer == null ? null : peer.address();
+    }
+
+    /** Bans {@code address}: the menu's peer, taken as it opened, or the selected one. */
+    void banPeer(@Nullable String address) {
+        if (address != null) onBanPeer.accept(address);
+    }
+
+    void copyPeerAddress(@Nullable String address) {
+        if (address != null) onCopyPeer.accept(address);
     }
 
     private Optional<FileRows.Row> selectedFileRow() {
@@ -1418,6 +1520,7 @@ final class DetailPane extends VBox {
     @Initializer // from the constructor
     private javafx.scene.Node buildPeers() {
         TableView<PeerRows.Row> peers = new TableView<>(peerItems);
+        Accessible.name(peers, tr("detail.tab.peers"));
         peers.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         peers.setPlaceholder(new Label(tr("detail.peers.empty")));
         peers.getColumns()
@@ -1435,12 +1538,12 @@ final class DetailPane extends VBox {
         banItem = new MenuItem(tr("detail.peers.ban"));
         banItem.setGraphic(Icons.ban().at(Icons.MENU_SIZE));
         banItem.setOnAction(e -> {
-            if (peerTarget != null) onBanPeer.accept(peerTarget);
+            banPeer(peerTarget);
         });
         MenuItem copy = new MenuItem(tr("detail.peers.copyAddress"));
         copy.setGraphic(Icons.copy().at(Icons.MENU_SIZE));
         copy.setOnAction(e -> {
-            if (peerTarget != null) onCopyPeer.accept(peerTarget);
+            copyPeerAddress(peerTarget);
         });
         peerMenu = new ContextMenu(banItem, copy);
         // A right-click selects the row before the menu shows; the address is taken then, so a
@@ -1451,7 +1554,8 @@ final class DetailPane extends VBox {
             banItem.setDisable(peerTarget == null);
             copy.setDisable(peerTarget == null);
         });
-        peers.setContextMenu(peerMenu);
+        peers.setContextMenu(ContextMenus.register(peerMenu));
+        ContextMenus.keyboardOpensTheSelectedRow(peers);
         peerTable = peers;
         return peers;
     }
@@ -1459,6 +1563,7 @@ final class DetailPane extends VBox {
     private javafx.scene.Node buildTrackers() {
         trackers.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         trackers.setPlaceholder(new Label(tr("detail.trackers.empty")));
+        Accessible.name(trackers, tr("detail.tab.trackers"));
         trackers.getColumns()
                 .addAll(List.of(
                         column(tr("detail.trackers.column.url"), 360, TorrentDetail.Tracker::url),
@@ -1466,12 +1571,11 @@ final class DetailPane extends VBox {
                         column(tr("detail.trackers.column.status"), 100, t -> trackerStatus(t.status())),
                         column(tr("detail.trackers.column.message"), 240, TorrentDetail.Tracker::message)));
         Button add = new Button(tr("detail.trackers.add"));
-        add.setOnAction(e -> askTrackers());
+        add.setOnAction(e -> addTrackers());
         Button remove = new Button(tr("common.remove"));
         remove.disableProperty()
                 .bind(trackers.getSelectionModel().selectedItemProperty().isNull());
-        remove.setOnAction(e -> onRemoveTracker.accept(
-                trackers.getSelectionModel().getSelectedItem().url()));
+        remove.setOnAction(e -> removeSelectedTracker());
         Button reannounce = new Button(tr("detail.trackers.reannounce"));
         reannounce.setOnAction(e -> onReannounce.run());
         HBox bar = new HBox(8, add, remove, reannounce);
@@ -1480,18 +1584,32 @@ final class DetailPane extends VBox {
         // The web seeds under the trackers: HTTP sources are the other place pieces come from.
         webSeeds.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         webSeeds.setPlaceholder(new Label(tr("detail.webSeeds.empty")));
+        Accessible.name(webSeeds, tr("detail.webSeeds.title"));
         webSeeds.getColumns().add(column(tr("detail.webSeeds.title"), 360, url -> url));
         webSeeds.setPrefHeight(100);
         Button addSeeds = new Button(tr("detail.webSeeds.add"));
-        addSeeds.setOnAction(e -> askWebSeeds());
+        addSeeds.setOnAction(e -> addWebSeeds());
         Button removeSeed = new Button(tr("common.remove"));
         removeSeed
                 .disableProperty()
                 .bind(webSeeds.getSelectionModel().selectedItemProperty().isNull());
-        removeSeed.setOnAction(
-                e -> onRemoveWebSeed.accept(webSeeds.getSelectionModel().getSelectedItem()));
+        removeSeed.setOnAction(e -> removeSelectedWebSeed());
         webSeedBar.getChildren().setAll(addSeeds, removeSeed);
         webSeedBar.setPadding(new Insets(6));
+
+        // Their right-click menus (MENU-05): what the buttons do, which the window's commands run too.
+        trackers.setContextMenu(ContextMenus.register(menu(
+                tr("detail.trackers.copyUrl"), (Runnable) this::copySelectedTrackerUrl,
+                tr("common.remove"), (Runnable) this::removeSelectedTracker,
+                tr("detail.trackers.add"), (Runnable) this::addTrackers)));
+        javafx.scene.control.ContextMenu seedMenu = menu(
+                tr("detail.trackers.copyUrl"), (Runnable) this::copySelectedWebSeed,
+                tr("common.remove"), (Runnable) this::removeSelectedWebSeed,
+                tr("detail.webSeeds.add"), (Runnable) this::addWebSeeds);
+        // Remove and Add only where the engine edits web seeds, as the buttons.
+        seedMenu.setOnShowing(
+                e -> seedMenu.getItems().stream().skip(1).forEach(i -> i.setVisible(webSeedBar.isVisible())));
+        webSeeds.setContextMenu(ContextMenus.register(seedMenu));
 
         VBox box = new VBox(bar, trackers, webSeedBar, webSeeds);
         // The two share the height: in a short pane the web seeds must not be pushed off the end.
@@ -1500,6 +1618,79 @@ final class DetailPane extends VBox {
         trackers.setMinHeight(60);
         webSeeds.setMinHeight(60);
         return box;
+    }
+
+    /** A right-click menu of (row text, action) pairs. */
+    private static javafx.scene.control.ContextMenu menu(Object... textsAndActions) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        for (int i = 0; i < textsAndActions.length; i += 2) {
+            MenuItem item = new MenuItem((String) textsAndActions[i]);
+            Runnable action = (Runnable) textsAndActions[i + 1];
+            item.setOnAction(e -> action.run());
+            menu.getItems().add(item);
+        }
+        return menu;
+    }
+
+    // ---- what the Trackers tab and the Log tab do, which the window's commands run too (KBD-01) --
+
+    /** Whether a tracker is selected: the tracker commands' gate. */
+    javafx.beans.binding.BooleanBinding trackerChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(
+                trackers.getSelectionModel().selectedItemProperty());
+    }
+
+    /** Whether a web seed is selected: the web seed commands' gate. */
+    javafx.beans.binding.BooleanBinding webSeedChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(
+                webSeeds.getSelectionModel().selectedItemProperty());
+    }
+
+    void addTrackers() {
+        askTrackers();
+    }
+
+    void removeSelectedTracker() {
+        TorrentDetail.Tracker t = trackers.getSelectionModel().getSelectedItem();
+        if (t != null) onRemoveTracker.accept(t.url());
+    }
+
+    void copySelectedTrackerUrl() {
+        TorrentDetail.Tracker t = trackers.getSelectionModel().getSelectedItem();
+        if (t != null) copy(t.url());
+    }
+
+    void addWebSeeds() {
+        if (webSeedBar.isVisible()) askWebSeeds();
+    }
+
+    void removeSelectedWebSeed() {
+        String url = webSeeds.getSelectionModel().getSelectedItem();
+        if (url != null && webSeedBar.isVisible()) onRemoveWebSeed.accept(url);
+    }
+
+    void copySelectedWebSeed() {
+        String url = webSeeds.getSelectionModel().getSelectedItem();
+        if (url != null) copy(url);
+    }
+
+    /** The Log tab's selected lines, or every line it lists when none is, to the clipboard. */
+    void copyLogLines() {
+        var selected = logList.getSelectionModel().getSelectedItems();
+        List<EventLog.Line> lines = selected.isEmpty() ? logList.getItems() : selected;
+        StringBuilder text = new StringBuilder();
+        for (EventLog.Line line : lines)
+            text.append(LOG_TIME.format(line.at().atZone(ZoneId.systemDefault())))
+                    .append('\t')
+                    .append(line.text())
+                    .append('\n');
+        copy(text.toString());
+    }
+
+    private static void copy(String text) {
+        javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+        content.putString(text);
+        javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
     }
 
     private void askWebSeeds() {

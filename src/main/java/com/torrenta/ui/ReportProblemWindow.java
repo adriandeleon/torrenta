@@ -77,6 +77,7 @@ final class ReportProblemWindow {
 
         text.setWrapText(false);
         text.getStyleClass().add("debug-log-text");
+        Accessible.name(text, tr("command.reportProblem"));
         VBox.setVgrow(text, Priority.ALWAYS);
 
         status.getStyleClass().add("debug-log-file");
@@ -104,10 +105,7 @@ final class ReportProblemWindow {
         root.setPadding(new Insets(12));
 
         Scene scene = new Scene(root, 820, 620);
-        scene.getStylesheets()
-                .add(ReportProblemWindow.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) stage.hide();
@@ -207,12 +205,19 @@ final class ReportProblemWindow {
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(tr("report.textFiles"), "*.txt"));
         File target = chooser.showSaveDialog(stage);
         if (target == null) return;
-        try {
-            writeAtomically(target.toPath(), text.getText());
-            status.setText(tr("report.saved", target.toPath()));
-        } catch (IOException e) {
-            status.setText(tr("report.saveFailed", String.valueOf(e.getMessage())));
-        }
+        String content = text.getText();
+        // Written on a virtual thread (PERF-01); the status line says how it went.
+        OffFx.run("report-save", () -> {
+            String said;
+            try {
+                writeAtomically(target.toPath(), content);
+                said = tr("report.saved", target.toPath());
+            } catch (IOException e) {
+                said = tr("report.saveFailed", String.valueOf(e.getMessage()));
+            }
+            String line = said;
+            OffFx.back(() -> status.setText(line));
+        });
     }
 
     /** Through a temporary file beside it, so a failed write never leaves half a report under the name. */

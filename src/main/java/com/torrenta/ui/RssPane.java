@@ -133,6 +133,7 @@ final class RssPane extends VBox {
         Button refresh = new Button(tr("rss.refresh"));
         refresh.setOnAction(e -> refreshSelected());
         filter.setPromptText(tr("rss.filterPrompt"));
+        Accessible.name(filter, tr("rss.filterPrompt"));
         filter.textProperty().addListener(o -> refilter());
         filter.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.DOWN) {
@@ -184,6 +185,7 @@ final class RssPane extends VBox {
 
     private void buildFeedList() {
         feedList.getStyleClass().add("rss-feeds");
+        Accessible.name(feedList, tr("settings.rss.feeds"));
         feedList.setMinWidth(150);
         feedList.setPrefWidth(220);
         feedList.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
@@ -203,7 +205,8 @@ final class RssPane extends VBox {
                 if (entry != null && !entry.all()) editFeed();
             }
         });
-        feedList.setContextMenu(buildFeedMenu());
+        feedList.setContextMenu(ContextMenus.register(buildFeedMenu()));
+        ContextMenus.keyboardOpensTheSelectedRow(feedList);
     }
 
     /** Title on the left, the count on the right in the muted ink, a glyph before a feed in trouble. */
@@ -242,6 +245,7 @@ final class RssPane extends VBox {
             title.setText(e.name());
             count.setText(e.unread() == 0 ? "" : Integer.toString(e.unread()));
             pseudoClassStateChanged(UNREAD, e.unread() > 0);
+            setAccessibleText(count.getText().isEmpty() ? e.name() : e.name() + ", " + count.getText());
             setGraphic(box);
         }
     }
@@ -255,6 +259,7 @@ final class RssPane extends VBox {
         t.setTableMenuButtonVisible(true);
         t.setPlaceholder(new Label(tr("rss.articles.empty")));
         t.getStyleClass().addAll("torrent-table", "rss-table");
+        Accessible.name(t, tr("a11y.articles"));
 
         TableColumn<ArticleRow, String> title =
                 column("title", tr("rss.column.title"), 400, Article::displayTitle, s -> s);
@@ -325,7 +330,8 @@ final class RssPane extends VBox {
             });
             return row;
         });
-        t.setContextMenu(buildArticleMenu(t));
+        t.setContextMenu(ContextMenus.register(buildArticleMenu(t)));
+        ContextMenus.keyboardOpensTheSelectedRow(t);
         return t;
     }
 
@@ -354,6 +360,7 @@ final class RssPane extends VBox {
         detailTitle.setWrapText(true);
         detailMeta.getStyleClass().add("search-status");
         detailLink.getStyleClass().add("rss-detail-link");
+        Accessible.name(detailLink, tr("a11y.articleLink"));
         detailLink.setOnAction(e -> {
             if (!detailLink.getText().isEmpty()) host.openLink(detailLink.getText());
         });
@@ -399,11 +406,11 @@ final class RssPane extends VBox {
         MenuItem rule = new MenuItem(tr("rss.menu.createRule"));
         MenuItem toggle = new MenuItem(tr("rss.menu.markUnread"));
         MenuItem feedRead = new MenuItem(tr("rss.menu.markFeedRead"));
-        add.setOnAction(e -> selected(t).ifPresent(this::addArticle));
-        download.setOnAction(e -> selected(t).ifPresent(this::downloadArticle));
-        open.setOnAction(e -> selected(t).ifPresent(a -> host.openLink(a.link())));
-        copy.setOnAction(e -> selected(t).ifPresent(a -> host.copy(RssAdd.copyText(a))));
-        rule.setOnAction(e -> selected(t).ifPresent(host::createRule));
+        add.setOnAction(e -> addSelectedArticle());
+        download.setOnAction(e -> downloadSelectedArticle());
+        open.setOnAction(e -> openSelectedLink());
+        copy.setOnAction(e -> copySelectedLink());
+        rule.setOnAction(e -> ruleFromSelected());
         toggle.setOnAction(e -> toggleRead());
         feedRead.setOnAction(e -> markFeedRead());
         ContextMenu menu = new ContextMenu(
@@ -447,6 +454,43 @@ final class RssPane extends VBox {
             remove.setDisable(!one);
         });
         return menu;
+    }
+
+    // ---- what the article and feed menus do, which the window's commands run too (KBD-01) -----
+
+    /** Whether an article is selected: the article commands' gate. */
+    javafx.beans.binding.BooleanBinding articleChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(table.getSelectionModel().selectedItemProperty());
+    }
+
+    /** Whether one feed (not All) is selected: Edit and Remove's gate. */
+    javafx.beans.binding.BooleanBinding feedChosen() {
+        return javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> {
+                    FeedEntry entry = feedList.getSelectionModel().getSelectedItem();
+                    return entry != null && !entry.all();
+                },
+                feedList.getSelectionModel().selectedItemProperty());
+    }
+
+    void addSelectedArticle() {
+        selected(table).filter(Article::hasTorrent).ifPresent(this::addArticle);
+    }
+
+    void downloadSelectedArticle() {
+        selected(table).filter(Article::hasTorrent).ifPresent(this::downloadArticle);
+    }
+
+    void openSelectedLink() {
+        selected(table).filter(a -> !a.link().isEmpty()).ifPresent(a -> host.openLink(a.link()));
+    }
+
+    void copySelectedLink() {
+        selected(table).filter(a -> !RssAdd.copyText(a).isEmpty()).ifPresent(a -> host.copy(RssAdd.copyText(a)));
+    }
+
+    void ruleFromSelected() {
+        selected(table).ifPresent(host::createRule);
     }
 
     private static Optional<Article> selected(TableView<ArticleRow> t) {
@@ -601,20 +645,20 @@ final class RssPane extends VBox {
         return a.link().isEmpty() ? tr("rss.noTorrentInArticle") : tr("rss.noTorrentInArticle.withLink");
     }
 
-    private void toggleRead() {
+    void toggleRead() {
         ArticleRow row = table.getSelectionModel().getSelectedItem();
         if (row == null) return;
         Article a = row.article();
         service.markRead(a.feedId(), a.identity(), !a.read());
     }
 
-    private void markFeedRead() {
+    void markFeedRead() {
         String id = selectedFeedId();
         if (id.isEmpty()) service.markAllRead();
         else service.markFeedRead(id);
     }
 
-    private void refreshSelected() {
+    void refreshSelected() {
         String id = selectedFeedId();
         if (id.isEmpty()) service.refreshAll();
         else service.refresh(id);
@@ -641,7 +685,7 @@ final class RssPane extends VBox {
         focusArticles();
     }
 
-    private void editFeed() {
+    void editFeed() {
         String id = selectedFeedId();
         Feed existing = id.isEmpty() ? null : service.feed(id);
         if (existing == null || (dialog != null && dialog.isShowing())) return;
@@ -658,7 +702,7 @@ final class RssPane extends VBox {
         focusFeeds();
     }
 
-    private void removeFeed() {
+    void removeFeed() {
         String id = selectedFeedId();
         Feed feed = id.isEmpty() ? null : service.feed(id);
         if (feed == null) return;

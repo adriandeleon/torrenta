@@ -1,6 +1,5 @@
 package com.torrenta.ui;
 
-import java.io.File;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,7 +17,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -91,6 +89,7 @@ final class WatchFolderDialog {
         HBox.setHgrow(savePath, Priority.ALWAYS);
         browseSave.setOnAction(e -> browse(tr("dialog.common.savePathChooser"), savePath));
         HBox saveRow = new HBox(6, savePath, browseSave);
+        Accessible.name(savePath, tr("dialog.common.saveTo"));
         savePath.disableProperty().bind(saveTo.valueProperty().isNotEqualTo(WatchFolder.SaveTo.FOLDER));
         browseSave.disableProperty().bind(savePath.disableProperty());
         form.addRow(row++, muted(tr("dialog.common.saveTo")), saveTo);
@@ -150,10 +149,7 @@ final class WatchFolderDialog {
         content.setPadding(new Insets(14));
         // Tall enough for the hint to wrap: a VBox short of room gives a wrapping label one line.
         Scene scene = new Scene(content, 560, 370);
-        scene.getStylesheets()
-                .add(WatchFolderDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) cancel();
@@ -213,13 +209,7 @@ final class WatchFolderDialog {
     }
 
     private void browse(String title, TextField field) {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(title);
-        File current = new File(field.getText().trim());
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        if (current != null) chooser.setInitialDirectory(current);
-        File chosen = chooser.showDialog(stage);
-        if (chosen != null) field.setText(chosen.getAbsolutePath());
+        FolderChooser.pick(stage, title, field.getText(), chosen -> field.setText(chosen.getAbsolutePath()));
     }
 
     private static Label hint(String text) {

@@ -22,6 +22,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
+import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -41,7 +42,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -168,6 +168,7 @@ final class SettingsWindow {
                 Settings.UI_STATE_COLORS,
                 Settings.UI_SIMPLE,
                 Settings.UI_DENSITY,
+                Settings.UI_ZOOM,
                 Settings.UI_SIDEBAR,
                 Settings.UI_SIDEBAR_SIDE,
                 Settings.DETAIL_VISIBLE,
@@ -546,6 +547,9 @@ final class SettingsWindow {
     private CheckBox stateColors;
     private CheckBox simple;
     private ChoiceBox<Density> density;
+    /** The interface zoom, in percent (WIN-12). */
+    private ChoiceBox<Integer> zoom;
+
     private ChoiceBox<SidebarPlace> sidebarPlace;
     private ChoiceBox<DetailPlace> detailPlace;
     private CheckBox extendedWindow;
@@ -646,16 +650,16 @@ final class SettingsWindow {
         syncUrl = new TextField();
         syncUrl.setPrefColumnCount(18);
         syncUrl.setPromptText("https://github.com/you/torrenta-settings.git");
-        syncUrl.textProperty().addListener((o, was, now) -> {
-            if (loading) return;
-            settings.setSyncUrl(now);
-            settings.saveLater();
-            if (sync != null) sync.settingsChanged();
-        });
-        // The URL is committed by Enter or by leaving the field; until then it is only saved.
+        // The URL is written, then connected to, on Enter or on leaving the field (SET-04).
         syncUrl.setOnAction(e -> commitSyncUrl());
         syncUrl.focusedProperty().addListener((o, was, now) -> {
             if (!now) commitSyncUrl();
+        });
+        // Installed after the Enter handler above, which it runs after writing the URL.
+        TextCommit.onEnterOrBlur(syncUrl, () -> loading, now -> {
+            settings.setSyncUrl(now);
+            settings.saveLater();
+            if (sync != null) sync.settingsChanged();
         });
         // Everything on the page waits for the switch; Create also for an empty URL.
         javafx.beans.binding.BooleanBinding off = syncEnabled.selectedProperty().not();
@@ -680,7 +684,7 @@ final class SettingsWindow {
         syncBranch.setPrefColumnCount(10);
         syncBranch.setPromptText("main");
         syncBranch.disableProperty().bind(off);
-        syncBranch.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(syncBranch, () -> loading, now -> {
             if (loading) return;
             settings.setSyncBranch(now);
             settings.saveLater();
@@ -896,7 +900,7 @@ final class SettingsWindow {
         remoteAddress = new TextField();
         remoteAddress.setPrefColumnCount(12);
         remoteAddress.setPromptText(WebApiConfig.DEFAULT_ADDRESS);
-        remoteAddress.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteAddress, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiAddress(now);
             settings.saveLater();
@@ -928,7 +932,7 @@ final class SettingsWindow {
                 tr("settings.remote.port.keywords"));
         remoteDomains = new TextField();
         remoteDomains.setPrefColumnCount(14);
-        remoteDomains.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteDomains, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiDomains(now);
             settings.saveLater();
@@ -944,7 +948,7 @@ final class SettingsWindow {
         remoteRoots = new TextArea();
         remoteRoots.setPrefRowCount(3);
         remoteRoots.setPrefColumnCount(20);
-        remoteRoots.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteRoots, () -> loading, now -> {
             if (loading) return;
             // Read at each add: nothing to restart.
             settings.setWebApiRoots(now);
@@ -959,7 +963,7 @@ final class SettingsWindow {
                 tr("settings.remote.roots.keywords"));
         remoteRootFolder = new TextField();
         remoteRootFolder.setPrefColumnCount(16);
-        remoteRootFolder.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteRootFolder, () -> loading, now -> {
             if (loading) return;
             // Read at each request: nothing to restart.
             settings.setWebApiRootFolder(now);
@@ -983,7 +987,7 @@ final class SettingsWindow {
         VBox signIn = section(page, tr("settings.remote.signIn"));
         remoteUsername = new TextField();
         remoteUsername.setPrefColumnCount(12);
-        remoteUsername.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteUsername, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiUsername(now);
             settings.saveLater();
@@ -1020,7 +1024,7 @@ final class SettingsWindow {
         remoteHttpsFile = new TextField();
         remoteHttpsFile.setPrefColumnCount(14);
         remoteHttpsFile.setPromptText(tr("settings.remote.httpsFile.prompt"));
-        remoteHttpsFile.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteHttpsFile, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiHttps(now, remoteHttpsPassword.getText());
             settings.saveLater();
@@ -1045,7 +1049,7 @@ final class SettingsWindow {
                 tr("settings.remote.httpsFile.keywords"));
         remoteHttpsPassword = new PasswordField();
         remoteHttpsPassword.setPrefColumnCount(12);
-        remoteHttpsPassword.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteHttpsPassword, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiHttps(remoteHttpsFile.getText(), now);
             settings.saveLater();
@@ -1242,6 +1246,239 @@ final class SettingsWindow {
     SettingsWindow(Settings settings) {
         this.settings = settings;
         build();
+        installTableMenus();
+    }
+
+    /**
+     * The Settings tables' actions, each a command of the window's registry (KBD-01, MENU-05): the
+     * buttons under a table, its right-click menu and the command run the same method. By id, with the
+     * page the command opens before it acts.
+     */
+    static final Map<String, Category> TABLE_ACTIONS = tableActionPages();
+
+    private static Map<String, Category> tableActionPages() {
+        Map<String, Category> pages = new java.util.LinkedHashMap<>();
+        for (String id : List.of("settings.categories.remove", "settings.tags.remove")) pages.put(id, Category.LABELS);
+        for (String id : List.of("settings.watch.add", "settings.watch.edit", "settings.watch.remove"))
+            pages.put(id, Category.WATCH);
+        for (String id : List.of(
+                "settings.feeds.add",
+                "settings.feeds.edit",
+                "settings.feeds.remove",
+                "settings.feeds.refresh",
+                "settings.rules.add",
+                "settings.rules.edit",
+                "settings.rules.duplicate",
+                "settings.rules.remove")) pages.put(id, Category.RSS);
+        for (String id : List.of(
+                "settings.providers.add",
+                "settings.providers.edit",
+                "settings.providers.remove",
+                "settings.providers.test",
+                "settings.definitions.toggle",
+                "settings.definitions.reload",
+                "settings.definitions.openFolder",
+                "settings.definitions.export")) pages.put(id, Category.SEARCH);
+        for (String id : List.of(
+                "settings.profiles.add",
+                "settings.profiles.edit",
+                "settings.profiles.remove",
+                "settings.profiles.test",
+                "settings.profiles.useNext",
+                "settings.profiles.switchNow")) pages.put(id, Category.ENGINE_PROFILES);
+        return java.util.Collections.unmodifiableMap(pages);
+    }
+
+    /** What a table action does: the method its button calls. */
+    private Runnable tableAction(String id) {
+        return switch (id) {
+            case "settings.categories.remove" -> this::deleteCategory;
+            case "settings.tags.remove" -> this::deleteTag;
+            case "settings.watch.add" -> this::addWatchFolder;
+            case "settings.watch.edit" -> this::editWatchFolder;
+            case "settings.watch.remove" -> this::removeWatchFolder;
+            case "settings.feeds.add" -> () -> addRssFeed("");
+            case "settings.feeds.edit" -> this::editRssFeed;
+            case "settings.feeds.remove" -> this::removeRssFeed;
+            case "settings.feeds.refresh" -> this::refreshFeedsNow;
+            case "settings.rules.add" -> () -> addRule("", "");
+            case "settings.rules.edit" -> this::editRule;
+            case "settings.rules.duplicate" -> this::duplicateRule;
+            case "settings.rules.remove" -> this::removeRule;
+            case "settings.providers.add" -> this::addSearchProvider;
+            case "settings.providers.edit" -> this::editSearchProvider;
+            case "settings.providers.remove" -> this::removeSearchProvider;
+            case "settings.providers.test" -> this::testSearchProvider;
+            case "settings.definitions.toggle" -> this::toggleDefinition;
+            case "settings.definitions.reload" -> this::reloadDefinitionsPressed;
+            case "settings.definitions.openFolder" -> () -> openDefinitionFolder.run();
+            case "settings.definitions.export" -> this::exportDefinitionsPressed;
+            case "settings.profiles.add" -> this::addProfile;
+            case "settings.profiles.edit" -> this::editProfile;
+            case "settings.profiles.remove" -> this::removeProfile;
+            case "settings.profiles.test" -> this::testProfile;
+            case "settings.profiles.useNext" -> this::useProfileNext;
+            case "settings.profiles.switchNow" -> this::switchProfileNow;
+            default -> throw new IllegalArgumentException("no table action " + id);
+        };
+    }
+
+    /** Refresh: the selected feed now, or every feed when none is selected. */
+    private void refreshFeedsNow() {
+        if (rssService == null) return;
+        Feed selected = rssTable.getSelectionModel().getSelectedItem();
+        if (selected == null) rssService.refreshAll();
+        else rssService.refresh(selected.id());
+    }
+
+    /** The rule dialog while it is open, for the window's commands on its lists; else null. */
+    @Nullable
+    RuleDialog openRuleDialog() {
+        return ruleDialog;
+    }
+
+    /**
+     * The setting row titled {@code key} on {@code page}, shown (SET-06): the page opened with the search
+     * cleared, the row scrolled to, and its box flipped or its field given the keyboard. The palette's
+     * setting commands come here once the window shows.
+     */
+    void revealRow(String key, Category page) {
+        String title = tr(key);
+        Row row = null;
+        for (Row r : rows) {
+            if (r.category() == page && r.keywords().startsWith(title + " | ")) {
+                row = r;
+                break;
+            }
+        }
+        if (row == null) return;
+        search.setText("");
+        selectPage(page.name());
+        Node line = row.node();
+        javafx.application.Platform.runLater(() -> {
+            scrollTo(line);
+            Control control = firstControl(line);
+            if (control instanceof CheckBox box && !box.isDisabled()) box.fire();
+            if (control != null) control.requestFocus();
+        });
+    }
+
+    /** The first control a person sets in {@code node}: the row's box, field or picker. */
+    private static @Nullable Control firstControl(Node node) {
+        if (node instanceof Control c && !(node instanceof Label)) return c;
+        if (node instanceof javafx.scene.Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) {
+                Control found = firstControl(child);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    /** The page's scroll moved so {@code node} is in view. */
+    private static void scrollTo(Node node) {
+        for (Node up = node.getParent(); up != null; up = up.getParent()) {
+            if (up instanceof javafx.scene.control.ScrollPane pane && pane.getContent() != null) {
+                double y =
+                        pane.getContent().sceneToLocal(node.localToScene(0, 0)).getY();
+                double room = pane.getContent().getBoundsInLocal().getHeight()
+                        - pane.getViewportBounds().getHeight();
+                if (room > 0) pane.setVvalue(Math.clamp(y / room, 0, 1));
+                return;
+            }
+        }
+    }
+
+    /** Every row's page and title, as "PAGE title": the test's (SET-06). */
+    List<String> rowTitlesForTest() {
+        return rows.stream()
+                .map(r -> r.category().name() + " " + r.keywords().split(" \\| ", 2)[0])
+                .toList();
+    }
+
+    /** Runs table action {@code id}, the window's command for it having opened its page. */
+    void runTableAction(String id) {
+        tableAction(id).run();
+    }
+
+    /** Each table's right-click menu: its buttons' actions, by the same methods (MENU-05). */
+    private void installTableMenus() {
+        tableMenu(categoryTable, "settings.categories.remove", tr("common.remove"));
+        tableMenu(tagList, "settings.tags.remove", tr("common.remove"));
+        tableMenu(
+                watchTable,
+                "settings.watch.add",
+                tr("settings.table.add"),
+                "settings.watch.edit",
+                tr("common.edit"),
+                "settings.watch.remove",
+                tr("common.remove"));
+        tableMenu(
+                rssTable,
+                "settings.feeds.add",
+                tr("settings.table.add"),
+                "settings.feeds.edit",
+                tr("common.edit"),
+                "settings.feeds.remove",
+                tr("common.remove"),
+                "settings.feeds.refresh",
+                tr("settings.rss.refresh"));
+        tableMenu(
+                rulesTable,
+                "settings.rules.add",
+                tr("settings.table.add"),
+                "settings.rules.edit",
+                tr("common.edit"),
+                "settings.rules.duplicate",
+                tr("settings.rss.duplicate"),
+                "settings.rules.remove",
+                tr("common.remove"));
+        tableMenu(
+                searchTable,
+                "settings.providers.add",
+                tr("settings.table.add"),
+                "settings.providers.edit",
+                tr("common.edit"),
+                "settings.providers.remove",
+                tr("common.remove"),
+                "settings.providers.test",
+                tr("settings.search.test"));
+        tableMenu(
+                definitionTable,
+                "settings.definitions.toggle",
+                tr("settings.search.toggle"),
+                "settings.definitions.reload",
+                tr("settings.search.reload"),
+                "settings.definitions.openFolder",
+                tr("settings.search.openFolder"),
+                "settings.definitions.export",
+                tr("settings.search.export"));
+        tableMenu(
+                profileTable,
+                "settings.profiles.add",
+                tr("settings.table.add"),
+                "settings.profiles.edit",
+                tr("common.edit"),
+                "settings.profiles.remove",
+                tr("common.remove"),
+                "settings.profiles.test",
+                tr("settings.engine.test"),
+                "settings.profiles.useNext",
+                tr("settings.engine.useNext"),
+                "settings.profiles.switchNow",
+                tr("settings.engine.switchNow"));
+    }
+
+    /** A right-click menu on {@code target}: rows of (command id, row text) pairs, each running its action. */
+    private void tableMenu(javafx.scene.control.Control target, String... idsAndTexts) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        for (int i = 0; i < idsAndTexts.length; i += 2) {
+            Runnable action = tableAction(idsAndTexts[i]);
+            javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(idsAndTexts[i + 1]);
+            item.setOnAction(e -> action.run());
+            menu.getItems().add(item);
+        }
+        target.setContextMenu(ContextMenus.register(menu));
     }
 
     /** Types into the search box as the user would, so a capture can reach any row. */
@@ -1300,12 +1537,14 @@ final class SettingsWindow {
         for (Category category : Category.values()) pages.put(category, buildPage(category));
 
         search.setPromptText(tr("settings.searchBox.prompt"));
+        Accessible.name(search, tr("settings.searchBox.prompt"));
         search.textProperty().addListener((o, old, value) -> filter(value));
         VBox.setMargin(search, new Insets(0, 0, 8, 0));
 
         sidebar.setPrefWidth(sidebarWidth());
         sidebar.setMinWidth(150);
         sidebar.getStyleClass().add("settings-sidebar");
+        Accessible.name(sidebar, tr("a11y.settingsPages"));
         sidebar.setCellFactory(list -> new SidebarCell());
         sidebar.getItems().setAll(sidebarItems());
         sidebar.getSelectionModel().selectedItemProperty().addListener((o, old, item) -> {
@@ -1336,14 +1575,8 @@ final class SettingsWindow {
         javafx.geometry.Rectangle2D visible = javafx.stage.Screen.getPrimary().getVisualBounds();
         Scene scene =
                 new Scene(root, Math.min(900, visible.getWidth() * 0.9), Math.min(640, visible.getHeight() * 0.9));
-        scene.getStylesheets()
-                .add(SettingsWindow.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
-        scene.getStylesheets()
-                .add(SettingsWindow.class
-                        .getResource("/com/torrenta/styles/settings.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
+        scene.getStylesheets().add(UiZoom.sheet("settings.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() != KeyCode.ESCAPE) return;
@@ -1549,18 +1782,35 @@ final class SettingsWindow {
     }
 
     /**
-     * How well a row answers a query, by where the words are: 3 in its title, 2 in its description,
-     * 1 in its keywords only, 0 not at all. {@code keywords} is {@code title | description |
-     * keywords}, or {@code title | keywords} for a row with no description of its own.
+     * How well a row answers a query (SET-03, Pauta 6.2.0): by where it is found first, its title
+     * above its description above the rest (the keywords, the card's heading and the page's name),
+     * and within each by how, a whole word above a word's start above inside a word; 0 not at all.
+     * {@code keywords} is {@code title | description | the rest}, or {@code title | the rest} for a
+     * row with no description of its own. Only the order of the numbers means anything.
      */
     static int rank(String query, String keywords) {
         if (query == null || query.isBlank()) return 0;
         String q = query.trim().toLowerCase(Locale.ROOT);
         String[] parts = keywords.toLowerCase(Locale.ROOT).split(" \\| ", 3);
-        if (parts[0].contains(q)) return 3;
-        if (parts.length == 3 && parts[1].contains(q)) return 2;
-        for (int i = 1; i < parts.length; i++) if (parts[i].contains(q)) return 1;
-        return 0;
+        int best = 0;
+        for (int i = 0; i < parts.length; i++) {
+            int weight = i == 0 ? 3 : (i == 1 && parts.length == 3) ? 2 : 1;
+            int how = matchKind(parts[i], q);
+            if (how > 0) best = Math.max(best, weight * 4 + how);
+        }
+        return best;
+    }
+
+    /** Pure: 3 when {@code q} is a whole word of {@code text}, 2 a word's start, 1 inside a word, 0 absent. */
+    static int matchKind(String text, String q) {
+        if (!text.contains(q)) return 0;
+        String quoted = java.util.regex.Pattern.quote(q);
+        String edge = "(?<![\\p{L}\\p{N}])";
+        if (java.util.regex.Pattern.compile(edge + quoted + "(?![\\p{L}\\p{N}])")
+                .matcher(text)
+                .find()) return 3;
+        if (java.util.regex.Pattern.compile(edge + quoted).matcher(text).find()) return 2;
+        return 1;
     }
 
     /**
@@ -1747,11 +1997,15 @@ final class SettingsWindow {
         HBox line = new HBox(12, text, control);
         line.setAlignment(Pos.CENTER_LEFT);
         line.getStyleClass().add("settings-row");
+        Accessible.label(name, control); // the row's title names its control (ACC-01)
         section.getChildren().add(line);
         String hint = description == null ? "" : description;
         // The section's heading is a keyword of each of its rows: "proxy" finds the proxy's Host.
         String heading = section.getChildren().getFirst() instanceof Label l ? " " + l.getText() : "";
-        rows.add(new Row(category, line, title + " | " + hint + " | " + keywords + heading, section, capability));
+        // And the page's name: "speed" finds every row of the Speed page (SET-03).
+        String page = " " + category.title();
+        rows.add(
+                new Row(category, line, title + " | " + hint + " | " + keywords + heading + page, section, capability));
         return line;
     }
 
@@ -2015,7 +2269,7 @@ final class SettingsWindow {
     /** A refusal is red; a note is the warning colour. Hidden when null. */
     private static void showKeyStatus(Label status, @Nullable String message, boolean refusal) {
         status.setText(message == null ? "" : message);
-        status.setStyle(refusal ? "-fx-text-fill: -color-danger-fg;" : "-fx-text-fill: -color-warning-fg;");
+        status.setStyle(refusal ? "-fx-text-fill: -state-error;" : "-fx-text-fill: -state-warning;");
         status.setVisible(message != null);
         status.setManaged(message != null);
     }
@@ -2187,6 +2441,33 @@ final class SettingsWindow {
                 tr("settings.general.density.desc"),
                 density,
                 tr("settings.general.density.keywords"));
+        zoom = new ChoiceBox<>();
+        for (int p = Settings.MIN_UI_ZOOM; p <= Settings.MAX_UI_ZOOM; p += UiZoom.STEP)
+            zoom.getItems().add(p);
+        zoom.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(@Nullable Integer percent) {
+                return percent == null ? "" : tr("settings.general.zoom.percent", percent);
+            }
+
+            @Override
+            public Integer fromString(String text) {
+                throw new UnsupportedOperationException();
+            }
+        });
+        zoom.valueProperty().addListener((o, was, now) -> {
+            if (loading || now == null) return;
+            settings.setUiZoom(now);
+            settings.saveLater();
+            UiZoom.applySoon(now, p -> p == settings.uiZoom());
+        });
+        row(
+                Category.GENERAL,
+                appearance,
+                tr("settings.general.zoom"),
+                tr("settings.general.zoom.desc"),
+                zoom,
+                tr("settings.general.zoom.keywords"));
         // Each a pair of keys: whether it shows and where, so hiding keeps the side.
         sidebarPlace = new ChoiceBox<>();
         sidebarPlace.getItems().addAll(SidebarPlace.values());
@@ -2244,7 +2525,7 @@ final class SettingsWindow {
         // Not offered on macOS: the menu belongs to the system menu bar there, so the setting could
         // only ever be a switch that does nothing. Disabled rather than hidden, so the note still
         // explains why.
-        extendedWindow.setDisable(!ExtendedWindow.supportedOn(System.getProperty("os.name")));
+        extendedWindow.setDisable(!ExtendedWindow.supportedOn(com.torrenta.Os.name()));
         row(
                 Category.GENERAL,
                 appearance,
@@ -2350,20 +2631,18 @@ final class SettingsWindow {
         VBox downloads = section(page, tr("settings.general.downloads"));
         downloadDir = new TextField();
         downloadDir.setPrefColumnCount(28);
-        downloadDir.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(downloadDir, () -> loading, now -> {
             if (loading || now.isBlank()) return;
             settings.downloadDir(Path.of(now.trim()));
             settings.saveLater();
         });
         Button browse = new Button(tr("common.browse"));
         browse.setOnAction(e -> {
-            DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle(tr("settings.general.downloadDir"));
-            File current = new File(downloadDir.getText().trim());
-            while (current != null && !current.isDirectory()) current = current.getParentFile();
-            if (current != null) chooser.setInitialDirectory(current);
-            File chosen = chooser.showDialog(stage);
-            if (chosen != null) downloadDir.setText(chosen.getAbsolutePath());
+            FolderChooser.pick(
+                    stage,
+                    tr("settings.general.downloadDir"),
+                    downloadDir.getText(),
+                    chosen -> downloadDir.setText(chosen.getAbsolutePath()));
         });
         row(
                 Category.GENERAL,
@@ -2396,7 +2675,7 @@ final class SettingsWindow {
         });
         incompleteDir = new TextField();
         incompleteDir.setPrefColumnCount(22);
-        incompleteDir.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(incompleteDir, () -> loading, now -> {
             if (loading || now.isBlank()) return;
             settings.setIncompleteDir(Path.of(now.trim()));
             settings.saveLater();
@@ -2409,13 +2688,11 @@ final class SettingsWindow {
                 .disableProperty()
                 .bind(incompleteEnabled.selectedProperty().not());
         browseIncomplete.setOnAction(e -> {
-            DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle(tr("settings.general.incompleteDir"));
-            File current = new File(incompleteDir.getText().trim());
-            while (current != null && !current.isDirectory()) current = current.getParentFile();
-            if (current != null) chooser.setInitialDirectory(current);
-            File chosen = chooser.showDialog(stage);
-            if (chosen != null) incompleteDir.setText(chosen.getAbsolutePath());
+            FolderChooser.pick(
+                    stage,
+                    tr("settings.general.incompleteDir"),
+                    incompleteDir.getText(),
+                    chosen -> incompleteDir.setText(chosen.getAbsolutePath()));
         });
         HBox incompleteRow = new HBox(6, incompleteEnabled, incompleteDir, browseIncomplete);
         incompleteRow.setAlignment(Pos.CENTER_LEFT);
@@ -2492,6 +2769,7 @@ final class SettingsWindow {
     private void buildLabels(VBox page) {
         VBox categories = section(page, tr("settings.labels.categories"));
         categoryTable = new TableView<>();
+        Accessible.name(categoryTable, tr("settings.labels.categories"));
         categoryTable.setPrefHeight(170);
         categoryTable.setPlaceholder(new Label(tr("settings.labels.categories.empty")));
         categoryTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -2513,13 +2791,11 @@ final class SettingsWindow {
         HBox.setHgrow(categoryPath, Priority.ALWAYS);
         Button browse = new Button(tr("common.browse"));
         browse.setOnAction(e -> {
-            DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle(tr("settings.labels.categoryPath.chooser"));
-            File current = new File(categoryPath.getText().trim());
-            while (current != null && !current.isDirectory()) current = current.getParentFile();
-            if (current != null) chooser.setInitialDirectory(current);
-            File chosen = chooser.showDialog(stage);
-            if (chosen != null) categoryPath.setText(chosen.getAbsolutePath());
+            FolderChooser.pick(
+                    stage,
+                    tr("settings.labels.categoryPath.chooser"),
+                    categoryPath.getText(),
+                    chosen -> categoryPath.setText(chosen.getAbsolutePath()));
         });
         Button save = new Button(tr("common.save"));
         save.setDefaultButton(false);
@@ -2552,6 +2828,7 @@ final class SettingsWindow {
 
         VBox tags = section(page, tr("settings.labels.tags"));
         tagList = new ListView<>();
+        Accessible.name(tagList, tr("settings.labels.tags"));
         tagList.setPrefHeight(130);
         tagList.setPlaceholder(new Label(tr("settings.labels.tags.empty")));
         newTag = new TextField();
@@ -2671,6 +2948,7 @@ final class SettingsWindow {
     private void buildWatch(VBox page) {
         VBox folders = section(page, tr("settings.watchFolders.folders"));
         watchTable = new TableView<>();
+        Accessible.name(watchTable, tr("settings.watchFolders.folders"));
         watchTable.setPrefHeight(190);
         watchTable.setPlaceholder(new Label(tr("settings.watchFolders.empty")));
         watchTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -2831,6 +3109,7 @@ final class SettingsWindow {
 
         VBox feeds = section(page, tr("settings.rss.feeds"));
         rssTable = new TableView<>();
+        Accessible.name(rssTable, tr("settings.rss.feeds"));
         rssTable.setPrefHeight(190);
         rssTable.setPlaceholder(new Label(tr("settings.rss.feeds.empty")));
         rssTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -2873,12 +3152,7 @@ final class SettingsWindow {
                 .bind(rssTable.getSelectionModel().selectedItemProperty().isNull());
         remove.setOnAction(e -> removeRssFeed());
         Button refreshNow = new Button(tr("settings.rss.refresh"));
-        refreshNow.setOnAction(e -> {
-            if (rssService == null) return;
-            Feed selected = rssTable.getSelectionModel().getSelectedItem();
-            if (selected == null) rssService.refreshAll();
-            else rssService.refresh(selected.id());
-        });
+        refreshNow.setOnAction(e -> refreshFeedsNow());
         HBox buttons = new HBox(6, add, edit, remove, refreshNow);
         buttons.setAlignment(Pos.CENTER_LEFT);
         Label hint = new Label(tr("settings.rss.feeds.hint"));
@@ -2894,6 +3168,7 @@ final class SettingsWindow {
 
         VBox rulesSection = section(page, tr("settings.rss.rules"));
         rulesTable = new TableView<>();
+        Accessible.name(rulesTable, tr("settings.rss.rules"));
         rulesTable.setPrefHeight(170);
         rulesTable.setPlaceholder(new Label(tr("settings.rss.rules.empty")));
         rulesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -3142,6 +3417,7 @@ final class SettingsWindow {
     private void buildSearch(VBox page) {
         VBox providers = section(page, tr("settings.search.providers"));
         searchTable = new TableView<>();
+        Accessible.name(searchTable, tr("settings.search.providers"));
         searchTable.setPrefHeight(190);
         searchTable.setPlaceholder(new Label(tr("settings.search.providers.empty")));
         searchTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -3212,6 +3488,7 @@ final class SettingsWindow {
     private void buildDefinitions(VBox page) {
         VBox section = section(page, tr("settings.search.definitions"));
         definitionTable = new TableView<>();
+        Accessible.name(definitionTable, tr("settings.search.definitions"));
         definitionTable.setPrefHeight(160);
         definitionTable.setPlaceholder(new Label(tr("settings.search.definitions.empty")));
         definitionTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -3319,13 +3596,20 @@ final class SettingsWindow {
 
     /** Writes the zip and says so on the page's status line; the capture's way past the chooser. */
     void exportDefinitions(Path target) {
-        if (definitionStore == null || definitionStatusLabel == null) return;
-        try {
-            int count = definitionStore.exportZip(target);
-            definitionStatusLabel.setText(tr("settings.search.export.done", count, target));
-        } catch (IOException e) {
-            definitionStatusLabel.setText(tr("settings.search.export.failed", target, e.getMessage()));
-        }
+        DefinitionStore store = definitionStore;
+        Label line = definitionStatusLabel;
+        if (store == null || line == null) return;
+        // Written on a virtual thread (PERF-01); the page says how it went.
+        OffFx.run("definitions-export", () -> {
+            String said;
+            try {
+                said = tr("settings.search.export.done", store.exportZip(target), target);
+            } catch (IOException e) {
+                said = tr("settings.search.export.failed", target, e.getMessage());
+            }
+            String text = said;
+            OffFx.back(() -> line.setText(text));
+        });
     }
 
     /** The definitions' status line, for a capture. */
@@ -3334,10 +3618,16 @@ final class SettingsWindow {
     }
 
     private void reloadDefinitionsPressed() {
-        if (definitionStore == null) return;
-        definitionStore.load();
-        reloadDefinitions();
-        onSearchProvidersChanged.run();
+        DefinitionStore store = definitionStore;
+        if (store == null) return;
+        // The files read on a virtual thread (PERF-01), the table drawn again back on this one.
+        OffFx.run("definitions-reload", () -> {
+            store.load();
+            OffFx.back(() -> {
+                reloadDefinitions();
+                onSearchProvidersChanged.run();
+            });
+        });
     }
 
     /** The store's entries into the table; keeps the selection where it can. */
@@ -3521,6 +3811,7 @@ final class SettingsWindow {
     private void buildEngine(VBox page) {
         VBox section = section(page, tr("settings.engine.profiles"));
         profileTable = new TableView<>();
+        Accessible.name(profileTable, tr("settings.engine.profiles"));
         profileTable.setPrefHeight(170);
         profileTable.setPlaceholder(new Label(tr("settings.engine.profiles.empty")));
         profileTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -3836,7 +4127,7 @@ final class SettingsWindow {
         TextField field = new TextField();
         field.setPrefColumnCount(30);
         field.setPromptText(tr("settings.automation.command.prompt"));
-        field.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(field, () -> loading, now -> {
             if (loading) return;
             settings.setEventCommand(kind, now);
             settings.saveLater();
@@ -4181,7 +4472,7 @@ final class SettingsWindow {
                 tr("settings.connection.proxyUsername.keywords"),
                 Engine.Capability.PROXY);
         proxyPassword = new PasswordField();
-        proxyPassword.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(proxyPassword, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.PROXY_PASSWORD, now);
             changed();
@@ -4287,7 +4578,7 @@ final class SettingsWindow {
         defaultTrackers.setPrefRowCount(4);
         defaultTrackers.setPrefColumnCount(26);
         defaultTrackers.setPromptText("udp://tracker.example.org:6969/announce");
-        defaultTrackers.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(defaultTrackers, () -> loading, now -> {
             if (loading) return;
             settings.set(
                     Settings.PROTO_DEFAULT_TRACKERS, String.join(" ", now.trim().split("\\s+")));
@@ -4322,7 +4613,7 @@ final class SettingsWindow {
         ipFilterUrl = new TextField();
         ipFilterUrl.setPrefColumnCount(16);
         ipFilterUrl.setPromptText("https://…/list.p2p.gz");
-        ipFilterUrl.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(ipFilterUrl, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_URL, now.trim());
             settings.saveLater();
@@ -4348,7 +4639,7 @@ final class SettingsWindow {
         ipFilterFile = new TextField();
         ipFilterFile.setPrefColumnCount(16);
         ipFilterFile.setPromptText(tr("settings.ipFilter.file.prompt"));
-        ipFilterFile.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(ipFilterFile, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_FILE, now.trim());
             settings.saveLater();
@@ -4375,7 +4666,7 @@ final class SettingsWindow {
         ipFilterBans.setPrefRowCount(4);
         ipFilterBans.setPrefColumnCount(24);
         ipFilterBans.setPromptText("1.2.3.4\n10.0.0.0/8\n1.2.3.0-1.2.3.255");
-        ipFilterBans.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(ipFilterBans, () -> loading, now -> {
             if (loading) return;
             settings.setIpFilterBans(java.util.Arrays.stream(now.trim().split("\\s+"))
                     .filter(t -> !t.isEmpty())
@@ -4494,16 +4785,17 @@ final class SettingsWindow {
                 tr("settings.speed.onBattery.keywords"),
                 Engine.Capability.SPEED_CONDITIONS);
         onMetered = ruleChoice(Settings.SPEED_ON_METERED);
-        if (com.torrenta.os.Conditions.seesMetered(System.getProperty("os.name", ""))) {
-            row(
-                    Category.SPEED,
-                    conditions,
-                    tr("settings.speed.onMetered"),
-                    tr("settings.speed.onMetered.desc"),
-                    onMetered,
-                    tr("settings.speed.onMetered.keywords"),
-                    Engine.Capability.SPEED_CONDITIONS);
-        }
+        // On every OS (OS-01): macOS says nothing of a metered network, so there the row is
+        // disabled, and its note says why, rather than hidden.
+        onMetered.setDisable(!com.torrenta.os.Conditions.seesMetered(com.torrenta.Os.name()));
+        row(
+                Category.SPEED,
+                conditions,
+                tr("settings.speed.onMetered"),
+                tr("settings.speed.onMetered.desc"),
+                onMetered,
+                tr("settings.speed.onMetered.keywords"),
+                Engine.Capability.SPEED_CONDITIONS);
 
         VBox options = section(page, tr("settings.speed.options"));
         countOverhead = bool(Settings.SPEED_COUNT_OVERHEAD);
@@ -4641,17 +4933,15 @@ final class SettingsWindow {
         return out;
     }
 
-    /** An HH:mm field that writes its key only when the text is a valid time. */
+    /** An HH:mm field that writes its key only when the text is a valid time, and marks it when not. */
     private TextField timeField(String key) {
         TextField field = new TextField();
         field.setPrefColumnCount(5);
-        field.textProperty().addListener((o, was, now) -> {
-            if (loading) return;
-            if (Settings.parseMinutes(now).isPresent()) {
-                settings.set(key, now.trim());
-                changed();
-            }
-        });
+        TextCommit.onEnterOrBlur(
+                field, () -> loading, now -> Settings.parseMinutes(now).isPresent(), now -> {
+                    settings.set(key, now.trim());
+                    changed();
+                });
         return field;
     }
 
@@ -4682,7 +4972,7 @@ final class SettingsWindow {
 
     private TextField text(String key) {
         TextField field = new TextField();
-        field.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(field, () -> loading, now -> {
             if (loading) return;
             settings.set(key, now.trim());
             changed();
@@ -4722,6 +5012,8 @@ final class SettingsWindow {
             stateColors.setSelected(settings.stateColors());
             simple.setSelected(settings.simple());
             density.setValue(Density.byId(settings.density(), Density.DEFAULT));
+            if (!zoom.getItems().contains(settings.uiZoom())) zoom.getItems().add(settings.uiZoom());
+            zoom.setValue(settings.uiZoom());
             sidebarPlace.setValue(SidebarPlace.of(settings.sidebar(), settings.sidebarSide()));
             detailPlace.setValue(DetailPlace.of(settings.detailVisible(), settings.detailSide()));
             extendedWindow.setSelected(settings.extendedWindow());

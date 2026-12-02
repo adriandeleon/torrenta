@@ -47,6 +47,15 @@ public final class RssStore {
     public static final String RULES_FILE = "rules.json";
     public static final int MAX_ARTICLES = 500;
 
+    /**
+     * The schema of the feeds and rules lists and of a feed's articles file (SET-09): 1 added the
+     * version, around the same list, and as a field of the articles object.
+     */
+    public static final int SCHEMA_VERSION = 1;
+
+    static final List<java.util.function.UnaryOperator<String>> MIGRATIONS =
+            List.of(com.torrenta.store.ConfigSchema.ADDED_A_FIELD);
+
     private final Path dir;
     private final List<Feed> feeds = new ArrayList<>();
     private final Map<String, FeedState> states = new LinkedHashMap<>();
@@ -57,6 +66,12 @@ public final class RssStore {
     }
 
     /** Reads the feed list, every feed's articles and the rules; missing is empty, unreadable is empty and a log line. */
+    /** A feed's file a newer Torrenta wrote is kept beside itself before it is written over (SET-10). */
+    private static void keepIfNewer(Path file, Exception e) {
+        if (e instanceof com.torrenta.store.ConfigSchema.NewerThanThisBuild newer)
+            com.torrenta.store.ConfigSchema.keepNewer(file, newer.version());
+    }
+
     public synchronized void load() {
         feeds.clear();
         states.clear();
@@ -64,7 +79,7 @@ public final class RssStore {
         Path rulesFile = dir.resolve(RULES_FILE);
         if (Files.isRegularFile(rulesFile)) {
             try {
-                rules.addAll(parseRules(Files.readString(rulesFile)));
+                rules.addAll(parseRules(com.torrenta.store.ConfigSchema.readList(rulesFile, MIGRATIONS)));
             } catch (IOException | RuntimeException e) {
                 com.torrenta.store.ConfigBackup.keepCorrupt(rulesFile, e);
                 LOG.log(Level.WARNING, "Could not read " + rulesFile + "; no rules", e);
@@ -74,7 +89,7 @@ public final class RssStore {
         Path file = dir.resolve(FEEDS_FILE);
         if (Files.isRegularFile(file)) {
             try {
-                feeds.addAll(parseFeeds(Files.readString(file)));
+                feeds.addAll(parseFeeds(com.torrenta.store.ConfigSchema.readList(file, MIGRATIONS)));
             } catch (IOException | RuntimeException e) {
                 com.torrenta.store.ConfigBackup.keepCorrupt(file, e);
                 LOG.log(Level.WARNING, "Could not read " + file + "; no feeds", e);
@@ -88,6 +103,7 @@ public final class RssStore {
                 try {
                     state = parseState(Files.readString(articles), feed.id()).capped(MAX_ARTICLES);
                 } catch (IOException | RuntimeException e) {
+                    keepIfNewer(articles, e);
                     LOG.log(Level.WARNING, "Could not read " + articles + "; the feed starts empty", e);
                 }
             }
@@ -97,6 +113,7 @@ public final class RssStore {
                     state = withFacts(
                             state == null ? FeedState.EMPTY : state, parseState(Files.readString(facts), feed.id()));
                 } catch (IOException | RuntimeException e) {
+                    keepIfNewer(facts, e);
                     LOG.log(Level.WARNING, "Could not read " + facts + "; the articles file's facts stand", e);
                 }
             }
@@ -122,7 +139,7 @@ public final class RssStore {
         }
         feeds.clear();
         feeds.addAll(list);
-        write(dir.resolve(FEEDS_FILE), formatFeeds(feeds));
+        write(dir.resolve(FEEDS_FILE), com.torrenta.store.ConfigSchema.wrapList(SCHEMA_VERSION, formatFeeds(feeds)));
         for (String id : gone) {
             states.remove(id);
             Files.deleteIfExists(articlesFile(id));
@@ -182,7 +199,7 @@ public final class RssStore {
     public synchronized void setRules(List<Rule> list) throws IOException {
         rules.clear();
         rules.addAll(list);
-        write(dir.resolve(RULES_FILE), formatRules(rules));
+        write(dir.resolve(RULES_FILE), com.torrenta.store.ConfigSchema.wrapList(SCHEMA_VERSION, formatRules(rules)));
     }
 
     private Path articlesFile(String feedId) {
@@ -279,6 +296,7 @@ public final class RssStore {
         StringWriter head = new StringWriter();
         try (JsonGenerator g = JSON.createGenerator(head)) {
             g.writeStartObject();
+            g.writeNumberField(com.torrenta.store.ConfigSchema.FIELD, SCHEMA_VERSION);
             g.writeStringField("etag", state.etag());
             g.writeStringField("lastModified", state.lastModified());
             g.writeNumberField("refreshedEpochMs", state.refreshedEpochMs());
@@ -326,6 +344,11 @@ public final class RssStore {
                 String field = p.currentName();
                 JsonToken value = p.nextToken();
                 switch (field) {
+                    case com.torrenta.store.ConfigSchema.FIELD -> {
+                        if (value == JsonToken.VALUE_NUMBER_INT && p.getIntValue() > SCHEMA_VERSION)
+                            throw new com.torrenta.store.ConfigSchema.NewerThanThisBuild(
+                                    p.getIntValue(), SCHEMA_VERSION);
+                    }
                     case "etag" -> etag = value == JsonToken.VALUE_STRING ? p.getText() : "";
                     case "lastModified" -> lastModified = value == JsonToken.VALUE_STRING ? p.getText() : "";
                     case "error" -> error = value == JsonToken.VALUE_STRING ? p.getText() : "";

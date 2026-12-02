@@ -11,6 +11,9 @@
   on a `FakeEngine`, whose `action(...)` runs any capture action below. How that harness came to be
   set up as it is (the properties surefire sets first, the loopback ports, macOS's `_exit`) is in
   [gotchas.md](gotchas.md).
+- **Accessible names** (ACC-01): `AccessibleNamesTest` opens the main window's views and tabs, the side
+  windows and the dialogs through capture actions and fails on any reachable control with no name, or
+  any row that reads as nothing. A new window or dialog belongs in its list of states.
 - **The engine's own tests** (`LibtorrentEngineTest`) start real libtorrent sessions on loopback;
   `engine-soak.yml` runs them in eight shards to find or rule out a flake.
 - **A UI change is checked by driving it**, with the capture hook, not by reasoning about it.
@@ -42,7 +45,11 @@ selected torrent, `select-first`, `select-rows:<i>+<j>…`, `sort:<column id>[:d
 after every shot has the sort, the shown rows in order with `*` on the selected ones, and the focused
 one), `message-log` / `message-log:<query>` (the status bar's history card; its visible
 lines are printed), `report-problem` (Help → Report a Problem; the PNG is of it, and after the shot a
-`report=` line has what was replaced, whether it fits the link, and `report-line=`s its first 60 lines), `debug-log` (the Debug Log window; `-Dtorrenta.captureLogProbe=true` pushes a warning and an
+`report=` line has what was replaced, whether it fits the link, and `report-line=`s its first 60 lines), `debug-log-find:<query>` (the Debug Log's find bar opened and the query typed, `~` a space; the
+search lands after the typing pause, so add `wait:600,debug-log-find-state` for a `debug-log-find=`
+line with the count and the selected match), `config-export:<zip>` and `config-import:<zip>` (File → Export and Import Configuration past their choosers; the import applies at the next start, so a second run of the same `--config-dir` prints `imported N configuration files` on stderr), `debug-log-menu` (the Debug Log's right-click menu, `menu=` lines), `log-filter:<words>` (the Event Log window's filter; the
+`log-window=` line has `shown=`), `detail-log-filter:<words>` (the Log tab's; the shot shows it),
+`debug-log` (the Debug Log window; `-Dtorrenta.captureLogProbe=true` pushes a warning and an
 uncaught exception through the real path before the shot and prints what the log caught, then
 `uncaught-echo=`, the status bar's echo of it),
 `detail:<tab>` to show the detail pane on a tab (`detail:overview` prints `overview-header=`,

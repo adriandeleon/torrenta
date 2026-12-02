@@ -30,8 +30,8 @@ public final class Player {
      * platform's own places. {@code vlcInstallDir} is VLC's from the Windows registry, or empty.
      */
     static List<Path> candidates(String osName, Map<String, String> env, Path home, String vlcInstallDir) {
-        String os = osName.toLowerCase(Locale.ROOT);
-        boolean windows = os.contains("win");
+        com.torrenta.Os.Kind os = com.torrenta.Os.parse(osName);
+        boolean windows = os == com.torrenta.Os.Kind.WINDOWS;
         List<Path> out = new ArrayList<>();
         String path = env.getOrDefault(windows ? pathKey(env) : "PATH", "");
         for (String name : NAMES) {
@@ -44,7 +44,7 @@ public final class Player {
                 }
             }
         }
-        if (os.contains("mac")) {
+        if (os == com.torrenta.Os.Kind.MAC) {
             for (Path apps : List.of(Path.of("/Applications"), home.resolve("Applications"))) {
                 out.add(apps.resolve("mpv.app/Contents/MacOS/mpv"));
                 out.add(apps.resolve("VLC.app/Contents/MacOS/VLC"));
@@ -103,9 +103,9 @@ public final class Player {
 
     /** This machine's player, as {@link #find} decides; {@code chosen} is the setting. */
     public static Optional<Path> forThisMachine(String chosen) {
-        String os = System.getProperty("os.name", "");
+        String os = com.torrenta.Os.name();
         String vlc = "";
-        if (os.toLowerCase(Locale.ROOT).contains("win"))
+        if (com.torrenta.Os.parse(os) == com.torrenta.Os.Kind.WINDOWS)
             vlc = vlcInstallDir(run(List.of("reg", "query", "HKLM\\SOFTWARE\\VideoLAN\\VLC", "/v", "InstallDir")));
         return find(
                 chosen,
@@ -134,8 +134,7 @@ public final class Player {
     }
 
     private static java.io.File nullDevice() {
-        return new java.io.File(
-                System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win") ? "NUL" : "/dev/null");
+        return new java.io.File(com.torrenta.Os.nullDevice().getPath());
     }
 
     private static String run(List<String> argv) {

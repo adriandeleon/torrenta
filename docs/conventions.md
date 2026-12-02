@@ -17,14 +17,45 @@ How code is written here, carried from Termina and Editora.
   question, or the free form the torrent list uses), and its button says Remove. **Every editable
   `Spinner` gets `Spinners.commitOnBlur`**, or a number typed before Tab is dropped.
 - **A new setting is a key, two accessors, a row with keywords, a line in `reload()` and in
-  `OWNED_KEYS`** (for Reset). Keywords are what the search box finds; the title leads them.
+  `OWNED_KEYS`** (for Reset), **and an entry in `SettingsRows`** with `command.<title key>` and its
+  `.desc` in all six catalogues (SET-06: the row is a palette command; `SettingsCommandsTest` fails on
+  a row missing from the list). Keywords are what the search box finds; the title leads them.
 - **Version comes from the pom** through `build-info.properties`; nothing else states it.
+- **A command is titled and described by its id** (KBD-03): `new Command("area.name", …)` reads
+  `command.area.name` and `command.area.name.desc` from the catalogue (a `{0}` is the app's name),
+  so a new command adds both keys to all six; `CommandCatalogueTest` fails on one missing, and on a
+  `command.*` key that names no command. A text with no placeholder is shown as written, so it never
+  doubles an apostrophe (`MessagesTest`).
 - **Every string a user reads goes through `tr()`**, including enum display names (`label()` /
   `toString()` read the catalogue at call time, never in a static field: the language is chosen
   after classes load). `UiStringSweepTest` fails on a literal in a text position, on a `tr` key the
   English catalogue lacks, and on a dead key; `MessagesTest` keeps the six catalogues to one key
   set with matching placeholders. In a choice limb that carries a `{0}` an apostrophe needs four
   quotes (`''''`), in one without a brace two; a new key goes into all six files.
+
+## Stylesheets
+
+- **A state colour is a token** (ICON-07): `-state-error`, `-state-warning`, `-state-success` and their
+  `-line`, `-muted`, `-subtle` grounds are declared once in app.css's `.root`, from the theme's role;
+  a rule (or a `setStyle`) colours an error, a warning or a success with the token, never with
+  `-color-danger-*`, `-color-warning-*` or `-color-success-*`, and a `ladder()` lives only in a
+  token. `StyleContrastTest` holds it.
+
+- **A menu's font is its own** (MENU-16): `.context-menu`, its rows' labels and their
+  `.accelerator-text` are set in `ui-font.css` (Inter 14px, the chords 11px), never inherited from
+  the node a menu opened from; `MenuFontTest` reads them off a real right-click menu.
+
+- **A stylesheet is loaded through `UiZoom.sheet("app.css")`** (WIN-12), never `getResource(…)`
+  directly, so a zoom can swap it; a size set in code that should grow with the text is bound with
+  `UiZoom.bind(property, px)`, not set as plain pixels.
+
+- **The FX thread never waits for a disk, a network or another thread** (PERF-01): file work in a
+  handler goes through `OffFx.run(name, work)` and its answer through `OffFx.back(then)` (the window
+  tests set `OffFx.inline`, so their presses read their outcome at once); a store's file is written
+  by `store.StoreWrites.later` on the `store-write` thread (`flush()` before reading it back: the
+  quit, the headless hook, an export, a store test); a folder picker opens through `FolderChooser.pick`,
+  a dialog's free space through a `DiskProbe`. The window's stores are read in `App.main`
+  (`ui.Stores.load`) while the toolkit starts, and `start()` waits for them once.
 
 ## Null annotations (JSpecify, checked by NullAway; Editora's)
 

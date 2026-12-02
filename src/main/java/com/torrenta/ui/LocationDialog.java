@@ -1,6 +1,5 @@
 package com.torrenta.ui;
 
-import java.io.File;
 import java.nio.file.Path;
 import java.util.Optional;
 
@@ -19,7 +18,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -117,10 +115,7 @@ final class LocationDialog {
         VBox content = new VBox(12, form, buttons);
         content.setPadding(new Insets(14));
         Scene scene = new Scene(content, 560, 220);
-        scene.getStylesheets()
-                .add(LocationDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) cancel();
@@ -188,13 +183,8 @@ final class LocationDialog {
     }
 
     private void browse() {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(tr("dialog.location.chooser"));
-        File current = new File(path.getText().trim());
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        if (current != null) chooser.setInitialDirectory(current);
-        File chosen = chooser.showDialog(stage);
-        if (chosen != null) path.setText(chosen.getAbsolutePath());
+        FolderChooser.pick(
+                stage, tr("dialog.location.chooser"), path.getText(), chosen -> path.setText(chosen.getAbsolutePath()));
     }
 
     /** The volume the typed folder is on, and whether the selection fits; as the Add dialog says it. */
@@ -204,15 +194,21 @@ final class LocationDialog {
             return;
         }
         String text = path.getText().trim();
-        Optional<FreeSpace.Disk> disk;
+        Path folder;
         try {
-            disk = text.isEmpty() ? Optional.empty() : FreeSpace.disk(Path.of(text));
+            folder = text.isEmpty() ? null : Path.of(text);
         } catch (RuntimeException e) {
-            disk = Optional.empty();
+            folder = null;
         }
-        freeSpace.setText(disk.map(d -> FreeSpace.sentence(d, wanted))
-                .orElse(text.isEmpty() ? "" : tr("dialog.add.freeSpaceUnknown")));
+        // The disk is read off the FX thread, the latest answer drawn (PERF-01).
+        disks.probe(
+                folder,
+                Optional.empty(),
+                disk -> freeSpace.setText(disk.map(d -> FreeSpace.sentence(d, wanted))
+                        .orElse(text.isEmpty() ? "" : tr("dialog.add.freeSpaceUnknown"))));
     }
+
+    private final DiskProbe<Optional<FreeSpace.Disk>> disks = new DiskProbe<>(FreeSpace::disk);
 
     private static Label hint(String text) {
         Label label = new Label(text);

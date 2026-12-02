@@ -74,6 +74,7 @@ public final class KeyStore {
                     out.add(decode(name, Files.readString(f)));
                 } catch (IOException | IllegalArgumentException e) {
                     LOG.log(Level.WARNING, "Cannot read the key " + f + ": " + e.getMessage());
+                    keepIfNewer(f);
                 }
             }
         } catch (IOException e) {
@@ -90,6 +91,7 @@ public final class KeyStore {
             return Optional.of(decode(name, Files.readString(f)));
         } catch (IOException | IllegalArgumentException e) {
             LOG.log(Level.WARNING, "Cannot read the key " + f + ": " + e.getMessage());
+            keepIfNewer(f);
             return Optional.empty();
         }
     }
@@ -123,6 +125,33 @@ public final class KeyStore {
         }
     }
 
+    /** A key file's schema is its {@code format} line (SET-09): 1, the only one so far. */
+    public static final int SCHEMA_VERSION = 1;
+
+    /** A key a newer Torrenta wrote, which this build cannot read, is kept aside before any save (SET-10). */
+    private static void keepIfNewer(Path f) {
+        try {
+            int format = formatOf(Files.readString(f));
+            if (format > SCHEMA_VERSION) ConfigSchema.keepNewer(f, format);
+        } catch (IOException | RuntimeException e) {
+            // Unreadable either way: the warning above said so.
+        }
+    }
+
+    /** Pure: the {@code format} line's number, or 0 without one. */
+    static int formatOf(String text) {
+        for (String line : text.split("\\R")) {
+            if (line.startsWith("format=")) {
+                try {
+                    return Integer.parseInt(line.substring("format=".length()).trim());
+                } catch (NumberFormatException e) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
+    }
+
     // ---- the format, pure -----------------------------------------------------------------------
 
     /** Lines of {@code key=value}, hex for bytes, with a warning on top for whoever opens it. */
@@ -130,7 +159,7 @@ public final class KeyStore {
         HexFormat hex = HexFormat.of();
         return "# Torrenta: the key of an updatable torrent. Anyone with this file can publish its versions;\n"
                 + "# without it no new version can be published. Keep a copy somewhere safe.\n"
-                + "format=1\n"
+                + "format=" + SCHEMA_VERSION + "\n"
                 + "public=" + hex.formatHex(p.key().publicKey()) + "\n"
                 + "secret=" + hex.formatHex(p.key().secretKey()) + "\n"
                 + "salt=" + hex.formatHex(p.salt()) + "\n"

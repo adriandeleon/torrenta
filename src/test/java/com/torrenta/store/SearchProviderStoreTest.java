@@ -27,6 +27,7 @@ class SearchProviderStoreTest {
                 new TorznabEndpoint("Prowlarr", "http://localhost:9696/1/api", "s3cret", true, 22),
                 new TorznabEndpoint("", "http://nas:9117/api/v2.0/indexers/all/results/torznab/api", "", false, -1));
         store.set(list);
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(list, store.entries());
         assertEquals(List.of(list.get(0)), store.enabled());
 
@@ -41,13 +42,14 @@ class SearchProviderStoreTest {
                         + "\"url\":\"http://nas:9117/api/v2.0/indexers/all/results/torznab/api\","
                         + "\"enabled\":false,\"categories\":-1}\n"
                         + "]\n",
-                Files.readString(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
+                ListFiles.items(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
         try (var files = Files.list(dir.resolve("cfg"))) {
             assertTrue(files.noneMatch(p -> p.toString().endsWith(".part")), "written atomically");
         }
 
         again.set(List.of());
-        assertEquals("[]\n", Files.readString(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
+        StoreWrites.flush(); // the file is written on the store-write thread
+        assertEquals("[]\n", ListFiles.items(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
         assertEquals(
                 "",
                 Secrets.of(dir.resolve("cfg")).get(Secrets.torznab("http://localhost:9696/1/api")),
@@ -75,6 +77,7 @@ class SearchProviderStoreTest {
     @Test
     void aKeyTheVaultLostReadsAsNeededHere(@TempDir Path dir) throws IOException {
         new SearchProviderStore(dir).set(List.of(new TorznabEndpoint("P", "http://nas:9696/1/api", "s3cret")));
+        StoreWrites.flush(); // the file is written on the store-write thread
         Secrets.forget(dir);
         SearchProviderStore again = new SearchProviderStore(dir);
         again.load();
@@ -87,6 +90,7 @@ class SearchProviderStoreTest {
         SearchProviderStore store = new SearchProviderStore(dir);
         TorznabEndpoint waiting = new TorznabEndpoint("P", "http://nas:9696/1/api", "", true, -1, true);
         store.set(List.of(waiting));
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertTrue(Files.readString(dir.resolve(SearchProviderStore.FILE)).contains("\"keyNeeded\":true"));
         SearchProviderStore again = new SearchProviderStore(dir);
         again.load();

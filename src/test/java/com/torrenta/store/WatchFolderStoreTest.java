@@ -26,6 +26,7 @@ class WatchFolderStoreTest {
                         "/inbox", WatchFolder.AfterAdd.DELETE, WatchFolder.SaveTo.FOLDER, "/data", "Movies", true),
                 new WatchFolder("/drop", WatchFolder.AfterAdd.RENAME, WatchFolder.SaveTo.WATCH_FOLDER, "", "", false));
         store.set(list);
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(list, store.entries());
 
         WatchFolderStore again = new WatchFolderStore(dir.resolve("cfg"));
@@ -38,13 +39,14 @@ class WatchFolderStoreTest {
                         + "  {\"folder\":\"/drop\",\"afterAdd\":\"rename\",\"saveTo\":\"watch_folder\",\"savePath\":\"\","
                         + "\"category\":\"\",\"startPaused\":false}\n"
                         + "]\n",
-                Files.readString(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
+                ListFiles.items(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
         try (var files = Files.list(dir.resolve("cfg"))) {
             assertTrue(files.noneMatch(p -> p.toString().endsWith(".part")), "written atomically");
         }
 
         again.set(List.of());
-        assertEquals("[]\n", Files.readString(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
+        StoreWrites.flush(); // the file is written on the store-write thread
+        assertEquals("[]\n", ListFiles.items(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
     }
 
     @Test

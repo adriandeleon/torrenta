@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
@@ -62,11 +61,11 @@ public final class DedupFiles {
 
         /** This machine's: {@code cp} with its clone flag on Linux and macOS, none on Windows. */
         Cloner SYSTEM = (source, target) -> {
-            String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+            com.torrenta.Os.Kind os = com.torrenta.Os.kind();
             List<String> argv;
-            if (os.contains("linux"))
+            if (os == com.torrenta.Os.Kind.LINUX)
                 argv = List.of("cp", "--reflink=always", "--", source.toString(), target.toString());
-            else if (os.contains("mac")) argv = List.of("cp", "-c", source.toString(), target.toString());
+            else if (os == com.torrenta.Os.Kind.MAC) argv = List.of("cp", "-c", source.toString(), target.toString());
             else return false;
             try {
                 Process p = new ProcessBuilder(argv)
@@ -93,7 +92,7 @@ public final class DedupFiles {
     }
 
     private static java.io.File nullDevice() {
-        return new java.io.File(System.getProperty("os.name", "").startsWith("Windows") ? "NUL" : "/dev/null");
+        return com.torrenta.Os.nullDevice();
     }
 
     /**

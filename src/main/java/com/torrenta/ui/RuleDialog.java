@@ -1,6 +1,5 @@
 package com.torrenta.ui;
 
-import java.io.File;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +19,6 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.SplitPane;
@@ -32,7 +30,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -78,7 +75,24 @@ final class RuleDialog {
     private final TextField episodeFilter = new TextField();
     private final CheckBox smartFilter = new CheckBox(tr("dialog.rule.smartFilter"));
     private final Spinner<Integer> ignoreDays = new Spinner<>();
-    private final List<CheckBox> feedBoxes = new ArrayList<>();
+    /** Each feed's tick, by its id, in the feeds' order; the list draws only the visible rows (PERF-08). */
+    /** Every feed ticked ({@code on}) or none: the feed list's menu and the window's commands (KBD-01). */
+    void tickAllFeeds(boolean on) {
+        feedTicks.values().forEach(t -> t.set(on));
+    }
+
+    /** The selected match's title to the clipboard. */
+    void copySelectedMatch() {
+        String match = matches.getSelectionModel().getSelectedItem();
+        if (match == null) return;
+        javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+        content.putString(match);
+        javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+    }
+
+    private final java.util.Map<String, javafx.beans.property.BooleanProperty> feedTicks =
+            new java.util.LinkedHashMap<>();
+
     private final ChoiceBox<Rule.AddPaused> addPaused = new ChoiceBox<>();
     private final ChoiceBox<String> category = new ChoiceBox<>();
     private final TextField savePath = new TextField();
@@ -154,22 +168,35 @@ final class RuleDialog {
         daysRow.setAlignment(Pos.CENTER_LEFT);
         form.addRow(row++, muted(tr("dialog.rule.ignoreOlderThan")), daysRow);
 
-        VBox feedList = new VBox(4);
-        for (Feed f : feeds) {
-            CheckBox box = new CheckBox(f.displayName());
-            box.setUserData(f.id());
-            feedBoxes.add(box);
-            feedList.getChildren().add(box);
-        }
+        for (Feed f : feeds) feedTicks.put(f.id(), new javafx.beans.property.SimpleBooleanProperty(false));
+        // Every feed there is, virtualised: a long subscription list builds a screenful of boxes.
+        javafx.scene.control.ListView<Feed> feedList =
+                new javafx.scene.control.ListView<>(javafx.collections.FXCollections.observableArrayList(feeds));
+        feedList.setCellFactory(javafx.scene.control.cell.CheckBoxListCell.forListView(
+                f -> feedTicks.get(f.id()), new StringConverter<Feed>() {
+                    @Override
+                    public String toString(@Nullable Feed f) {
+                        return f == null ? "" : f.displayName();
+                    }
+
+                    @Override
+                    public Feed fromString(String text) {
+                        throw new UnsupportedOperationException();
+                    }
+                }));
+        UiZoom.bind(feedList.fixedCellSizeProperty(), 26);
+        feedList.getStyleClass().add("rule-feeds");
+        // Its right-click menu (MENU-05): every feed ticked or none; the window's commands run it too.
+        javafx.scene.control.MenuItem allFeeds = new javafx.scene.control.MenuItem(tr("dialog.rule.feeds.all"));
+        allFeeds.setOnAction(e -> tickAllFeeds(true));
+        javafx.scene.control.MenuItem noFeeds = new javafx.scene.control.MenuItem(tr("dialog.rule.feeds.noneTicked"));
+        noFeeds.setOnAction(e -> tickAllFeeds(false));
+        feedList.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(allFeeds, noFeeds)));
+        // Every row's height and the border's: two feeds show whole, a long list scrolls.
+        feedList.setPrefHeight(Math.clamp(26 * Math.max(1, feeds.size()) + 12, 64, 112));
+        feedList.setMinHeight(64);
         Label feedsHint = hint(feeds.isEmpty() ? tr("dialog.rule.feeds.none") : tr("dialog.rule.feeds.hint"));
-        feedList.getChildren().add(feedsHint);
-        ScrollPane feedScroll = new ScrollPane(feedList);
-        feedScroll.setFitToWidth(true);
-        feedScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        feedScroll.getStyleClass().add("rule-feeds");
-        feedScroll.setPrefHeight(Math.clamp(26 * (feeds.size() + 1) + 12, 70, 110));
-        feedScroll.setMinHeight(70);
-        form.addRow(row++, muted(tr("dialog.rule.feeds")), feedScroll);
+        form.addRow(row++, muted(tr("dialog.rule.feeds")), new VBox(4, feedList, feedsHint));
 
         addPaused.getItems().addAll(Rule.AddPaused.values());
         addPaused.setConverter(new StringConverter<>() {
@@ -214,8 +241,12 @@ final class RuleDialog {
 
         matchesHeading.getStyleClass().add("rule-matches-heading");
         matches.getStyleClass().add("rule-matches");
+        Accessible.name(matches, tr("a11y.matches"));
         matches.setPlaceholder(new Label(tr("dialog.rule.matches.placeholder")));
         matches.setFocusTraversable(false);
+        javafx.scene.control.MenuItem copyMatch = new javafx.scene.control.MenuItem(tr("common.copy"));
+        copyMatch.setOnAction(e -> copySelectedMatch());
+        matches.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(copyMatch)));
         VBox.setVgrow(matches, Priority.ALWAYS);
         Label matchesHint = hint(tr("dialog.rule.matches.hint"));
         VBox right = new VBox(6, matchesHeading, matches, matchesHint);
@@ -237,10 +268,7 @@ final class RuleDialog {
         VBox content = new VBox(12, split, buttons);
         content.setPadding(new Insets(14));
         Scene scene = new Scene(content, 960, 640);
-        scene.getStylesheets()
-                .add(RuleDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) cancel();
@@ -261,7 +289,7 @@ final class RuleDialog {
             episodeFilter.setText(existing.episodeFilter());
             smartFilter.setSelected(existing.smartEpisodeFilter());
             ignoreDays.getValueFactory().setValue(existing.ignoreDays());
-            for (CheckBox box : feedBoxes) box.setSelected(existing.feeds().contains((String) box.getUserData()));
+            feedTicks.forEach((id, tick) -> tick.set(existing.feeds().contains(id)));
             addPaused.setValue(existing.addPaused());
             category.setValue(category.getItems().contains(existing.category()) ? existing.category() : "");
             savePath.setText(existing.savePath());
@@ -285,7 +313,7 @@ final class RuleDialog {
         useRegex.selectedProperty().addListener(o -> poke.run());
         smartFilter.selectedProperty().addListener(o -> poke.run());
         ignoreDays.valueProperty().addListener(o -> poke.run());
-        for (CheckBox box : feedBoxes) box.selectedProperty().addListener(o -> poke.run());
+        for (var tick : feedTicks.values()) tick.addListener(o -> poke.run());
         evaluate();
     }
 
@@ -342,7 +370,9 @@ final class RuleDialog {
     /** The rule as the fields read now; the memory and last match are the edited rule's. */
     Rule rule() {
         List<String> feeds = new ArrayList<>();
-        for (CheckBox box : feedBoxes) if (box.isSelected()) feeds.add((String) box.getUserData());
+        feedTicks.forEach((id, tick) -> {
+            if (tick.get()) feeds.add(id);
+        });
         Integer days = ignoreDays.getValue();
         return new Rule(
                 name.getText(),
@@ -396,13 +426,11 @@ final class RuleDialog {
     }
 
     private void browse() {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(tr("dialog.common.savePathChooser"));
-        File current = new File(savePath.getText().trim());
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        if (current != null) chooser.setInitialDirectory(current);
-        File chosen = chooser.showDialog(stage);
-        if (chosen != null) savePath.setText(chosen.getAbsolutePath());
+        FolderChooser.pick(
+                stage,
+                tr("dialog.common.savePathChooser"),
+                savePath.getText(),
+                chosen -> savePath.setText(chosen.getAbsolutePath()));
     }
 
     private static Label hint(String text) {

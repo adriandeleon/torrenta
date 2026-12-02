@@ -42,7 +42,7 @@ final class NativeLibrary {
             ready = true;
             return;
         }
-        String resource = resourcePath(System.getProperty("os.name"), System.getProperty("os.arch"));
+        String resource = resourcePath(com.torrenta.Os.name(), System.getProperty("os.arch"));
         // Absolute: System.load refuses a relative path outright.
         Path target = cacheDir()
                 .resolve(resource.substring(resource.lastIndexOf('/') + 1))
@@ -64,7 +64,6 @@ final class NativeLibrary {
      * says so, which is better than this method pretending to know.
      */
     static String resourcePath(String osName, String osArch) throws EngineException {
-        String os = osName.toLowerCase(Locale.ROOT);
         String arch =
                 switch (osArch.toLowerCase(Locale.ROOT)) {
                     case "amd64", "x86_64", "x64" -> "x86_64";
@@ -72,9 +71,10 @@ final class NativeLibrary {
                     default -> throw new EngineException(tr("engine.error.noBuildCpu", osArch));
                 };
         String ext;
-        if (os.contains("mac") || os.contains("darwin")) ext = "dylib";
-        else if (os.contains("windows")) ext = "dll";
-        else if (os.contains("linux")) ext = "so";
+        com.torrenta.Os.Kind kind = com.torrenta.Os.parse(osName);
+        if (kind == com.torrenta.Os.Kind.MAC) ext = "dylib";
+        else if (kind == com.torrenta.Os.Kind.WINDOWS) ext = "dll";
+        else if (com.torrenta.Os.isLinuxItself(osName)) ext = "so";
         else throw new EngineException(tr("engine.error.noBuildOs", osName));
         return "lib/" + arch + "/libtorrent4j." + ext;
     }
@@ -94,7 +94,7 @@ final class NativeLibrary {
             if (in == null) {
                 throw new EngineException(tr(
                         "engine.error.noBuildHere",
-                        System.getProperty("os.name") + " " + System.getProperty("os.arch"),
+                        com.torrenta.Os.name() + " " + System.getProperty("os.arch"),
                         resource));
             }
             Files.createDirectories(target.getParent());

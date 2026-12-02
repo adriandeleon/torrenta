@@ -35,7 +35,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -162,7 +161,15 @@ final class CreateDialog {
 
         // ---- the source ----
         source.setPromptText(tr("dialog.create.source.prompt"));
-        source.textProperty().addListener((o, was, now) -> sourceChanged());
+        Accessible.name(source, tr("dialog.create.fileOrFolder"));
+        // Typed: sized once typing pauses, not a walk of the disk per keystroke (PERF-23). Dropped or
+        // chosen (the field not focused): at once.
+        typingPause.setOnFinished(e -> sourceChanged());
+        source.textProperty().addListener((o, was, now) -> {
+            if (settingSource) return; // setSource sizes it itself
+            if (source.isFocused()) typingPause.playFromStart();
+            else sourceChanged();
+        });
         Button file = new Button(tr("dialog.create.file"));
         file.setOnAction(e -> chooseFile());
         Button folder = new Button(tr("dialog.create.folder"));
@@ -186,6 +193,8 @@ final class CreateDialog {
         GridPane options = twoColumns();
         options.addRow(0, muted(tr("dialog.create.format")), muted(tr("dialog.create.pieceSize")));
         options.addRow(1, format, pieceSize);
+        Accessible.name(format, tr("dialog.create.format"));
+        Accessible.name(pieceSize, tr("dialog.create.pieceSize"));
 
         align.selectedProperty().addListener((o, was, now) -> updateSummary());
         formatChanged();
@@ -194,6 +203,7 @@ final class CreateDialog {
 
         // ---- publishing as updatable ----
         publishName.setPromptText(tr("dialog.create.publish.prompt"));
+        Accessible.name(publishName, tr("dialog.create.publish.prompt"));
         publishName.setPrefColumnCount(18);
         publishName.disableProperty().bind(publish.selectedProperty().not());
         publishNote.getStyleClass().add("dialog-hint");
@@ -214,6 +224,8 @@ final class CreateDialog {
         trackers.setText(settings.createDefaultTrackers());
         webSeeds.setPromptText(tr("dialog.create.webSeeds.prompt"));
         webSeeds.setPrefRowCount(5);
+        Accessible.name(trackers, tr("dialog.create.trackers"));
+        Accessible.name(webSeeds, tr("dialog.create.webSeeds"));
         VBox trackerBox = new VBox(4, muted(tr("dialog.create.trackers")), trackers);
         VBox seedBox = new VBox(4, muted(tr("dialog.create.webSeeds")), webSeeds);
         VBox.setVgrow(trackers, Priority.ALWAYS);
@@ -230,6 +242,8 @@ final class CreateDialog {
         GridPane texts = twoColumns();
         texts.addRow(0, muted(tr("dialog.create.comment")), muted(tr("dialog.create.sourceTag")));
         texts.addRow(1, comment, sourceTag);
+        Accessible.name(comment, tr("dialog.create.comment"));
+        Accessible.name(sourceTag, tr("dialog.create.sourceTag"));
 
         form = new VBox(
                 10,
@@ -296,14 +310,8 @@ final class CreateDialog {
 
         // The publish row and its note take about a hundred pixels more, the buttons kept in view.
         Scene scene = new Scene(content, 760, publisher != null ? 740 : 640);
-        scene.getStylesheets()
-                .add(CreateDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
-        scene.getStylesheets()
-                .add(CreateDialog.class
-                        .getResource("/com/torrenta/styles/add-dialog.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
+        scene.getStylesheets().add(UiZoom.sheet("add-dialog.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) close();
@@ -313,6 +321,7 @@ final class CreateDialog {
         stage.setScene(scene);
         DialogFit.install(stage);
         stage.setOnHidden(e -> {
+            typingPause.stop();
             hashGeneration++;
             sizeGeneration++;
         });
@@ -348,7 +357,14 @@ final class CreateDialog {
 
     /** Fills the source in, as a drop or the capture hook does; the rest stays as it is. */
     void setSource(Path path) {
-        source.setText(path.toAbsolutePath().normalize().toString());
+        // Chosen or dropped: sized at once, wherever the focus is.
+        settingSource = true;
+        try {
+            source.setText(path.toAbsolutePath().normalize().toString());
+        } finally {
+            settingSource = false;
+        }
+        sourceChanged();
     }
 
     Scene scene() {
@@ -370,7 +386,16 @@ final class CreateDialog {
 
     // ---- the source ------------------------------------------------------------------------------
 
+    /** How long typing in the source must pause before the folder is walked. */
+    static final javafx.util.Duration TYPING_PAUSE = javafx.util.Duration.millis(300);
+
+    private final javafx.animation.PauseTransition typingPause = new javafx.animation.PauseTransition(TYPING_PAUSE);
+
+    /** setSource is writing the field: its own sizing follows, the listener's is not wanted. */
+    private boolean settingSource;
+
     private void sourceChanged() {
+        typingPause.stop();
         String text = source.getText().trim();
         title.setText(
                 text.isEmpty()
@@ -383,13 +408,17 @@ final class CreateDialog {
         fileCount = -1;
         sizes = List.of();
         updateSummary();
-        if (!CreateText.problem(text).isEmpty()) {
-            fileCount = 0;
-            updateSummary();
-            return;
-        }
-        Path path = Path.of(text);
-        Thread.ofVirtual().name("create-size").start(() -> {
+        // Whether it exists, then its size, both read on a virtual thread (PERF-01).
+        OffFx.run("create-size", () -> {
+            if (!CreateText.problem(text).isEmpty()) {
+                OffFx.back(() -> {
+                    if (generation != sizeGeneration) return;
+                    fileCount = 0;
+                    updateSummary();
+                });
+                return;
+            }
+            Path path = Path.of(text);
             List<Long> found = new ArrayList<>();
             try (Stream<Path> walk = Files.walk(path)) {
                 walk.filter(Files::isRegularFile).forEach(p -> {
@@ -403,7 +432,7 @@ final class CreateDialog {
                 // the same
             }
             List<Long> result = List.copyOf(found);
-            Platform.runLater(() -> {
+            OffFx.back(() -> {
                 if (generation != sizeGeneration) return;
                 sizes = result;
                 fileCount = result.size();
@@ -458,33 +487,28 @@ final class CreateDialog {
     }
 
     private void chooseFile() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle(tr("dialog.create.fileChooser"));
-        startIn(chooser);
-        File chosen = chooser.showOpenDialog(stage);
-        if (chosen != null) setSource(chosen.toPath());
+        // Where it opens is found on a virtual thread (PERF-01), the chooser shown back on this one.
+        String typed = startText();
+        OffFx.run("create-chooser", () -> {
+            File start = FolderChooser.nearest(typed);
+            OffFx.back(() -> {
+                FileChooser chooser = new FileChooser();
+                chooser.setTitle(tr("dialog.create.fileChooser"));
+                if (start != null) chooser.setInitialDirectory(start);
+                File chosen = chooser.showOpenDialog(stage);
+                if (chosen != null) setSource(chosen.toPath());
+            });
+        });
     }
 
     private void chooseFolder() {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(tr("dialog.create.folderChooser"));
-        File current = currentFolder();
-        if (current != null) chooser.setInitialDirectory(current);
-        File chosen = chooser.showDialog(stage);
-        if (chosen != null) setSource(chosen.toPath());
+        FolderChooser.pick(stage, tr("dialog.create.folderChooser"), startText(), chosen -> setSource(chosen.toPath()));
     }
 
-    private void startIn(FileChooser chooser) {
-        File current = currentFolder();
-        if (current != null) chooser.setInitialDirectory(current);
-    }
-
-    /** The nearest folder of what is typed, else the download folder. */
-    private File currentFolder() {
+    /** What a chooser starts from: what is typed, else the download folder. */
+    private String startText() {
         String text = source.getText().trim();
-        File current = text.isEmpty() ? settings.downloadDir().toFile() : new File(text);
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        return current;
+        return text.isEmpty() ? settings.downloadDir().toString() : text;
     }
 
     private void onDragOver(DragEvent e) {
@@ -522,8 +546,20 @@ final class CreateDialog {
 
     private void create() {
         if (hashing.get()) return;
-        String why = CreateText.problem(source.getText());
-        if (!why.isEmpty()) {
+        // The source and the folder Save As starts in, looked at on a virtual thread (PERF-01).
+        String text = source.getText();
+        String remembered = settings.createLastDir();
+        OffFx.run("create-check", () -> {
+            String why = CreateText.problem(text);
+            Path start = why.isEmpty() ? CreateText.saveDir(remembered, Path.of(text.trim())) : null;
+            OffFx.back(() -> create(why, start));
+        });
+    }
+
+    /** Create, its source checked: the problem said, or Save As from {@code start}. */
+    private void create(String why, @Nullable Path start) {
+        if (hashing.get()) return;
+        if (!why.isEmpty() || start == null) {
             problem.setText(why);
             return;
         }
@@ -539,8 +575,7 @@ final class CreateDialog {
         chooser.setTitle(tr("dialog.create.saveAs"));
         chooser.getExtensionFilters()
                 .add(new FileChooser.ExtensionFilter(tr("dialog.create.torrentFiles"), "*.torrent"));
-        chooser.setInitialDirectory(
-                CreateText.saveDir(settings.createLastDir(), path).toFile());
+        chooser.setInitialDirectory(start.toFile());
         chooser.setInitialFileName(CreateText.fileName(path));
         File chosen = chooser.showSaveDialog(stage);
         if (chosen == null) return;

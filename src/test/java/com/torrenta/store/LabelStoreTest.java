@@ -22,8 +22,11 @@ class LabelStoreTest {
         assertTrue(store.categories().isEmpty(), "no folder yet is simply empty");
 
         store.putCategory(new Category("Movies", "/data/movies"));
+        StoreWrites.flush(); // the file is written on the store-write thread
         store.putCategory(new Category("linux"));
+        StoreWrites.flush(); // the file is written on the store-write thread
         store.putCategory(new Category("Movies", "/elsewhere"));
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(
                 List.of(new Category("linux"), new Category("Movies", "/elsewhere")),
                 store.categories(),
@@ -36,11 +39,13 @@ class LabelStoreTest {
         assertEquals(store.categories(), again.categories());
 
         again.removeCategory("linux");
+        StoreWrites.flush(); // the file is written on the store-write thread
         again.removeCategory("never there");
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(List.of(new Category("Movies", "/elsewhere")), again.categories());
         assertEquals(
                 "[\n  {\"name\":\"Movies\",\"savePath\":\"/elsewhere\"}\n]\n",
-                Files.readString(dir.resolve("cfg").resolve(LabelStore.CATEGORIES_FILE)));
+                ListFiles.items(dir.resolve("cfg").resolve(LabelStore.CATEGORIES_FILE)));
         try (var files = Files.list(dir.resolve("cfg"))) {
             assertTrue(files.noneMatch(p -> p.toString().endsWith(".part")), "written atomically");
         }
@@ -53,13 +58,20 @@ class LabelStoreTest {
         int[] heard = {0};
         store.setOnChanged(() -> heard[0]++);
         store.putCategory(new Category("Movies"));
+        StoreWrites.flush(); // the file is written on the store-write thread
         store.addTags(List.of("hd"));
+        StoreWrites.flush(); // the file is written on the store-write thread
         store.addTags(List.of("HD"));
+        StoreWrites.flush(); // the file is written on the store-write thread
         store.removeTag("never there");
+        StoreWrites.flush(); // the file is written on the store-write thread
         store.removeCategory("never there");
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(2, heard[0], "only the two writes");
         store.removeTag("hd");
+        StoreWrites.flush(); // the file is written on the store-write thread
         store.removeCategory("movies");
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(4, heard[0]);
     }
 
@@ -68,13 +80,16 @@ class LabelStoreTest {
         LabelStore store = new LabelStore(dir);
         store.load();
         store.addTags(List.of("hd, 4k", " HD "));
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(List.of("4k", "hd"), store.tags(), "split, trimmed, one spelling");
         store.addTags(List.of("hd"));
+        StoreWrites.flush(); // the file is written on the store-write thread
         store.removeTag("4k");
+        StoreWrites.flush(); // the file is written on the store-write thread
         LabelStore again = new LabelStore(dir);
         again.load();
         assertEquals(List.of("hd"), again.tags());
-        assertEquals("[\"hd\"]\n", Files.readString(dir.resolve(LabelStore.TAGS_FILE)));
+        assertEquals("[\"hd\"]\n", ListFiles.items(dir.resolve(LabelStore.TAGS_FILE)));
     }
 
     @Test

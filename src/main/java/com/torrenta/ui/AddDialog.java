@@ -1,6 +1,5 @@
 package com.torrenta.ui;
 
-import java.io.File;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,7 +43,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -474,12 +472,8 @@ final class AddDialog {
         content.getStyleClass().add("add-dialog");
 
         Scene scene = new Scene(content, existing ? 560 : 860, 600);
-        scene.getStylesheets()
-                .add(AddDialog.class.getResource("/com/torrenta/styles/app.css").toExternalForm());
-        scene.getStylesheets()
-                .add(AddDialog.class
-                        .getResource("/com/torrenta/styles/add-dialog.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
+        scene.getStylesheets().add(UiZoom.sheet("add-dialog.css"));
         Fonts.installUiFont(scene);
         scene.getAccelerators().put(OTHER, () -> fire(addOther));
         scene.getAccelerators().put(WAIT, () -> fire(wait));
@@ -861,10 +855,11 @@ final class AddDialog {
                 com.torrenta.engine.Priority.LOW,
                 com.torrenta.engine.Priority.IGNORE)) {
             MenuItem item = new MenuItem(p.label());
-            item.setOnAction(e -> selectedNodes().forEach(n -> setPriority(n, p)));
+            item.setOnAction(e -> prioritizeSelected(p));
             menu.getItems().add(item);
         }
-        tree.setContextMenu(menu);
+        tree.setContextMenu(ContextMenus.register(menu));
+        ContextMenus.keyboardOpensTheSelectedRow(tree);
         tree.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (treeKey(e.getCode())) e.consume();
         });
@@ -888,6 +883,11 @@ final class AddDialog {
             }
         }
         return true;
+    }
+
+    /** The selected files and folders at {@code p}: the menu's rows and the window's commands (KBD-01). */
+    void prioritizeSelected(com.torrenta.engine.Priority p) {
+        selectedNodes().forEach(n -> setPriority(n, p));
     }
 
     private List<FileTree.Node> selectedNodes() {
@@ -1043,13 +1043,11 @@ final class AddDialog {
     // ---- the right column ------------------------------------------------------------------------
 
     private void browse() {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(tr("dialog.common.saveTo"));
-        File current = new File(savePath.getText().trim());
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        if (current != null) chooser.setInitialDirectory(current);
-        File chosen = chooser.showDialog(stage);
-        if (chosen != null) savePath.setText(chosen.getAbsolutePath());
+        FolderChooser.pick(
+                stage,
+                tr("dialog.common.saveTo"),
+                savePath.getText(),
+                chosen -> savePath.setText(chosen.getAbsolutePath()));
     }
 
     private void updateDisk() {
@@ -1061,7 +1059,30 @@ final class AddDialog {
         } catch (RuntimeException e) {
             destination = null;
         }
-        Optional<FreeSpace.Disk> disk = destination == null ? Optional.empty() : FreeSpace.disk(destination);
+        // The disks read off the FX thread (PERF-01): the destination's, and where the files start
+        // when that is elsewhere; the latest answer is drawn.
+        DownloadPlan plan = destination == null ? null : defaults.plan(destination);
+        disks.probe(
+                destination,
+                new Disks(Optional.empty(), java.util.OptionalLong.empty()),
+                found -> drawDisk(text, plan, found));
+    }
+
+    /** What the probe read: the destination's volume, and the free space where the files start. */
+    private record Disks(Optional<FreeSpace.Disk> destination, java.util.OptionalLong startFree) {}
+
+    private final DiskProbe<Disks> disks = new DiskProbe<>(this::readDisks);
+
+    /** On the probe's thread: the volumes {@link #drawDisk} says. */
+    private Disks readDisks(Path folder) {
+        DownloadPlan plan = defaults.plan(folder);
+        return new Disks(
+                FreeSpace.disk(folder),
+                plan.viaIncomplete() ? FreeSpace.of(plan.start()) : java.util.OptionalLong.empty());
+    }
+
+    private void drawDisk(String text, @Nullable DownloadPlan plan, Disks found) {
+        Optional<FreeSpace.Disk> disk = found.destination();
         // Planned first: a file that will be linked takes no space, so it is not counted.
         updateDedup();
         long wanted = DedupText.written(
@@ -1072,9 +1093,8 @@ final class AddDialog {
         String line = disk.map(d -> FreeSpace.sentence(d, wanted))
                 .orElse(text.isEmpty() ? "" : tr("dialog.add.freeSpaceUnknown"));
         // With the incomplete folder on, the files start elsewhere: say where, and its free space.
-        DownloadPlan plan = destination == null ? null : defaults.plan(destination);
         if (plan != null && plan.viaIncomplete()) {
-            line += "\n" + FreeSpace.hint(plan, FreeSpace.of(plan.start()), java.util.OptionalLong.empty());
+            line += "\n" + FreeSpace.hint(plan, found.startFree(), java.util.OptionalLong.empty());
         }
         diskText.getChildren().clear();
         for (String part : line.split("\n")) {

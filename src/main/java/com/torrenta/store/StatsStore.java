@@ -24,6 +24,9 @@ public final class StatsStore {
 
     public static final String FILE_NAME = "stats.properties";
 
+    /** The file's schema (SET-09): 1 added the {@code schema} key, which older builds ignore. */
+    public static final int SCHEMA_VERSION = 1;
+
     static final String DOWNLOAD = "download.bytes";
     static final String UPLOAD = "upload.bytes";
     static final String ACTIVE = "active.seconds";
@@ -42,7 +45,17 @@ public final class StatsStore {
     public Totals load() {
         if (!Files.isRegularFile(file)) return Totals.ZERO;
         try {
-            return decode(Files.readString(file, StandardCharsets.UTF_8));
+            String text = Files.readString(file, StandardCharsets.UTF_8);
+            Properties p = new Properties();
+            p.load(new StringReader(text));
+            int version = ConfigSchema.propertiesVersion(p);
+            if (version > SCHEMA_VERSION) {
+                // A newer Torrenta's totals: kept aside, counted from zero here (SET-10).
+                ConfigSchema.keepNewer(file, version);
+                return Totals.ZERO;
+            }
+            // 0 to 1 added the key alone: nothing to migrate.
+            return decode(text);
         } catch (IOException | IllegalArgumentException e) {
             LOG.warning("The statistics file " + file + " is unreadable (" + e.getMessage() + "); starting from zero");
             return Totals.ZERO;
@@ -63,6 +76,7 @@ public final class StatsStore {
     /** The file's text, fixed so two saves of the same totals are the same bytes. */
     public static String encode(Totals totals) {
         return "# Torrenta all-time statistics; this machine's, never synced.\n"
+                + ConfigSchema.FIELD + "=" + SCHEMA_VERSION + "\n"
                 + DOWNLOAD + "=" + totals.download() + "\n"
                 + UPLOAD + "=" + totals.upload() + "\n"
                 + ACTIVE + "=" + totals.activeSeconds() + "\n";

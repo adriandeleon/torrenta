@@ -28,7 +28,8 @@ public final class Fonts {
         "jetbrains-mono/JetBrainsMono-Bold.ttf",
     };
 
-    private static final String SHEET = "/com/torrenta/styles/ui-font.css";
+    /** The font sheet, under {@code /com/torrenta/styles/}, at the interface zoom ({@link UiZoom#sheet}). */
+    private static final String SHEET = "ui-font.css";
 
     private Fonts() {}
 
@@ -49,16 +50,14 @@ public final class Fonts {
      * dialog comes through here, so the tooltips for cut-short labels ({@link TruncatedTips}) do too.
      */
     public static void installUiFont(Scene scene) {
-        var css = Fonts.class.getResource(SHEET);
-        if (css != null && !scene.getStylesheets().contains(css.toExternalForm()))
-            scene.getStylesheets().add(css.toExternalForm());
+        String css = UiZoom.sheet(SHEET);
+        if (!scene.getStylesheets().contains(css)) scene.getStylesheets().add(css);
         TruncatedTips.install(scene);
     }
 
     /** The same, for a {@code Dialog}'s pane, whose scene does not exist until it is shown. */
     public static void installUiFont(DialogPane pane) {
-        var css = Fonts.class.getResource(SHEET);
-        if (css != null) pane.getStylesheets().add(css.toExternalForm());
+        pane.getStylesheets().add(UiZoom.sheet(SHEET));
         TruncatedTips.install(pane);
     }
 }

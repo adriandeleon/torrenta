@@ -87,7 +87,8 @@ class DebugLogTest {
             DebugLog.attachFile(dir);
             DebugLog.append("one");
             DebugLog.append("two");
-            // Read while it is still open: a crash right now must find these on disk.
+            // Read while it is still open, once the writer thread has written them (PERF-01).
+            DebugLog.flushFile();
             assertEquals(
                     java.util.List.of("before the folder was known", "one", "two"),
                     Files.readAllLines(DebugLog.fileIn(dir)));
@@ -105,6 +106,7 @@ class DebugLogTest {
         try {
             DebugLog.attachFile(dir, 2048);
             for (int i = 0; i < 1000; i++) DebugLog.append("line " + i + " of a storm of warnings");
+            DebugLog.flushFile();
             Path file = DebugLog.fileIn(dir);
             long size = Files.size(file);
             assertTrue(size <= 2048, "bounded: " + size);
@@ -128,6 +130,7 @@ class DebugLogTest {
             DebugLog.clear();
             DebugLog.attachFile(dir);
             DebugLog.append("second run");
+            DebugLog.flushFile();
             assertEquals(java.util.List.of("second run"), Files.readAllLines(DebugLog.fileIn(dir)));
             assertEquals(java.util.List.of("first run"), Files.readAllLines(DebugLog.previousIn(dir)));
         } finally {

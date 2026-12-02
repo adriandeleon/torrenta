@@ -364,6 +364,7 @@ class SessionOnFakeEngineTest {
                         "",
                         "",
                         true)));
+        com.torrenta.store.StoreWrites.flush(); // written on the store-write thread
         Settings settings = settings();
         Heard host = new Heard();
         Session s = new Session(

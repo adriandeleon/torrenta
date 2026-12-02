@@ -66,7 +66,7 @@ public final class Autostart {
     /** This machine: the OS, the launcher this process came from, the real home and environment. */
     public static Autostart here() {
         return new Autostart(
-                Handlers.platform(System.getProperty("os.name", "")),
+                Handlers.platform(com.torrenta.Os.name()),
                 Optional.ofNullable(System.getProperty("jpackage.app-path")),
                 Path.of(System.getProperty("user.home", ".")),
                 System.getenv(),
@@ -234,7 +234,7 @@ public final class Autostart {
 
     /** The real {@link Exec}: no console, stdin from the null device, bounded to ten seconds. */
     static Answer runQuietly(List<String> argv) throws IOException, InterruptedException {
-        boolean windows = Handlers.platform(System.getProperty("os.name", "")) == Handlers.Platform.WINDOWS;
+        boolean windows = com.torrenta.Os.isWindows();
         Process process = new ProcessBuilder(argv)
                 .redirectInput(ProcessBuilder.Redirect.from(new java.io.File(windows ? "NUL" : "/dev/null")))
                 .redirectError(ProcessBuilder.Redirect.DISCARD)

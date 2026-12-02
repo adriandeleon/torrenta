@@ -62,8 +62,18 @@ public enum Theme {
      * JavaFX draws the window chrome with ({@link WindowColorScheme}). The one way a theme is applied.
      */
     public void apply() {
-        Application.setUserAgentStylesheet(stylesheet());
+        current = this;
+        Application.setUserAgentStylesheet(UiZoom.userAgent(stylesheet()));
         WindowColorScheme.apply(dark);
+    }
+
+    /** The theme last applied, put on again at the new size when the interface zoom changes. */
+    private static @Nullable Theme current;
+
+    /** The theme in effect again, at the zoom in effect: {@link UiZoom#apply} calls it. */
+    static void reapply() {
+        Theme theme = current;
+        if (theme != null) Application.setUserAgentStylesheet(UiZoom.userAgent(theme.stylesheet()));
     }
 
     /** The user-agent stylesheet URL, as {@code Application.setUserAgentStylesheet} wants it. */
@@ -111,18 +121,36 @@ public enum Theme {
 
     private static boolean following;
 
+    /** The window following now, and its setting: the latest to ask, until it lets go. */
+    private static @Nullable Supplier<String> followedSetting;
+
+    private static @Nullable Runnable followedAfter;
+
     /**
-     * FX thread, once: while the setting is {@link #SYSTEM}, a change of the desktop's colour scheme
-     * applies the matching theme again, then runs {@code after} (the window's appearance).
+     * FX thread: while the setting is {@link #SYSTEM}, a change of the desktop's colour scheme
+     * applies the matching theme again, then runs {@code after} (the window's appearance). One
+     * listener for the process; the latest window to ask is the one told.
      */
     public static void followSystem(Supplier<String> setting, Runnable after) {
+        followedSetting = setting;
+        followedAfter = after;
         if (following) return;
         following = true;
         Platform.getPreferences().colorSchemeProperty().addListener((o, was, now) -> {
-            if (!SYSTEM.equals(setting.get())) return;
+            Supplier<String> s = followedSetting;
+            Runnable a = followedAfter;
+            if (s == null || a == null || !SYSTEM.equals(s.get())) return;
             forSetting(SYSTEM, now == ColorScheme.DARK).apply();
-            after.run();
+            a.run();
         });
+    }
+
+    /** FX thread: the window that asked with {@code after} closed; nothing of it is kept (PERF-13). */
+    public static void stopFollowing(Runnable after) {
+        if (followedAfter == after) {
+            followedAfter = null;
+            followedSetting = null;
+        }
     }
 
     public static Theme byId(String id, Theme fallback) {
