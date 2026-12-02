@@ -130,6 +130,23 @@ Renew the membership first, then make a new certificate and replace `MACOS_CERT_
 `MACOS_CERT_PASSWORD` here and in Editora. Apps signed before expiry keep working: the secure
 timestamp proves when they were signed.
 
+After stapling, the workflow launches the app from the stapled dmg, under the hardened runtime,
+and fails the release unless its engine starts (REL-15): the dmg that is published is one that was
+seen to run.
+
+## Build provenance
+
+Before JReleaser publishes anything, the release job attests every download with
+`actions/attest-build-provenance` (REL-18): a statement, signed through GitHub, that the file was
+built by this workflow from this commit. Anyone can check a download:
+
+```bash
+gh attestation verify Torrenta-1.2.3-linux-x64.deb --repo adriandeleon/torrenta
+```
+
+The step's patterns cover every file `jreleaser.yml` attaches; `ReleaseSupplyChainTest` fails when the
+two lists drift, and when the launch moves before the stapling.
+
 ## Linux signing
 
 The **Sign Linux packages** job (`sign-linux`) signs the `linux-x64` leg's downloads once the build
