@@ -129,22 +129,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PERF-07",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-07",
-      "kind": "pending",
-      "reason": "Some views that show streams as they arrive are not yet batched and bounded.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-08",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-08",
-      "kind": "pending",
-      "reason": "Some updates still touch the whole list rather than what changed.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PERF-09",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/performance/#perf-09",
@@ -158,14 +142,6 @@
       "url": "https://pauta-project.dev/6.2.0/performance/#perf-14",
       "kind": "pending",
       "reason": "More is built before the first frame than the first window shows.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-15",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-15",
-      "kind": "pending",
-      "reason": "Some work nobody waits for still starts before the first frame.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

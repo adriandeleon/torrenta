@@ -247,6 +247,12 @@ public final class MainWindow {
     private final Path configDir;
 
     private final Label errorBadge = new Label();
+
+    /**
+     * Log records, engine events and a command's output lines, handed to the FX thread in batches
+     * (PERF-07): one queue, so they stay in the order they came.
+     */
+    private final FxBatch<Runnable> streamed = new FxBatch<>(batch -> batch.forEach(Runnable::run));
     /** The window is focused, showing and not minimised: set on the FX thread, read anywhere. */
     private volatile boolean windowInFront;
     /** {@link MessageLog#unreadErrors}, for the badge to bind to; set on the FX thread. */
@@ -644,7 +650,7 @@ public final class MainWindow {
             Clipboard.getSystemClipboard().setContent(content);
             setStatus(tr("status.copied.command"));
         });
-        log.installLogBridge(Platform::runLater);
+        log.installLogBridge(streamed::add);
         reportDefinitionProblems();
         host.getChildren().add(root);
 
@@ -2095,7 +2101,7 @@ public final class MainWindow {
      * command's output lines go to the log only; the status bar keeps the line that says it ran.
      */
     private void reportFromWorker(EngineEvent event) {
-        Platform.runLater(() -> {
+        streamed.add(() -> {
             log.add(event);
             if (!event.message().startsWith(Automation.OUTPUT_PREFIX)) setStatus(event.message(), event.level());
         });
@@ -2174,7 +2180,7 @@ public final class MainWindow {
 
         @Override
         public void event(EngineEvent event) {
-            Platform.runLater(() -> {
+            streamed.add(() -> {
                 log.add(event);
                 setStatus(event.message(), event.level());
             });
@@ -2320,15 +2326,29 @@ public final class MainWindow {
      * failure. FX thread.
      */
     private void checkForUpdatesAfterFirstFrame() {
-        Scene scene = stage.getScene();
-        Runnable[] firstFrame = new Runnable[1];
-        // Once, after the first pulse that lays the window out: its first frame.
-        firstFrame[0] = () -> {
-            scene.removePostLayoutPulseListener(firstFrame[0]);
+        afterFirstFrame(() -> {
             javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(
                     javafx.util.Duration.millis(UpdateStart.AFTER_FIRST_FRAME.toMillis()));
             wait.setOnFinished(e -> maybeCheckForUpdates());
             wait.play();
+        });
+    }
+
+    /**
+     * FX thread: runs {@code task} once the window's first frame is laid out (PERF-15), so what
+     * nobody waits for starts after it. A window that starts hidden behind the tray paints no
+     * frame: the task then runs on the next turn of the FX thread.
+     */
+    public void afterFirstFrame(Runnable task) {
+        if (!stage.isShowing()) {
+            Platform.runLater(task);
+            return;
+        }
+        Scene scene = stage.getScene();
+        Runnable[] firstFrame = new Runnable[1];
+        firstFrame[0] = () -> {
+            scene.removePostLayoutPulseListener(firstFrame[0]);
+            task.run();
         };
         scene.addPostLayoutPulseListener(firstFrame[0]);
     }
