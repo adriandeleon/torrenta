@@ -28,7 +28,9 @@ jlink cuts a runtime from the JDK with the app's modules, and jpackage wraps it 
 from `target/classes`, and an incremental compile can leave it inconsistent.
 
 Add **`-Dskip.installers=false`** for this platform's installers (`target/installers/`): `.dmg` on
-macOS, `.msi` on Windows, `.deb` and `.rpm` on Linux. `scripts/build-installers.sh` wraps the image
+macOS, `.msi` on Windows, `.deb`, `.rpm`, a `.tar.gz` of the image and an `.AppImage`
+(`scripts/build-appimage.sh`, its `appimagetool` and runtime pinned by SHA-256; `TORRENTA_APPDIR_ONLY=1`
+stops at the AppDir without fetching them) on Linux. `scripts/build-installers.sh` wraps the image
 that was already built, so the image that was smoke-tested is the one that ships; jpackage cannot
 cross-build, so each platform makes its own.
 

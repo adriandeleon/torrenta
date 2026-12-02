@@ -6,7 +6,7 @@
 # cross-building, so each platform makes its own:
 #   macOS   .dmg
 #   Windows .msi
-#   Linux   .deb and .rpm
+#   Linux   .deb, .rpm, .tar.gz and .AppImage (build-appimage.sh)
 #
 # Usage: build-installers.sh <app-image> <app-version> <dest-dir> <icon>
 set -euo pipefail
@@ -106,6 +106,16 @@ case "$(uname -s)" in
             --linux-shortcut \
             --file-associations "$association" \
             --resource-dir "$resources"
+        # The app image as it is, for a distribution without dpkg or rpm, and as one AppImage file
+        # for a user without root (REL-11). Same image, same files, reproducible ownership and order.
+        echo "[installers] building tar.gz"
+        tar --create --gzip --file "$dest/torrenta-$version-linux.tar.gz" --sort=name \
+            --owner=0 --group=0 --numeric-owner --mode=go-w \
+            --transform "flags=rh;s,^$(basename "$image"),torrenta-$version," \
+            -C "$(dirname "$image")" "$(basename "$image")"
+        echo "[installers] tar.gz OK"
+        bash "$(dirname "$0")/build-appimage.sh" "$image" "$version" "$dest" "$icon" ||
+            { echo "::error::[installers] AppImage failed" >&2; exit 1; }
         ;;
     *)
         # A fixed upgrade UUID is what makes the next MSI replace this one rather than installing
