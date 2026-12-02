@@ -144,9 +144,10 @@ public final class AboutDialog {
         titleBox.setAlignment(Pos.CENTER_LEFT);
 
         HBox header = new HBox(16, titleBox);
-        var icon = AboutDialog.class.getResourceAsStream("/com/torrenta/icons/icon-128.png");
+        var icon = AboutDialog.class.getResource("/com/torrenta/icons/icon-128.png");
         if (icon != null) {
-            ImageView logo = new ImageView(new Image(icon));
+            // Loaded in the background (PERF-01): the image's own loader reads it, never this thread.
+            ImageView logo = new ImageView(new Image(icon.toExternalForm(), true));
             logo.setFitWidth(72);
             logo.setFitHeight(72);
             logo.setPreserveRatio(true);

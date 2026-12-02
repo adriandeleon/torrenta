@@ -1,6 +1,5 @@
 package com.torrenta.ui;
 
-import java.io.File;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +30,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -428,13 +426,11 @@ final class RuleDialog {
     }
 
     private void browse() {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(tr("dialog.common.savePathChooser"));
-        File current = new File(savePath.getText().trim());
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        if (current != null) chooser.setInitialDirectory(current);
-        File chosen = chooser.showDialog(stage);
-        if (chosen != null) savePath.setText(chosen.getAbsolutePath());
+        FolderChooser.pick(
+                stage,
+                tr("dialog.common.savePathChooser"),
+                savePath.getText(),
+                chosen -> savePath.setText(chosen.getAbsolutePath()));
     }
 
     private static Label hint(String text) {

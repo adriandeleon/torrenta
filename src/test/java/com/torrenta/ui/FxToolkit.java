@@ -48,6 +48,10 @@ public final class FxToolkit implements BeforeAllCallback, AfterEachCallback {
         Platform.startup(() -> up.complete(null));
         up.get(Fx.TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
         Platform.setImplicitExit(false);
+        // The work the window moves off the FX thread runs inline in the tests (PERF-01): a button
+        // pressed, its outcome is there to read, and a failed store write throws as it used to.
+        OffFx.inline = true;
+        com.torrenta.store.StoreWrites.inline = true;
         Fx.run(() -> {
             Messages.init("en");
             Fonts.load();

@@ -41,7 +41,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -2400,7 +2399,7 @@ final class SettingsWindow {
             if (loading || now == null) return;
             settings.setUiZoom(now);
             settings.saveLater();
-            UiZoom.apply(now);
+            UiZoom.applySoon(now, p -> p == settings.uiZoom());
         });
         row(
                 Category.GENERAL,
@@ -2579,13 +2578,11 @@ final class SettingsWindow {
         });
         Button browse = new Button(tr("common.browse"));
         browse.setOnAction(e -> {
-            DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle(tr("settings.general.downloadDir"));
-            File current = new File(downloadDir.getText().trim());
-            while (current != null && !current.isDirectory()) current = current.getParentFile();
-            if (current != null) chooser.setInitialDirectory(current);
-            File chosen = chooser.showDialog(stage);
-            if (chosen != null) downloadDir.setText(chosen.getAbsolutePath());
+            FolderChooser.pick(
+                    stage,
+                    tr("settings.general.downloadDir"),
+                    downloadDir.getText(),
+                    chosen -> downloadDir.setText(chosen.getAbsolutePath()));
         });
         row(
                 Category.GENERAL,
@@ -2631,13 +2628,11 @@ final class SettingsWindow {
                 .disableProperty()
                 .bind(incompleteEnabled.selectedProperty().not());
         browseIncomplete.setOnAction(e -> {
-            DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle(tr("settings.general.incompleteDir"));
-            File current = new File(incompleteDir.getText().trim());
-            while (current != null && !current.isDirectory()) current = current.getParentFile();
-            if (current != null) chooser.setInitialDirectory(current);
-            File chosen = chooser.showDialog(stage);
-            if (chosen != null) incompleteDir.setText(chosen.getAbsolutePath());
+            FolderChooser.pick(
+                    stage,
+                    tr("settings.general.incompleteDir"),
+                    incompleteDir.getText(),
+                    chosen -> incompleteDir.setText(chosen.getAbsolutePath()));
         });
         HBox incompleteRow = new HBox(6, incompleteEnabled, incompleteDir, browseIncomplete);
         incompleteRow.setAlignment(Pos.CENTER_LEFT);
@@ -2736,13 +2731,11 @@ final class SettingsWindow {
         HBox.setHgrow(categoryPath, Priority.ALWAYS);
         Button browse = new Button(tr("common.browse"));
         browse.setOnAction(e -> {
-            DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle(tr("settings.labels.categoryPath.chooser"));
-            File current = new File(categoryPath.getText().trim());
-            while (current != null && !current.isDirectory()) current = current.getParentFile();
-            if (current != null) chooser.setInitialDirectory(current);
-            File chosen = chooser.showDialog(stage);
-            if (chosen != null) categoryPath.setText(chosen.getAbsolutePath());
+            FolderChooser.pick(
+                    stage,
+                    tr("settings.labels.categoryPath.chooser"),
+                    categoryPath.getText(),
+                    chosen -> categoryPath.setText(chosen.getAbsolutePath()));
         });
         Button save = new Button(tr("common.save"));
         save.setDefaultButton(false);
@@ -3543,13 +3536,20 @@ final class SettingsWindow {
 
     /** Writes the zip and says so on the page's status line; the capture's way past the chooser. */
     void exportDefinitions(Path target) {
-        if (definitionStore == null || definitionStatusLabel == null) return;
-        try {
-            int count = definitionStore.exportZip(target);
-            definitionStatusLabel.setText(tr("settings.search.export.done", count, target));
-        } catch (IOException e) {
-            definitionStatusLabel.setText(tr("settings.search.export.failed", target, e.getMessage()));
-        }
+        DefinitionStore store = definitionStore;
+        Label line = definitionStatusLabel;
+        if (store == null || line == null) return;
+        // Written on a virtual thread (PERF-01); the page says how it went.
+        OffFx.run("definitions-export", () -> {
+            String said;
+            try {
+                said = tr("settings.search.export.done", store.exportZip(target), target);
+            } catch (IOException e) {
+                said = tr("settings.search.export.failed", target, e.getMessage());
+            }
+            String text = said;
+            OffFx.back(() -> line.setText(text));
+        });
     }
 
     /** The definitions' status line, for a capture. */
@@ -3558,10 +3558,16 @@ final class SettingsWindow {
     }
 
     private void reloadDefinitionsPressed() {
-        if (definitionStore == null) return;
-        definitionStore.load();
-        reloadDefinitions();
-        onSearchProvidersChanged.run();
+        DefinitionStore store = definitionStore;
+        if (store == null) return;
+        // The files read on a virtual thread (PERF-01), the table drawn again back on this one.
+        OffFx.run("definitions-reload", () -> {
+            store.load();
+            OffFx.back(() -> {
+                reloadDefinitions();
+                onSearchProvidersChanged.run();
+            });
+        });
     }
 
     /** The store's entries into the table; keeps the selection where it can. */

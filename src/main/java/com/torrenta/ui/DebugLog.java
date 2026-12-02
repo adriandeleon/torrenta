@@ -12,6 +12,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
@@ -64,7 +65,20 @@ public final class DebugLog {
 
     private static @Nullable Path file;
     /** Open on {@link #file} for the session; each line is one write, so a crash keeps the last. */
-    private static @Nullable OutputStream out;
+    private static volatile @Nullable OutputStream out;
+
+    /**
+     * The file's writes, on a thread of their own (PERF-01): a line logged on the FX thread is kept in
+     * memory at once and reaches the disk from here, in order. {@link #FILE_LOCK} guards the file.
+     */
+    private static final java.util.concurrent.ExecutorService FILE_WRITER =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "debug-log-write");
+                t.setDaemon(true);
+                return t;
+            });
+
+    private static final Object FILE_LOCK = new Object();
     /** Bytes in the file since it was started or last started again. */
     private static long written;
 
@@ -147,8 +161,14 @@ public final class DebugLog {
     }
 
     /** {@link #attachFile(Path)}, starting again past {@code limit} bytes: the test's. */
-    static synchronized void attachFile(Path configDir, long limit) {
+    static void attachFile(Path configDir, long limit) {
         detachFile();
+        synchronized (FILE_LOCK) {
+            attachLocked(configDir, limit);
+        }
+    }
+
+    private static void attachLocked(Path configDir, long limit) {
         try {
             Files.createDirectories(configDir);
             Path f = configDir.resolve(FILE_NAME);
@@ -158,25 +178,43 @@ public final class DebugLog {
             written = 0;
             maxBytes = limit;
             // What was captured before the folder was known (the command line, the toolkit) goes first.
-            for (String line : ENTRIES) write(line);
+            for (String line : entriesNow()) write(line);
         } catch (IOException e) {
             // A log that cannot be written is not worth failing a launch over.
             detachFile();
         }
     }
 
-    /** Stops mirroring and closes the file. */
-    static synchronized void detachFile() {
-        OutputStream o = out;
-        out = null;
-        file = null;
-        if (o != null) {
-            try {
-                o.close();
-            } catch (IOException ignored) {
-                // Nothing more is written to it either way.
+    /** Stops mirroring and closes the file, once what was queued for it is written. */
+    static void detachFile() {
+        flushFile();
+        synchronized (FILE_LOCK) {
+            OutputStream o = out;
+            out = null;
+            file = null;
+            if (o != null) {
+                try {
+                    o.close();
+                } catch (IOException ignored) {
+                    // Nothing more is written to it either way.
+                }
             }
         }
+    }
+
+    /** Waits, up to five seconds, for the lines queued for the file: a test that reads it, a quit. */
+    static void flushFile() {
+        try {
+            FILE_WRITER.submit(() -> {}).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            // The in-memory copy is whole either way.
+        }
+    }
+
+    private static synchronized List<String> entriesNow() {
+        return List.copyOf(ENTRIES);
     }
 
     /** Moves a non-empty last session's log aside; an empty one (a quiet session) would push out a useful one. */
@@ -220,11 +258,15 @@ public final class DebugLog {
         ENTRIES.addLast(line);
         while (ENTRIES.size() > MAX_ENTRIES) ENTRIES.removeFirst();
         if (out == null) return;
-        try {
-            write(line);
-        } catch (IOException ignored) {
-            // Same again: the in-memory copy is still there.
-        }
+        FILE_WRITER.execute(() -> {
+            synchronized (FILE_LOCK) {
+                try {
+                    write(line);
+                } catch (IOException ignored) {
+                    // Same again: the in-memory copy is still there.
+                }
+            }
+        });
     }
 
     private static void write(String line) throws IOException {
@@ -259,7 +301,7 @@ public final class DebugLog {
     }
 
     /** The file being mirrored to, or null when there is none. */
-    public static synchronized @Nullable Path file() {
+    public static @Nullable Path file() {
         return file;
     }
 

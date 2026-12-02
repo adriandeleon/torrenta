@@ -26,6 +26,7 @@ class WatchFolderStoreTest {
                         "/inbox", WatchFolder.AfterAdd.DELETE, WatchFolder.SaveTo.FOLDER, "/data", "Movies", true),
                 new WatchFolder("/drop", WatchFolder.AfterAdd.RENAME, WatchFolder.SaveTo.WATCH_FOLDER, "", "", false));
         store.set(list);
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(list, store.entries());
 
         WatchFolderStore again = new WatchFolderStore(dir.resolve("cfg"));
@@ -44,6 +45,7 @@ class WatchFolderStoreTest {
         }
 
         again.set(List.of());
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals("[]\n", ListFiles.items(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
     }
 

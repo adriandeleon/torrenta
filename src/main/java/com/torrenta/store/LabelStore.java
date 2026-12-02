@@ -126,14 +126,16 @@ public final class LabelStore {
     }
 
     private void writeCategories() throws IOException {
-        write(
-                dir.resolve(CATEGORIES_FILE),
-                ConfigSchema.wrapList(SCHEMA_VERSION, formatCategories(categories.values())));
+        // The text made on the writer's thread from a copy (PERF-01): the caller never waits for the disk.
+        List<Category> copy = List.copyOf(categories.values());
+        StoreWrites.later(
+                dir.resolve(CATEGORIES_FILE), () -> ConfigSchema.wrapList(SCHEMA_VERSION, formatCategories(copy)));
         onChanged.run();
     }
 
     private void writeTags() throws IOException {
-        write(dir.resolve(TAGS_FILE), ConfigSchema.wrapList(SCHEMA_VERSION, formatTags(tags)));
+        List<String> copy = List.copyOf(tags);
+        StoreWrites.later(dir.resolve(TAGS_FILE), () -> ConfigSchema.wrapList(SCHEMA_VERSION, formatTags(copy)));
         onChanged.run();
     }
 

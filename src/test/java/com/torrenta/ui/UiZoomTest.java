@@ -51,7 +51,8 @@ class UiZoomTest {
         FakeEngine engine = new FakeEngine().put(FakeEngine.torrent("a1", "Alpha", TorrentState.DOWNLOADING, 0.5));
         try (WindowFixture f = WindowFixture.open(dir, engine)) {
             f.action("view.zoomIn");
-            assertEquals(110, Fx.call(UiZoom::percent));
+            // Scaled off the FX thread, then swapped in (PERF-01).
+            Fx.waitUntil("the zoom applied", () -> Fx.call(UiZoom::percent) == 110);
             assertEquals(110, Fx.call(f.settings::uiZoom), "kept for the next start");
             assertTrue(
                     Fx.call(() ->
@@ -76,13 +77,14 @@ class UiZoomTest {
             assertFalse(titles.isEmpty());
             for (double size : titles) assertEquals(14 * 1.1, size, 0.01, "the menus follow the zoom");
             f.action("view.zoomReset");
-            assertEquals(100, Fx.call(UiZoom::percent));
+            Fx.waitUntil("the zoom back", () -> Fx.call(UiZoom::percent) == 100);
             assertFalse(
                     Fx.call(() ->
                             f.stage.getScene().getStylesheets().stream().anyMatch(s -> s.startsWith("data:text/css"))),
                     "the bundled sheets again");
             f.action("view.zoomOut");
             assertEquals(90, Fx.call(f.settings::uiZoom));
+            Fx.waitUntil("the zoom out applied", () -> Fx.call(UiZoom::percent) == 90);
         }
     }
 }

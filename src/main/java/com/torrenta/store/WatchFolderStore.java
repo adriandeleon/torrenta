@@ -70,7 +70,8 @@ public final class WatchFolderStore {
     public synchronized void set(List<WatchFolder> list) throws IOException {
         entries.clear();
         entries.addAll(list);
-        write(dir.resolve(FILE), ConfigSchema.wrapList(SCHEMA_VERSION, format(entries)));
+        List<WatchFolder> copy = List.copyOf(entries);
+        StoreWrites.later(dir.resolve(FILE), () -> ConfigSchema.wrapList(SCHEMA_VERSION, format(copy)));
     }
 
     /** Written beside the file and moved into place, so a crash mid-write never truncates it. */

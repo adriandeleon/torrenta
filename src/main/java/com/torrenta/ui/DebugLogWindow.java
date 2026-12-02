@@ -158,19 +158,29 @@ final class DebugLogWindow {
      * under the text; a failure is said there too.
      */
     void exportTo(java.nio.file.Path file) {
+        // Written on a virtual thread (PERF-01); the line under the text says how it went.
+        String log = DebugLog.text();
+        OffFx.run("debug-log-export", () -> {
+            String said = writeExport(file, log);
+            OffFx.back(() -> path.setText(said));
+        });
+    }
+
+    /** The log written to {@code file}, whole or not at all; what the line under the text says. */
+    static String writeExport(java.nio.file.Path file, String log) {
         try {
             java.nio.file.Path dir = file.toAbsolutePath().getParent();
             java.nio.file.Path tmp =
                     java.nio.file.Files.createTempFile(dir, file.getFileName().toString(), ".part");
             try {
-                java.nio.file.Files.writeString(tmp, DebugLog.text(), java.nio.charset.StandardCharsets.UTF_8);
+                java.nio.file.Files.writeString(tmp, log, java.nio.charset.StandardCharsets.UTF_8);
                 java.nio.file.Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             } finally {
                 java.nio.file.Files.deleteIfExists(tmp);
             }
-            path.setText(tr("debugLog.exported", file));
+            return tr("debugLog.exported", file);
         } catch (java.io.IOException | RuntimeException e) {
-            path.setText(tr("debugLog.exportFailed", file, String.valueOf(e.getMessage())));
+            return tr("debugLog.exportFailed", file, String.valueOf(e.getMessage()));
         }
     }
 

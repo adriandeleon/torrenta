@@ -479,19 +479,24 @@ final class SettingsSync {
     private final class LiveSearch implements SyncTarget {
         @Override
         public Map<String, String> read() {
-            Map<String, String> out = onFx(this::current);
+            // The definition files read here, on the sync worker (PERF-01); the servers on the FX thread.
+            Map<String, String> texts = definitions.texts();
+            Map<String, String> shipped = DefinitionStore.shippedTexts();
+            Map<String, String> out = onFx(() -> current(texts, shipped));
             return out == null ? Map.of() : out;
         }
 
-        private Map<String, String> current() {
-            return SyncSearch.entries(searchStore.entries(), definitions.texts(), DefinitionStore.shippedTexts());
+        private Map<String, String> current(Map<String, String> texts, Map<String, String> shipped) {
+            return SyncSearch.entries(searchStore.entries(), texts, shipped);
         }
 
         @Override
         public boolean apply(Map<String, String> expected, Map<String, String> merged) {
-            AtomicReference<IOException> failed = new AtomicReference<>();
+            Map<String, String> texts = definitions.texts();
+            Map<String, String> shipped = DefinitionStore.shippedTexts();
+            AtomicReference<SyncSearch.@Nullable DefinitionChange> files = new AtomicReference<>();
             Boolean ok = onFx(() -> {
-                Map<String, String> now = current();
+                Map<String, String> now = current(texts, shipped);
                 if (!now.equals(expected)) return false;
                 applying = true;
                 try {
@@ -499,20 +504,28 @@ final class SettingsSync {
                     List<TorznabEndpoint> after = SyncSearch.endpoints(before, merged);
                     if (!after.equals(before)) searchStore.set(after);
                     keysNeeded += SyncSearch.newlyWaiting(before, after);
-                    SyncSearch.DefinitionChange change = SyncSearch.definitionChange(now, merged);
-                    for (var put : change.put().entrySet()) definitions.put(put.getKey(), put.getValue());
-                    for (String id : change.removed()) definitions.remove(id);
-                    if (!change.isEmpty()) definitions.load();
+                    files.set(SyncSearch.definitionChange(now, merged));
                 } catch (IOException e) {
-                    // Half applied: the base stays, so the next round merges again from what is here.
-                    failed.set(e);
+                    throw new UncheckedIOException(e);
                 } finally {
-                    host.searchApplied();
                     Platform.runLater(() -> applying = false);
                 }
                 return true;
             });
-            if (failed.get() != null) throw new UncheckedIOException(failed.get());
+            // The definition files written back here, off the FX thread; then the page hears.
+            SyncSearch.DefinitionChange change = files.get();
+            try {
+                if (change != null) {
+                    for (var put : change.put().entrySet()) definitions.put(put.getKey(), put.getValue());
+                    for (String id : change.removed()) definitions.remove(id);
+                    if (!change.isEmpty()) definitions.load();
+                }
+            } catch (IOException e) {
+                // Half applied: the base stays, so the next round merges again from what is here.
+                throw new UncheckedIOException(e);
+            } finally {
+                if (Boolean.TRUE.equals(ok)) Platform.runLater(host::searchApplied);
+            }
             return Boolean.TRUE.equals(ok);
         }
     }
