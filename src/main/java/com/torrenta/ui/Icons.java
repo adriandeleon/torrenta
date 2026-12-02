@@ -134,6 +134,8 @@ final class Icons {
             case "torrent.rename" -> rename();
             case "torrent.export" -> exportFile();
             case "file.importFromClient" -> importInto();
+            case "app.exportConfiguration" -> exportFile();
+            case "app.importConfiguration" -> importInto();
             case "torrent.openFolder" -> open();
             case "torrent.remove" -> trash();
             case "torrent.removeWithData" -> trashData();
