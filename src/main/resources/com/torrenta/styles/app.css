@@ -1758,6 +1758,55 @@
     -fx-background-color: transparent;
 }
 
+/* ---- Menus (MENU-02, MENU-12, MENU-15, MENU-18; Pauta 6.2.0) ------------------------------------
+   A menu bar row is a CustomMenuItem (MenuRow): its title in the default ink, its chord in the
+   keyboard colour, the one colour kept for chords and key chips; a right-click row's chord is its
+   accelerator text, in the same colour. Scoped to .menu-item, or the theme's own `.menu-item .label`
+   fill would win. */
+.menu-item .menu-item-title {
+    -fx-text-fill: -color-fg-default;
+}
+
+.menu-item .menu-item-chord,
+.context-menu .menu-item .accelerator-text {
+    -fx-text-fill: -state-key;
+}
+
+/* A row that deletes, discards or clears: its title in the error colour; its chord keeps its own. */
+.menu-item.danger > .label,
+.menu-item.danger .menu-item-title {
+    -fx-text-fill: -state-error;
+}
+
+/* A submenu laid out as a row (MenuRow.submenu): its graphic is the whole row, so the label that
+   would draw the title twice is collapsed and the graphic takes its own width. */
+.context-menu .menu-item.menu-submenu > .graphic-container {
+    -fx-padding: 0;
+    -fx-min-width: -1;
+    -fx-pref-width: -1;
+}
+
+.context-menu .menu-item.menu-submenu > .label {
+    visibility: hidden;
+    -fx-padding: 0;
+    -fx-min-width: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+}
+
+/* The family's row and card (MENU-18): rows 34px high at 14px type, a card of radius 8 whose
+   shadow's offset is no smaller than its radius, so the popup window it inflates reaches no further
+   above the menu than the menu itself. */
+.menu-item {
+    -fx-padding: 8px 12px 8px 12px;
+}
+
+.context-menu {
+    -fx-background-radius: 8px, 7px;
+    -fx-effect: dropshadow(gaussian, -torrenta-shadow, 16, 0.16, 0, 16);
+}
+
+
 /* ---- Keyboard focus (one layer for every control; Editora's, Pauta KBD-16 and ICON-12) ----------
    AtlantaFX marks focus by recolouring a control's 1px border layer, which flat and transparent
    buttons erase, and it has no focus rule at all for check boxes, radio buttons, switches or links.
@@ -1799,3 +1848,4 @@
 .password-field:focus-visible {
     -fx-background-insets: 0, 2px;
 }
+

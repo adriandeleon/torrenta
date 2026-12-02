@@ -51,3 +51,16 @@
     -fx-font-family: "Inter", "System", "sans-serif";
     -fx-font-size: 11px;
 }
+
+/* A menu bar row's own cells (MENU-02, MenuRow): the title as a row's label, the chord as the
+   accelerator column, at MENU-16's sizes. */
+.context-menu .menu-item .menu-item-title {
+    -fx-font-family: "Inter", "System", "sans-serif";
+    -fx-font-size: 14px;
+    -fx-font-weight: normal;
+}
+
+.context-menu .menu-item .menu-item-chord {
+    -fx-font-family: "Inter", "System", "sans-serif";
+    -fx-font-size: 11px;
+}

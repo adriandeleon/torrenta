@@ -1474,7 +1474,8 @@ final class SettingsWindow {
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
         for (int i = 0; i < idsAndTexts.length; i += 2) {
             Runnable action = tableAction(idsAndTexts[i]);
-            javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(idsAndTexts[i + 1]);
+            javafx.scene.control.MenuItem item =
+                    ContextMenus.tag(new javafx.scene.control.MenuItem(idsAndTexts[i + 1]), idsAndTexts[i]);
             item.setOnAction(e -> action.run());
             menu.getItems().add(item);
         }

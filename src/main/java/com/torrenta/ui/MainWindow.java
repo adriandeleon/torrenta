@@ -214,8 +214,6 @@ public final class MainWindow {
     private Map<String, KeyCombination> keyChords = Chords.all();
     /** The commands as built, on their default chords; {@link #commands} is these, rebound. */
     private List<Command> baseCommands = List.of();
-    /** The menu items that are not a command's own {@link #menuItem}: the View menu's check items, the palette's. */
-    private final Map<String, MenuItem> chordItems = new java.util.HashMap<>();
     /** The scene accelerators {@link #applyKeybindings} put in, so the next pass can take them out. */
     private final List<KeyCombination> sceneChords = new ArrayList<>();
 
@@ -273,9 +271,7 @@ public final class MainWindow {
     /** The key the columns showing are remembered under: {@link SimpleMode#columnsKey}. */
     private String columnsKey = Settings.TABLE_COLUMNS_COMFORTABLE;
 
-    private final javafx.scene.control.ToggleGroup densityGroup = new javafx.scene.control.ToggleGroup();
-    private final java.util.Map<Density, javafx.scene.control.RadioMenuItem> densityItems =
-            new java.util.EnumMap<>(Density.class);
+    private final java.util.Map<Density, MenuRow> densityItems = new java.util.EnumMap<>(Density.class);
     private List<Command> commands = List.of();
     private @Nullable AddDialog currentDialog;
     private @Nullable CreateDialog createDialog;
@@ -339,7 +335,7 @@ public final class MainWindow {
     private final Label updateBadge = new Label();
     private final Label altSpeedToggle = new Label();
     /** View → Alternative Speed Limits, checked while they are in force. */
-    private CheckMenuItem altSpeedItem;
+    private MenuRow altSpeedItem;
     /** Whether the alternative limits were in force at the last refresh, on the FX thread. */
     private boolean altSpeedOn;
 
@@ -369,9 +365,9 @@ public final class MainWindow {
     /** Where the detail pane is now; {@link #setDetailPlace} moves it. */
     private DetailPlace detailPlace = DetailPlace.HIDDEN;
 
-    private CheckMenuItem detailItem;
-    private CheckMenuItem detailBottomItem;
-    private CheckMenuItem sidebarRightItem;
+    private MenuRow detailItem;
+    private MenuRow detailBottomItem;
+    private MenuRow sidebarRightItem;
     /**
      * Simple mode in force ({@link SimpleMode#active}): the saved switch or {@code --simple}. The
      * commands it leaves out are and-ed with its negation, so their chords and palette rows are
@@ -381,7 +377,7 @@ public final class MainWindow {
     /** {@code --simple}: on for this session, the saved switch untouched; a toggle in the window ends it. */
     private boolean simpleForSession;
 
-    private @Nullable CheckMenuItem simpleItem;
+    private @Nullable MenuRow simpleItem;
     private @Nullable Button simpleButton;
     /** The menu items that are not commands and that Simple mode hides: the sidebar's, the density's. */
     private final List<MenuItem> fullOnlyItems = new ArrayList<>();
@@ -1493,14 +1489,16 @@ public final class MainWindow {
                 lines.add("---");
                 continue;
             }
-            String line = (item instanceof Menu ? "> " : "") + item.getText();
-            if (item.getGraphic() != null) line += " [icon]";
+            String line = (item instanceof Menu ? "> " : "") + MenuRow.titleOf(item);
+            if (MenuRow.hasIcon(item)) line += " [icon]";
+            String chordShown = MenuRow.chordOf(item);
+            if (!(item instanceof Menu) && !chordShown.isEmpty()) line += " {" + chordShown + "}";
             lines.add(line);
             // A submenu's items, indented, so a shot of the parent still says what it holds.
             if (item instanceof Menu sub) {
                 for (MenuItem child : sub.getItems()) {
                     if (child instanceof SeparatorMenuItem || !child.isVisible()) continue;
-                    lines.add("    " + child.getText() + (child.getGraphic() != null ? " [icon]" : ""));
+                    lines.add("    " + MenuRow.titleOf(child) + (MenuRow.hasIcon(child) ? " [icon]" : ""));
                 }
             }
         }
@@ -5284,10 +5282,28 @@ public final class MainWindow {
     private static void addRows(List<String> rows, String path, List<MenuItem> items) {
         for (MenuItem item : items) {
             if (item instanceof SeparatorMenuItem) continue;
-            String here = path + " > " + item.getText();
+            String here = path + " > " + MenuRow.titleOf(item);
             rows.add(here);
             if (item instanceof Menu sub) addRows(rows, here, sub.getItems());
         }
+    }
+
+    /** The menu bar's menus: the test's (MENU-02). */
+    List<Menu> menuBarMenus() {
+        return menuBar.getMenus();
+    }
+
+    /** Command {@code id}'s first row in the menu bar: the test's (MENU-02, MENU-15). */
+    MenuRow barRowForTest(String id) {
+        return barRows.getOrDefault(id, List.of()).getFirst();
+    }
+
+    /** Command {@code id}'s first right-click row: the test's (MENU-15). */
+    MenuItem contextRowForTest(String id) {
+        return commandItems.getOrDefault(id, List.of()).stream()
+                .filter(item -> MenuRow.of(item) == null)
+                .findFirst()
+                .orElseThrow();
     }
 
     /**
@@ -5304,14 +5320,14 @@ public final class MainWindow {
         while (!todo.isEmpty()) {
             var next = todo.pop();
             MenuItem item = next.getValue();
-            String path = next.getKey() + " > " + item.getText();
+            String path = next.getKey() + " > " + MenuRow.titleOf(item);
             if (item instanceof SeparatorMenuItem) continue;
             if (item instanceof Menu sub) {
                 for (MenuItem child : sub.getItems()) todo.add(Map.entry(path, child));
                 continue;
             }
             String id = idOf.get(item);
-            if (id == null || !command(id).label().equals(item.getText())) out.add(path);
+            if (id == null || !command(id).label().equals(MenuRow.titleOf(item))) out.add(path);
         }
         return out;
     }
@@ -5355,9 +5371,6 @@ public final class MainWindow {
         java.util.Set<String> ids = new java.util.TreeSet<>();
         commandItems.forEach((id, items) -> {
             if (items.stream().anyMatch(inBar::contains)) ids.add(id);
-        });
-        chordItems.forEach((id, item) -> {
-            if (inBar.contains(item)) ids.add(id);
         });
         return ids;
     }
@@ -5458,30 +5471,49 @@ public final class MainWindow {
      * A menu item for a command, with the command's glyph beside it (see {@link Icons#forCommand}),
      * remembered so a missing capability can hide every copy of it.
      */
-    /** A check row for a toggle command: the command's title, chord and gate; the caller keeps the check. */
-    private CheckMenuItem checkItem(String id) {
-        CheckMenuItem item = new CheckMenuItem();
-        asCommandRow(item, id);
-        return item;
+    /** An on/off row of the menu bar for a toggle command; the caller keeps its check. */
+    private MenuRow checkItem(String id) {
+        return barRow(id, MenuRow.toggle(menuIcon(Icons.forCommand(id)), systemMenu));
     }
 
-    /** {@code item} made command {@code id}'s row, as {@link Command#menuItem} makes a plain one. */
-    private void asCommandRow(MenuItem item, String id) {
+    /**
+     * A row of the menu bar for command {@code id} (MENU-02): its glyph, title and gate, with no
+     * accelerator; {@link #applyKeybindings} writes its chord in, and the scene fires it.
+     */
+    private MenuItem barItem(String id) {
+        return barRow(id, MenuRow.of(menuIcon(Icons.forCommand(id)), systemMenu))
+                .item();
+    }
+
+    private MenuRow barRow(String id, MenuRow row) {
         Command c = command(id);
-        item.setText(c.label());
-        item.setAccelerator(c.menuAccelerator());
+        row.setTitle(c.label());
+        row.setChord(c.hint());
+        MenuItem item = row.item();
         item.disableProperty().bind(Bindings.not(c.enabled()));
         item.setOnAction(e -> command(id).run().run());
-        item.setGraphic(menuIcon(Icons.forCommand(id)));
+        if (MenuRow.destructive(id)) item.getStyleClass().add(MenuRow.DANGER);
         commandItems.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
+        barRows.computeIfAbsent(id, k -> new ArrayList<>()).add(row);
+        return row;
     }
 
+    /**
+     * A right-click menu's row for a command: its glyph and its chord shown as the accelerator's
+     * text, a hint that never fires (MENU-15); the chord itself is the scene's.
+     */
     private MenuItem menuItem(String id) {
-        MenuItem item = command(id).menuItem();
+        MenuItem item = ContextMenus.tag(command(id).menuItem(), id);
         item.setGraphic(menuIcon(Icons.forCommand(id)));
         commandItems.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
         return item;
     }
+
+    /** The menu bar's rows by command id: their chords are written in on a keymap change. */
+    private final Map<String, List<MenuRow>> barRows = new java.util.HashMap<>();
+
+    /** Whether the menus are the macOS system menu bar's, which draws text alone (MENU-02). */
+    private final boolean systemMenu = com.torrenta.Os.isMac();
 
     /** A glyph at the menus' size, or null for none. */
     private static javafx.scene.@Nullable Node menuIcon(Icons.@Nullable Glyph glyph) {
@@ -5635,46 +5667,46 @@ public final class MainWindow {
 
     @Initializer // from the constructor
     private MenuBar buildMenuBar() {
-        MenuItem addTorrent = menuItem("file.open");
-        MenuItem addMagnet = menuItem("file.addMagnet");
-        MenuItem addClipboard = menuItem("file.addFromClipboard");
+        MenuItem addTorrent = barItem("file.open");
+        MenuItem addMagnet = barItem("file.addMagnet");
+        MenuItem addClipboard = barItem("file.addFromClipboard");
 
-        MenuItem quit = menuItem("app.quit");
+        MenuItem quit = barItem("app.quit");
 
         Menu file = new Menu(tr("menu.file"));
         file.getItems()
                 .addAll(
-                        menuItem("file.create"),
+                        barItem("file.create"),
                         new SeparatorMenuItem(),
                         addTorrent,
                         addMagnet,
                         addClipboard,
                         new SeparatorMenuItem(),
-                        menuItem("file.importFromClient"),
+                        barItem("file.importFromClient"),
                         new SeparatorMenuItem(),
-                        menuItem("app.exportConfiguration"),
-                        menuItem("app.importConfiguration"),
+                        barItem("app.exportConfiguration"),
+                        barItem("app.importConfiguration"),
                         new SeparatorMenuItem(),
-                        menuItem("rss.runRules"),
-                        menuItem("app.settings"),
-                        menuItem("engine.switchProfile"),
+                        barItem("rss.runRules"),
+                        barItem("app.settings"),
+                        barItem("engine.switchProfile"),
                         new SeparatorMenuItem(),
                         quit);
 
         Menu torrent = new Menu(tr("menu.torrent"));
-        torrent.getItems().addAll(menuItem("edit.undo"), new SeparatorMenuItem());
-        torrent.getItems().addAll(torrentItems());
+        torrent.getItems().addAll(barItem("edit.undo"), new SeparatorMenuItem());
+        torrent.getItems().addAll(torrentItems(true));
 
         // Every row is a command's (MENU-01): its title, its chord and its gate; a check or a radio row
         // shows the state the window keeps, which the command changes.
-        paletteItem = menuItem("palette.show");
-        CheckMenuItem toolbarItem = checkItem("view.toggleToolbar");
+        paletteItem = barItem("palette.show");
+        MenuRow toolbarItem = checkItem("view.toggleToolbar");
         toolbarItem.setSelected(toolbar.isVisible());
         toolbar.visibleProperty().addListener((o, was, now) -> toolbarItem.setSelected(now));
-        CheckMenuItem statusBarItem = checkItem("view.toggleStatusBar");
+        MenuRow statusBarItem = checkItem("view.toggleStatusBar");
         statusBarItem.setSelected(statusBar.isVisible());
         statusBar.visibleProperty().addListener((o, was, now) -> statusBarItem.setSelected(now));
-        CheckMenuItem sidebarItem = checkItem("tool.sidebar");
+        MenuRow sidebarItem = checkItem("tool.sidebar");
         sidebarItem.setSelected(sidebar.isVisible());
         sidebar.visibleProperty().addListener((o, was, now) -> sidebarItem.setSelected(now));
         sidebarRightItem = checkItem("view.sidebarSide");
@@ -5692,54 +5724,55 @@ public final class MainWindow {
         // so whoever entered it from here finds the way out here.
         simpleItem = checkItem("view.toggleSimple");
         simpleItem.setSelected(simpleOn.get());
-        fullOnlyItems.addAll(List.of(sidebarItem, sidebarRightItem, detailBottomItem));
+        fullOnlyItems.addAll(List.of(sidebarItem.item(), sidebarRightItem.item(), detailBottomItem.item()));
         for (Density d : Density.values()) {
-            javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem();
-            asCommandRow(item, "view.density." + d.id());
-            item.setToggleGroup(densityGroup);
-            item.setSelected(d == density);
-            densityItems.put(d, item);
-            fullOnlyItems.add(item);
+            // A choice of two: the chosen one carries the mark, as a radio row would.
+            MenuRow row = checkItem("view.density." + d.id());
+            row.setSelected(d == density);
+            densityItems.put(d, row);
+            fullOnlyItems.add(row.item());
         }
         Menu view = new Menu(tr("menu.view"));
         view.getItems()
                 .addAll(
-                        menuItem("view.transfers"),
-                        menuItem("view.search"),
-                        menuItem("view.rss"),
-                        menuItem("view.next"),
-                        menuItem("view.previous"),
+                        barItem("view.transfers"),
+                        barItem("view.search"),
+                        barItem("view.rss"),
+                        barItem("view.next"),
+                        barItem("view.previous"),
                         new SeparatorMenuItem(),
-                        toolbarItem,
-                        statusBarItem,
-                        sidebarItem,
-                        sidebarRightItem,
-                        detailItem,
-                        detailBottomItem,
-                        simpleItem,
+                        toolbarItem.item(),
+                        statusBarItem.item(),
+                        sidebarItem.item(),
+                        sidebarRightItem.item(),
+                        detailItem.item(),
+                        detailBottomItem.item(),
+                        simpleItem.item(),
                         new SeparatorMenuItem(),
-                        densityItems.get(Density.COMFORTABLE),
-                        densityItems.get(Density.COMPACT),
+                        java.util.Objects.requireNonNull(densityItems.get(Density.COMFORTABLE))
+                                .item(),
+                        java.util.Objects.requireNonNull(densityItems.get(Density.COMPACT))
+                                .item(),
                         new SeparatorMenuItem(),
-                        menuItem("view.zoomIn"),
-                        menuItem("view.zoomOut"),
-                        menuItem("view.zoomReset"),
+                        barItem("view.zoomIn"),
+                        barItem("view.zoomOut"),
+                        barItem("view.zoomReset"),
                         new SeparatorMenuItem(),
-                        altSpeedItem,
+                        altSpeedItem.item(),
                         new SeparatorMenuItem(),
-                        menuItem("filter.focus"),
-                        menuItem("filter.saveView"),
-                        menuItem("view.focusSidebar"),
-                        menuItem("edit.selectAll"),
-                        menuItem("view.eventLog"),
-                        menuItem("view.statistics"));
+                        barItem("filter.focus"),
+                        barItem("filter.saveView"),
+                        barItem("view.focusSidebar"),
+                        barItem("edit.selectAll"),
+                        barItem("view.eventLog"),
+                        barItem("view.statistics"));
 
         // The two update items exist from the start and show only once a release is known, so the
         // menu's shape does not change under a hand that has learned it; the version is the status
         // bar's badge.
-        downloadUpdateItem = menuItem("help.downloadUpdate");
+        downloadUpdateItem = barItem("help.downloadUpdate");
         downloadUpdateItem.setVisible(false);
-        skipUpdateItem = menuItem("help.skipUpdate");
+        skipUpdateItem = barItem("help.skipUpdate");
         skipUpdateItem.setVisible(false);
         Menu help = new Menu(tr("menu.help"));
         // Pauta's order (DOCS-07): the palette, the documentation, the keys, updates, the logs, the
@@ -5747,28 +5780,34 @@ public final class MainWindow {
         help.getItems()
                 .addAll(
                         paletteItem,
-                        menuItem("help.documentation"),
-                        menuItem("help.keyboardShortcuts"),
+                        barItem("help.documentation"),
+                        barItem("help.keyboardShortcuts"),
                         new SeparatorMenuItem(),
-                        menuItem("help.checkForUpdates"),
+                        barItem("help.checkForUpdates"),
                         downloadUpdateItem,
                         skipUpdateItem,
                         new SeparatorMenuItem(),
-                        menuItem("view.messageLog"),
-                        menuItem("view.debugLog"),
-                        menuItem("help.reportProblem"),
+                        barItem("view.messageLog"),
+                        barItem("view.debugLog"),
+                        barItem("help.reportProblem"),
                         new SeparatorMenuItem(),
-                        menuItem("help.pauta"),
-                        menuItem("help.about"));
+                        barItem("help.pauta"),
+                        barItem("help.about"));
 
         MenuBar bar = new MenuBar(file, torrent, view, help);
+        // Each menu's chords start at one column, measured as it opens (MENU-02).
+        for (Menu menu : bar.getMenus()) alignOnShowing(menu);
         bar.setUseSystemMenuBar(true);
         menuBar = bar;
         return bar;
     }
 
-    /** The Torrent menu and the context menu show the same items in the same order. */
-    private List<MenuItem> torrentItems() {
+    /**
+     * The Torrent menu and the context menu show the same items in the same order: rows of the
+     * menu bar ({@code bar}) or of a right-click menu.
+     */
+    private List<MenuItem> torrentItems(boolean bar) {
+        java.util.function.Function<String, MenuItem> row = bar ? this::barItem : this::menuItem;
         List<MenuItem> items = new ArrayList<>();
         for (String id : List.of(
                 "torrent.pauseResume",
@@ -5779,14 +5818,14 @@ public final class MainWindow {
                 "torrent.superSeed",
                 "torrent.limits",
                 "torrent.rename")) {
-            items.add(menuItem(id));
+            items.add(row.apply(id));
         }
-        items.add(queueMenu());
-        items.add(menuItem("torrent.setLocation"));
-        items.add(menuItem("torrent.chooseFiles"));
+        items.add(queueMenu(bar));
+        items.add(row.apply("torrent.setLocation"));
+        items.add(row.apply("torrent.chooseFiles"));
         items.add(new SeparatorMenuItem());
-        items.add(categoryMenu());
-        items.add(menuItem("torrent.editTags"));
+        items.add(categoryMenu(bar));
+        items.add(row.apply("torrent.editTags"));
         items.add(new SeparatorMenuItem());
         for (String id : List.of(
                 "torrent.copyName",
@@ -5796,18 +5835,23 @@ public final class MainWindow {
                 "torrent.export",
                 "torrent.newVersion",
                 "torrent.openFolder")) {
-            items.add(menuItem(id));
+            items.add(row.apply(id));
         }
         items.add(new SeparatorMenuItem());
-        for (String id : List.of("torrent.remove", "torrent.removeWithData")) items.add(menuItem(id));
+        for (String id : List.of("torrent.remove", "torrent.removeWithData")) items.add(row.apply(id));
         return items;
     }
 
     /** Queue as a submenu: the four moves, hidden with the whole submenu for an engine without a queue. */
-    private Menu queueMenu() {
+    private Menu queueMenu(boolean bar) {
         Menu menu = new Menu(tr("menu.torrent.queue"));
-        menu.setGraphic(menuIcon(Icons.forCommand("queue")));
-        for (String id : QUEUE_COMMANDS) menu.getItems().add(menuItem(id));
+        if (bar) {
+            MenuRow.submenu(menu, menuIcon(Icons.forCommand("queue")), systemMenu);
+            alignOnShowing(menu);
+        } else {
+            menu.setGraphic(menuIcon(Icons.forCommand("queue")));
+        }
+        for (String id : QUEUE_COMMANDS) menu.getItems().add(bar ? barItem(id) : menuItem(id));
         menu.disableProperty().bind(Bindings.not(command("torrent.queue.top").enabled()));
         menu.visibleProperty().bind(menu.getItems().get(0).visibleProperty());
         return menu;
@@ -5817,38 +5861,63 @@ public final class MainWindow {
      * Set Category as a submenu: the categories that exist, with the selection's current one
      * checked, then None and New Category…. Rebuilt each time it opens, since the list changes.
      */
-    private Menu categoryMenu() {
+    private Menu categoryMenu(boolean bar) {
         Menu menu = new Menu(tr("menu.torrent.setCategory"));
-        menu.setGraphic(menuIcon(Icons.forCommand("torrent.setCategory")));
+        if (bar) MenuRow.submenu(menu, menuIcon(Icons.forCommand("torrent.setCategory")), systemMenu);
+        else menu.setGraphic(menuIcon(Icons.forCommand("torrent.setCategory")));
         fullOnlyItems.add(menu);
         menu.disableProperty().bind(Bindings.not(command("torrent.setCategory").enabled()));
         menu.setOnShowing(e -> {
             List<Torrent> selected = selectedTorrents();
             List<MenuItem> items = new ArrayList<>();
             for (Category c : labels.categories()) {
-                CheckMenuItem item = new CheckMenuItem(c.name());
-                item.setSelected(!selected.isEmpty()
-                        && selected.stream().allMatch(t -> t.category().equals(c.name())));
+                boolean on = !selected.isEmpty()
+                        && selected.stream().allMatch(t -> t.category().equals(c.name()));
+                MenuItem item;
+                if (bar) {
+                    MenuRow choice = MenuRow.toggle(null, systemMenu);
+                    choice.setTitle(c.name());
+                    choice.setSelected(on);
+                    item = choice.item();
+                } else {
+                    CheckMenuItem check = new CheckMenuItem(c.name());
+                    check.setSelected(on);
+                    item = check;
+                }
                 item.setOnAction(a -> setCategory(c.name()));
                 items.add(item);
             }
             if (!items.isEmpty()) items.add(new SeparatorMenuItem());
-            MenuItem none = new MenuItem(noneChoice());
+            MenuItem none = plainRow(noneChoice(), bar);
             none.setOnAction(a -> setCategory(""));
-            MenuItem fresh = new MenuItem(newChoice());
+            MenuItem fresh = plainRow(newChoice(), bar);
             fresh.setOnAction(a -> newCategory());
             items.add(none);
             items.add(fresh);
             menu.getItems().setAll(items);
+            if (bar) MenuRow.alignColumns(menu.getItems());
         });
         // Never empty, or the submenu arrow has nothing to open and some platforms drop it.
-        menu.getItems().add(new MenuItem(noneChoice()));
+        menu.getItems().add(plainRow(noneChoice(), bar));
         return menu;
+    }
+
+    /** A row with a title and no command (a category's choice): drawn as the bar's rows are, or plain. */
+    private MenuItem plainRow(String title, boolean bar) {
+        if (!bar) return new MenuItem(title);
+        MenuRow row = MenuRow.of(null, systemMenu);
+        row.setTitle(title);
+        return row.item();
+    }
+
+    /** Lines up {@code menu}'s chord column each time it opens, after anything else it does then. */
+    private static void alignOnShowing(Menu menu) {
+        menu.addEventHandler(Menu.ON_SHOWING, e -> MenuRow.alignColumns(menu.getItems()));
     }
 
     private ContextMenu buildContextMenu() {
         ContextMenu menu = new ContextMenu();
-        menu.getItems().addAll(torrentItems());
+        menu.getItems().addAll(torrentItems(false));
         torrentMenus.add(menu);
         return menu;
     }
@@ -6555,9 +6624,7 @@ public final class MainWindow {
      */
     private void applyRows() {
         Density saved = Density.byId(settings.density(), Density.DEFAULT);
-        densityItems
-                .getOrDefault(saved, new javafx.scene.control.RadioMenuItem())
-                .setSelected(true);
+        densityItems.forEach((d, row) -> row.setSelected(d == saved));
         Density next = SimpleMode.density(saved, simpleOn.get());
         String key = SimpleMode.columnsKey(next, simpleOn.get());
         if (next == density && key.equals(columnsKey)) return;
@@ -6669,7 +6736,6 @@ public final class MainWindow {
     private List<Keybindings.Command> keyboardCommands() {
         Map<MenuItem, String> idOfItem = new java.util.IdentityHashMap<>();
         commandItems.forEach((id, items) -> items.forEach(item -> idOfItem.put(item, id)));
-        chordItems.forEach((id, item) -> idOfItem.put(item, id));
         // Each command's menu and its place there, in the menus' order.
         Map<String, String> menuOf = new LinkedHashMap<>();
         for (Menu menu : menuBar.getMenus()) collectMenu(menu, menu.getText(), idOfItem, menuOf);
@@ -6751,13 +6817,16 @@ public final class MainWindow {
             for (KeyCombination k : sceneChords) scene.getAccelerators().remove(k);
         }
         sceneChords.clear();
-        commandItems.values().forEach(items -> items.forEach(item -> item.setAccelerator(null)));
-        chordItems.values().forEach(item -> item.setAccelerator(null));
+        // No row fires a chord (MENU-02): a bar row shows it in its chord cell, a right-click row as
+        // its accelerator's text, a hint that never matches (MENU-15); the scene fires every chord.
         commandItems.forEach((id, items) -> {
             KeyCombination shown = command(id).menuAccelerator();
-            items.forEach(item -> item.setAccelerator(shown));
+            items.forEach(item -> {
+                if (MenuRow.of(item) == null) item.setAccelerator(shown);
+            });
         });
-        chordItems.forEach((id, item) -> item.setAccelerator(chord(id)));
+        barRows.forEach(
+                (id, list) -> list.forEach(row -> row.setChord(command(id).hint())));
         if (scene != null) {
             Map<String, Runnable> actions = sceneActions();
             actions.forEach((id, action) -> putSceneChord(scene, chord(id), () -> {
@@ -6767,8 +6836,7 @@ public final class MainWindow {
             for (Command c : commands) {
                 String id = c.id();
                 if (actions.containsKey(id) || byFilter(id) || Chords.fixed().containsKey(id)) continue;
-                if (commandItems.containsKey(id) || chordItems.containsKey(id)) continue;
-                // On no menu (the palette's alone): the scene is the only place its chord can live.
+                // No menu row carries an accelerator (MENU-02): the scene is where every chord lives.
                 putSceneChord(scene, c.accelerator(), () -> {
                     Command now = command(id);
                     if (now.enabled().get()) now.run().run();
@@ -6779,6 +6847,12 @@ public final class MainWindow {
         commandButtons.forEach((id, button) -> Icons.name(button, toolName(command(id))));
         if (paletteButton != null) Icons.name(paletteButton, paletteButtonName());
         palette.setOpenerChord(chordText("palette.show"));
+        // Every right-click row shows its command's chord as its menu opens (MENU-15).
+        ContextMenus.setChords(id -> commands.stream()
+                .filter(c -> c.id().equals(id))
+                .findFirst()
+                .map(Command::hint)
+                .orElseGet(() -> chordText(id)));
         viewStrip.showChords(v -> chordText(Chords.viewName(v)));
         filterBadge.setText(chordText("filter.focus"));
         filterBadge.setVisible(!filterBadge.getText().isEmpty());

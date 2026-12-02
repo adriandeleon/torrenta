@@ -75,12 +75,12 @@ public record Command(
     }
 
     /**
-     * What the menu item's accelerator column shows: the chord itself, or a {@link HintCombination}
-     * that names the key without ever firing it, or null for a command with neither.
+     * What a right-click row's accelerator column shows (MENU-15): a {@link HintCombination} that
+     * names the chord without ever firing it, or null for a command with none. The chord itself is
+     * the window's scene's (MENU-02), so no row of a menu fires a key.
      */
     @Nullable
     KeyCombination menuAccelerator() {
-        if (accelerator != null) return accelerator;
         return hint.isEmpty() ? null : new HintCombination(hint);
     }
 
