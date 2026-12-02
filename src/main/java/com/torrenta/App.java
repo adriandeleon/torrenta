@@ -25,6 +25,10 @@ public final class App extends Application {
 
     /** The lock on the config folder, held for the life of the process; null when none could be taken. */
     private static @Nullable SingleInstance instance;
+    /** The settings main() read before the toolkit, for start() (PERF-01). */
+    private static @Nullable Settings early;
+    /** The window's stores, read on a thread of their own from main() while the toolkit starts. */
+    private static java.util.concurrent.@Nullable CompletableFuture<com.torrenta.ui.Stores> STORES;
 
     private @Nullable MainWindow window;
 
@@ -121,6 +125,14 @@ public final class App extends Application {
         Startup.secrets(configDir);
         Settings early = new Settings(configDir.resolve(Settings.FILE_NAME));
         early.load();
+        // The window's config, read here and while the toolkit starts, never on the FX thread
+        // (PERF-01): start() takes these settings and waits once for the stores.
+        App.early = early;
+        STORES = java.util.concurrent.CompletableFuture.supplyAsync(
+                () -> com.torrenta.ui.Stores.load(configDir),
+                r -> Thread.ofPlatform().name("config-read").start(r));
+        // The session log before the toolkit, as headless opens it: a file, and the last one kept.
+        com.torrenta.ui.DebugLog.attachFile(configDir);
         boolean headful = AwtUse.headful(early.tray(), early.osBadge(), early.osHandler(), Os.name());
         System.setProperty("java.awt.headless", String.valueOf(!headful));
         launch(args);
@@ -135,10 +147,10 @@ public final class App extends Application {
         com.torrenta.ui.Fonts.load();
 
         Path configDir = ConfigDir.resolve(cli.configDir(), cli.dev());
-        Settings settings = new Settings(configDir.resolve(Settings.FILE_NAME));
-        settings.load();
+        // Read in main() before the toolkit (PERF-01); a start() with none (a test's) reads here.
+        Settings settings = early != null ? early : new Settings(configDir.resolve(Settings.FILE_NAME));
+        if (early == null) settings.load();
         this.settings = settings;
-        com.torrenta.ui.DebugLog.attachFile(configDir);
         // The catalogue before any text is built: the window, the dialogs and the palette read it.
         Startup.language(settings);
 
@@ -150,8 +162,13 @@ public final class App extends Application {
         WindowColorScheme.install(theme.isDark());
         theme.apply();
 
-        MainWindow window = new MainWindow(
-                stage, settings, configDir, uri -> getHostServices().showDocument(uri));
+        // The one wait at start-up (PERF-01): the stores main() began reading before the toolkit.
+        var preloaded = STORES;
+        MainWindow window = preloaded == null
+                ? new MainWindow(
+                        stage, settings, configDir, uri -> getHostServices().showDocument(uri))
+                : new MainWindow(
+                        stage, settings, configDir, uri -> getHostServices().showDocument(uri), preloaded.join());
         this.window = window;
         if (cli.simple()) window.useSimpleForSession();
         if (cli.minimized()) window.startMinimized();
@@ -176,29 +193,33 @@ public final class App extends Application {
         window.setEngineFactory(p -> Startup.createEngine(p, settings, configDir));
         // After the first frame (PERF-15): re-adding every torrent and rebuilding the content index
         // is work the window's first paint should not wait behind.
-        window.afterFirstFrame(() -> window.startEngine(Startup.profile(configDir, settings)));
+        window.afterFirstFrame(() -> window.startEngine(window.chosenProfile()));
 
         if (DevCapture.requested()) DevCapture.schedule(stage, window);
     }
 
     @Override
     public void stop() {
-        if (window != null) {
-            window.rememberWindow();
-            window.stopPolling();
-            window.stopEngine();
+        MainWindow quitting = window;
+        if (quitting != null) {
+            quitting.rememberWindow();
+            quitting.stopPolling();
+            quitting.disposeTray();
+            quitting.disposeBadge();
         }
-        if (window != null) {
-            window.disposeTray();
-            window.disposeBadge();
-        }
+        // The waits on a thread of their own, never the FX thread's (PERF-01): the engine's last
+        // resume data, the settings, the stores and the keychain written, then the exit.
         Settings saved = settings;
-        if (saved != null) saved.flush();
-        com.torrenta.secrets.Secrets.flush();
-        if (instance != null) instance.close();
-        // Both tray backends leave non-daemon threads behind (the AWT event thread, D-Bus workers),
-        // so a quit JVM would otherwise stay alive with no window. The engine has stopped and
-        // written its last resume data by here; nothing else needs an orderly end.
-        System.exit(0);
+        SingleInstance held = instance;
+        Thread.ofPlatform().name("quit").start(() -> {
+            if (quitting != null) quitting.stopEngine();
+            if (saved != null) saved.flush();
+            com.torrenta.store.StoreWrites.flush();
+            com.torrenta.secrets.Secrets.flush();
+            if (held != null) held.close();
+            // Both tray backends leave non-daemon threads behind (the AWT event thread, D-Bus
+            // workers), so a quit JVM would otherwise stay alive with no window.
+            System.exit(0);
+        });
     }
 }

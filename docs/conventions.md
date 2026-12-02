@@ -47,6 +47,14 @@ How code is written here, carried from Termina and Editora.
   directly, so a zoom can swap it; a size set in code that should grow with the text is bound with
   `UiZoom.bind(property, px)`, not set as plain pixels.
 
+- **The FX thread never waits for a disk, a network or another thread** (PERF-01): file work in a
+  handler goes through `OffFx.run(name, work)` and its answer through `OffFx.back(then)` (the window
+  tests set `OffFx.inline`, so their presses read their outcome at once); a store's file is written
+  by `store.StoreWrites.later` on the `store-write` thread (`flush()` before reading it back: the
+  quit, the headless hook, an export, a store test); a folder picker opens through `FolderChooser.pick`,
+  a dialog's free space through a `DiskProbe`. The window's stores are read in `App.main`
+  (`ui.Stores.load`) while the toolkit starts, and `start()` waits for them once.
+
 ## Null annotations (JSpecify, checked by NullAway; Editora's)
 
 - **Every package is `@NullMarked`** in its `package-info.java`, and NullAway (an Error Prone plugin,

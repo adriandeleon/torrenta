@@ -1,6 +1,5 @@
 package com.torrenta.ui;
 
-import java.io.File;
 import java.nio.file.Path;
 import java.util.Optional;
 
@@ -19,7 +18,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -196,27 +194,28 @@ final class LinkDialog {
     }
 
     private void browse() {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(tr("dialog.link.chooser"));
-        File current = new File(folder.getText().trim());
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        if (current != null) chooser.setInitialDirectory(current);
-        File chosen = chooser.showDialog(stage);
-        if (chosen != null) folder.setText(chosen.getAbsolutePath());
+        FolderChooser.pick(
+                stage, tr("dialog.link.chooser"), folder.getText(), chosen -> folder.setText(chosen.getAbsolutePath()));
     }
 
     /** The volume the folder is on; the file's size is not known before the server answers. */
     private void updateFreeSpace() {
         String text = folder.getText().trim();
-        Optional<FreeSpace.Disk> disk;
+        Path dir;
         try {
-            disk = text.isEmpty() ? Optional.empty() : FreeSpace.disk(Path.of(text));
+            dir = text.isEmpty() ? null : Path.of(text);
         } catch (RuntimeException e) {
-            disk = Optional.empty();
+            dir = null;
         }
-        freeSpace.setText(disk.map(d -> FreeSpace.sentence(d, -1))
-                .orElse(text.isEmpty() ? "" : tr("dialog.add.freeSpaceUnknown")));
+        // The disk is read off the FX thread, the latest answer drawn (PERF-01).
+        disks.probe(
+                dir,
+                Optional.empty(),
+                disk -> freeSpace.setText(disk.map(d -> FreeSpace.sentence(d, -1))
+                        .orElse(text.isEmpty() ? "" : tr("dialog.add.freeSpaceUnknown"))));
     }
+
+    private final DiskProbe<Optional<FreeSpace.Disk>> disks = new DiskProbe<>(FreeSpace::disk);
 
     /** The label column never shrinks, as in the Set Location dialog. */
     private static Label muted(String text) {

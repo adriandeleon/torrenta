@@ -37,6 +37,7 @@ class ProfileStoreTest {
         assertTrue(store.byId("k7x").isEmpty());
 
         store.set(List.of(EngineProfile.LOCAL, BOX));
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertTrue(Files.isRegularFile(dir.resolve(ProfileStore.FILE)));
         String text = Files.readString(dir.resolve(ProfileStore.FILE));
         assertTrue(text.contains("\"id\":\"k7x\""), text);
@@ -54,6 +55,7 @@ class ProfileStoreTest {
     void theFileIsOwnerOnlyWhereTheFileSystemHasModes(@TempDir Path dir) throws Exception {
         ProfileStore store = new ProfileStore(dir);
         store.set(List.of(BOX));
+        StoreWrites.flush(); // the file is written on the store-write thread
         if (!FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) return;
         Set<PosixFilePermission> modes = Files.getPosixFilePermissions(dir.resolve(ProfileStore.FILE));
         assertEquals(Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), modes, "600");
@@ -149,6 +151,7 @@ class ProfileStoreTest {
         again.load();
         assertEquals("s3cret", again.entries().get(0).password(), "read back from the vault");
         again.set(List.of());
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(
                 "",
                 com.torrenta.secrets.Secrets.of(dir).get(com.torrenta.secrets.Secrets.profile("k7x")),

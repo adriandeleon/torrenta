@@ -134,7 +134,8 @@ public final class ProfileStore {
             entries.add(p);
             kept.add(p.id());
         }
-        write(file(), ConfigSchema.wrapList(SCHEMA_VERSION, format(entries)));
+        List<EngineProfile> copy = List.copyOf(entries);
+        StoreWrites.later(file(), () -> ConfigSchema.wrapList(SCHEMA_VERSION, format(copy)), ProfileStore::write);
         for (EngineProfile p : entries) secrets.put(Secrets.profile(p.id()), p.password());
         for (String gone : known) if (!kept.contains(gone)) secrets.put(Secrets.profile(gone), "");
         known.clear();

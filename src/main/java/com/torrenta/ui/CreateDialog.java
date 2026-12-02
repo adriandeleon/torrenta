@@ -35,7 +35,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -409,13 +408,17 @@ final class CreateDialog {
         fileCount = -1;
         sizes = List.of();
         updateSummary();
-        if (!CreateText.problem(text).isEmpty()) {
-            fileCount = 0;
-            updateSummary();
-            return;
-        }
-        Path path = Path.of(text);
-        Thread.ofVirtual().name("create-size").start(() -> {
+        // Whether it exists, then its size, both read on a virtual thread (PERF-01).
+        OffFx.run("create-size", () -> {
+            if (!CreateText.problem(text).isEmpty()) {
+                OffFx.back(() -> {
+                    if (generation != sizeGeneration) return;
+                    fileCount = 0;
+                    updateSummary();
+                });
+                return;
+            }
+            Path path = Path.of(text);
             List<Long> found = new ArrayList<>();
             try (Stream<Path> walk = Files.walk(path)) {
                 walk.filter(Files::isRegularFile).forEach(p -> {
@@ -429,7 +432,7 @@ final class CreateDialog {
                 // the same
             }
             List<Long> result = List.copyOf(found);
-            Platform.runLater(() -> {
+            OffFx.back(() -> {
                 if (generation != sizeGeneration) return;
                 sizes = result;
                 fileCount = result.size();
@@ -484,33 +487,28 @@ final class CreateDialog {
     }
 
     private void chooseFile() {
-        FileChooser chooser = new FileChooser();
-        chooser.setTitle(tr("dialog.create.fileChooser"));
-        startIn(chooser);
-        File chosen = chooser.showOpenDialog(stage);
-        if (chosen != null) setSource(chosen.toPath());
+        // Where it opens is found on a virtual thread (PERF-01), the chooser shown back on this one.
+        String typed = startText();
+        OffFx.run("create-chooser", () -> {
+            File start = FolderChooser.nearest(typed);
+            OffFx.back(() -> {
+                FileChooser chooser = new FileChooser();
+                chooser.setTitle(tr("dialog.create.fileChooser"));
+                if (start != null) chooser.setInitialDirectory(start);
+                File chosen = chooser.showOpenDialog(stage);
+                if (chosen != null) setSource(chosen.toPath());
+            });
+        });
     }
 
     private void chooseFolder() {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(tr("dialog.create.folderChooser"));
-        File current = currentFolder();
-        if (current != null) chooser.setInitialDirectory(current);
-        File chosen = chooser.showDialog(stage);
-        if (chosen != null) setSource(chosen.toPath());
+        FolderChooser.pick(stage, tr("dialog.create.folderChooser"), startText(), chosen -> setSource(chosen.toPath()));
     }
 
-    private void startIn(FileChooser chooser) {
-        File current = currentFolder();
-        if (current != null) chooser.setInitialDirectory(current);
-    }
-
-    /** The nearest folder of what is typed, else the download folder. */
-    private File currentFolder() {
+    /** What a chooser starts from: what is typed, else the download folder. */
+    private String startText() {
         String text = source.getText().trim();
-        File current = text.isEmpty() ? settings.downloadDir().toFile() : new File(text);
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        return current;
+        return text.isEmpty() ? settings.downloadDir().toString() : text;
     }
 
     private void onDragOver(DragEvent e) {
@@ -548,8 +546,20 @@ final class CreateDialog {
 
     private void create() {
         if (hashing.get()) return;
-        String why = CreateText.problem(source.getText());
-        if (!why.isEmpty()) {
+        // The source and the folder Save As starts in, looked at on a virtual thread (PERF-01).
+        String text = source.getText();
+        String remembered = settings.createLastDir();
+        OffFx.run("create-check", () -> {
+            String why = CreateText.problem(text);
+            Path start = why.isEmpty() ? CreateText.saveDir(remembered, Path.of(text.trim())) : null;
+            OffFx.back(() -> create(why, start));
+        });
+    }
+
+    /** Create, its source checked: the problem said, or Save As from {@code start}. */
+    private void create(String why, @Nullable Path start) {
+        if (hashing.get()) return;
+        if (!why.isEmpty() || start == null) {
             problem.setText(why);
             return;
         }
@@ -565,8 +575,7 @@ final class CreateDialog {
         chooser.setTitle(tr("dialog.create.saveAs"));
         chooser.getExtensionFilters()
                 .add(new FileChooser.ExtensionFilter(tr("dialog.create.torrentFiles"), "*.torrent"));
-        chooser.setInitialDirectory(
-                CreateText.saveDir(settings.createLastDir(), path).toFile());
+        chooser.setInitialDirectory(start.toFile());
         chooser.setInitialFileName(CreateText.fileName(path));
         File chosen = chooser.showSaveDialog(stage);
         if (chosen == null) return;

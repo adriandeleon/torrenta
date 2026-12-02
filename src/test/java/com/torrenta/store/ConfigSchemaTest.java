@@ -62,6 +62,7 @@ class ConfigSchemaTest {
         labels.load();
         assertEquals(List.of("4k", "hd"), labels.tags());
         labels.addTags(List.of("new"));
+        StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(
                 LabelStore.SCHEMA_VERSION,
                 ConfigSchema.unwrapList(Files.readString(dir.resolve(LabelStore.TAGS_FILE)))

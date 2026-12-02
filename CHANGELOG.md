@@ -79,6 +79,11 @@ anything user-visible.
 
 ### Changed
 
+- **Nothing waits for the disk on the window's thread.** The settings and the lists are read before the
+  window is built, while the toolkit starts; categories, tags, watch folders, search providers and
+  engine profiles are saved on a thread of their own (a save that fails is said on the status bar);
+  the free space under a folder being typed, the folder pickers, the exports, the definitions'
+  reload and the log file are all off the window's thread, and so is the quit's last flush.
 - **The menu bar is in the title bar by default** on Windows and Linux, as in every adl app; Settings →
   General → "Merge the menu bar into the title bar" turned off brings back the system title bar, after
   a restart. Menus read in Inter at one size, whatever they were opened from.

@@ -130,8 +130,7 @@ public final class UiZoom {
 
     /** The URL of one of the app's stylesheets ({@code app.css}) at the zoom in effect. */
     public static String sheet(String name) {
-        String bundled = Objects.requireNonNull(UiZoom.class.getResource(STYLES + name), name)
-                .toExternalForm();
+        String bundled = bundledUrl(name);
         String url = percent == Settings.DEFAULT_UI_ZOOM ? bundled : scaled(bundled);
         NAME_OF.putIfAbsent(url, name);
         NAME_OF.putIfAbsent(bundled, name);
@@ -144,8 +143,41 @@ public final class UiZoom {
     }
 
     private static String scaled(String url) {
-        int at = percent;
+        return scaledAt(url, percent);
+    }
+
+    private static String scaledAt(String url, int at) {
         return SCALED.computeIfAbsent(url + "@" + at, k -> dataUrl(scale(text(url), at)));
+    }
+
+    private static String bundledUrl(String name) {
+        return Objects.requireNonNull(UiZoom.class.getResource(STYLES + name), name)
+                .toExternalForm();
+    }
+
+    /**
+     * Reads and scales every sheet at {@code value} ahead of {@link #apply}, every theme's too, so a
+     * change of the zoom or the theme on the FX thread only swaps URLs (PERF-01). Any thread.
+     */
+    static void prepare(int value) {
+        int at = Settings.clampUiZoom(value);
+        if (at == Settings.DEFAULT_UI_ZOOM) return;
+        for (String name : SHEETS) scaledAt(bundledUrl(name), at);
+        for (Theme theme : Theme.values()) scaledAt(theme.stylesheet(), at);
+    }
+
+    /**
+     * Applies {@code value} once its sheets are read and scaled, on a virtual thread, back on the FX
+     * thread, unless {@code still} says by then that another zoom was asked for (PERF-01). The zoom
+     * commands and the Settings row come here; {@code App.start} applies the saved one directly.
+     */
+    public static void applySoon(int value, java.util.function.IntPredicate still) {
+        OffFx.run("ui-zoom", () -> {
+            prepare(value);
+            OffFx.back(() -> {
+                if (still.test(value)) apply(value);
+            });
+        });
     }
 
     private static String text(String url) {

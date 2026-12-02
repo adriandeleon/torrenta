@@ -205,12 +205,19 @@ final class ReportProblemWindow {
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(tr("report.textFiles"), "*.txt"));
         File target = chooser.showSaveDialog(stage);
         if (target == null) return;
-        try {
-            writeAtomically(target.toPath(), text.getText());
-            status.setText(tr("report.saved", target.toPath()));
-        } catch (IOException e) {
-            status.setText(tr("report.saveFailed", String.valueOf(e.getMessage())));
-        }
+        String content = text.getText();
+        // Written on a virtual thread (PERF-01); the status line says how it went.
+        OffFx.run("report-save", () -> {
+            String said;
+            try {
+                writeAtomically(target.toPath(), content);
+                said = tr("report.saved", target.toPath());
+            } catch (IOException e) {
+                said = tr("report.saveFailed", String.valueOf(e.getMessage()));
+            }
+            String line = said;
+            OffFx.back(() -> status.setText(line));
+        });
     }
 
     /** Through a temporary file beside it, so a failed write never leaves half a report under the name. */

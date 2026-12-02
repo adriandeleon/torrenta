@@ -1,6 +1,5 @@
 package com.torrenta.ui;
 
-import java.io.File;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,7 +17,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -211,13 +209,7 @@ final class WatchFolderDialog {
     }
 
     private void browse(String title, TextField field) {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(title);
-        File current = new File(field.getText().trim());
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        if (current != null) chooser.setInitialDirectory(current);
-        File chosen = chooser.showDialog(stage);
-        if (chosen != null) field.setText(chosen.getAbsolutePath());
+        FolderChooser.pick(stage, title, field.getText(), chosen -> field.setText(chosen.getAbsolutePath()));
     }
 
     private static Label hint(String text) {

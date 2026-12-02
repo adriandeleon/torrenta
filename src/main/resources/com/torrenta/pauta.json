@@ -113,14 +113,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PERF-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-01",
-      "kind": "pending",
-      "reason": "A little work still runs on the interface thread at start-up.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PERF-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/performance/#perf-04",

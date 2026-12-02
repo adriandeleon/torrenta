@@ -47,6 +47,13 @@ holds bytes by info-hash and never looks inside; `LibtorrentEngine` decides that
 resume data (with the info dict), writes them on add, on metadata, on finish, every two minutes (in slices) if
 modified, and on stop, and re-adds them on start without writing them again. Removing a torrent deletes its blob.
 
+**Nothing on the FX thread waits for a disk either** (PERF-01): `App.main` reads the settings and starts
+`ui.Stores.load` (profiles, labels, watch folders, search providers, definitions with the examples
+copied in, feeds) on a `config-read` thread and opens the session log, all before `launch`;
+`start()` takes the settings and waits once for the stores. The stores' writes are `StoreWrites`'s,
+the handlers' file work `OffFx`'s, and `stop()` does the waits (the engine's resume data, the
+settings, the stores, the keychain) on a `quit` thread that ends in `System.exit`.
+
 **Nothing on the FX thread calls the engine.** `App` starts it on a worker after the window is
 shown; `session.Session` polls it once a second on its own thread (`engine-poll`) and hands each
 poll to its listeners there, `MainWindow.polled` among them, which hands the FX thread an

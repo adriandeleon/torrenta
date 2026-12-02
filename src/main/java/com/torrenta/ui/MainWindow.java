@@ -507,6 +507,11 @@ public final class MainWindow {
      *     host services, which only the {@code Application} can hand out
      */
     public MainWindow(Stage stage, Settings settings, Path configDir, Consumer<String> opener) {
+        this(stage, settings, configDir, opener, Stores.load(configDir));
+    }
+
+    /** With the stores read already, off the FX thread (PERF-01): {@code App.start}'s. */
+    public MainWindow(Stage stage, Settings settings, Path configDir, Consumer<String> opener, Stores stores) {
         this.stage = stage;
         this.settings = settings;
         this.opener = opener;
@@ -516,19 +521,15 @@ public final class MainWindow {
         for (Engine.Capability c : Engine.Capability.values()) {
             capabilityOn.put(c, new javafx.beans.property.SimpleBooleanProperty(true));
         }
-        this.profiles = new ProfileStore(configDir);
-        profiles.load();
-        this.labels = new LabelStore(configDir);
-        labels.load();
-        this.watchStore = new WatchFolderStore(configDir);
-        watchStore.load();
-        this.searchStore = new SearchProviderStore(configDir);
-        searchStore.load();
-        this.definitionStore = new DefinitionStore(configDir);
-        installExampleDefinitions();
-        definitionStore.load();
-        this.rssStore = new RssStore(configDir);
-        rssStore.load();
+        this.profiles = stores.profiles();
+        this.labels = stores.labels();
+        this.watchStore = stores.watchFolders();
+        this.searchStore = stores.searchProviders();
+        this.definitionStore = stores.definitions();
+        this.rssStore = stores.rss();
+        // A store's file written off the FX thread that failed is said here, as an error (PERF-01).
+        com.torrenta.store.StoreWrites.setOnFailure(
+                why -> Platform.runLater(() -> setStatus(tr("status.storeWriteFailed", why), EngineEvent.Level.ERROR)));
         this.session =
                 new Session(settings, configDir, labels, watchStore, rssStore, Platform::runLater, new SessionHost());
         session.addListener(this::polled);
@@ -2009,7 +2010,7 @@ public final class MainWindow {
             importConfigurationFrom(Path.of(action.substring("config-import:".length())));
         } else if (action.startsWith("export-to:")) {
             // The selection exported into a folder, as Export does past its (native) chooser.
-            export(exportTargets(selectedTorrents(), Path.of(action.substring("export-to:".length()))));
+            exportInto(selectedTorrents(), Path.of(action.substring("export-to:".length())));
         } else if (action.equals("select-first")) {
             table.getSelectionModel().clearAndSelect(0);
         } else if (action.startsWith("select-rows:")) {
@@ -2821,8 +2822,10 @@ public final class MainWindow {
 
     /** Writes the zip on a virtual thread, the settings saved first, and says how it went. */
     void exportConfigurationTo(Path zip) {
-        settings.flush();
         Thread.ofVirtual().name("config-export").start(() -> {
+            // What is still queued lands first, off the FX thread (PERF-01).
+            settings.flush();
+            com.torrenta.store.StoreWrites.flush();
             try {
                 int files = com.torrenta.store.ConfigArchive.export(configDir, zip);
                 Platform.runLater(() -> setStatus(tr("status.configExported", files, zip)));
@@ -2859,9 +2862,20 @@ public final class MainWindow {
     private void importFromClient() {
         if (engine == null || (importDialog != null && importDialog.isShowing())) return;
         Path home = Path.of(System.getProperty("user.home"));
-        List<Path> found = importFolderForCapture != null
-                ? List.of()
-                : ImportText.found(com.torrenta.Os.name(), home, System.getenv());
+        if (importFolderForCapture != null) {
+            importFrom(home, List.of());
+            return;
+        }
+        // The other clients' folders looked for on a virtual thread (PERF-01), the dialog opened after.
+        OffFx.run("import-find", () -> {
+            List<Path> found = ImportText.found(com.torrenta.Os.name(), home, System.getenv());
+            OffFx.back(() -> importFrom(home, found));
+        });
+    }
+
+    /** The Import dialog over the folders {@code found}, then the import of what was ticked. */
+    private void importFrom(Path home, List<Path> found) {
+        if (engine == null || (importDialog != null && importDialog.isShowing())) return;
         ImportDialog dialog = new ImportDialog(stage, found, folder -> loadImport(folder, home));
         if (importFolderForCapture != null) {
             dialog.showFolder(importFolderForCapture);
@@ -2881,7 +2895,7 @@ public final class MainWindow {
             try {
                 session.importTorrents(chosen.get());
             } catch (EngineException ex) {
-                Platform.runLater(() -> setStatus(ex.getMessage(), EngineEvent.Level.ERROR));
+                OffFx.back(() -> setStatus(ex.getMessage(), EngineEvent.Level.ERROR));
             }
         });
     }
@@ -4792,9 +4806,18 @@ public final class MainWindow {
             chooser.setTitle(tr("window.export.folderTitle", selected.size()));
             java.io.File dir = chooser.showDialog(stage);
             if (dir == null) return;
-            targets.putAll(exportTargets(selected, dir.toPath()));
+            exportInto(selected, dir.toPath());
+            return;
         }
         export(targets);
+    }
+
+    /** Into {@code dir}, its listing read on a virtual thread (PERF-01), then the export as usual. */
+    private void exportInto(List<Torrent> torrents, Path dir) {
+        OffFx.run("export-names", () -> {
+            Map<Torrent, Path> targets = exportTargets(torrents, dir);
+            OffFx.back(() -> export(targets));
+        });
     }
 
     /** Each torrent's file in {@code dir}: its own name, made unique against what is there. */
@@ -5067,9 +5090,10 @@ public final class MainWindow {
                 new Command("tool.detail", Chords.of("tool.detail"), always, this::toggleDetail),
                 new Command("view.detailSide", null, always, this::switchDetailSide),
                 new Command("view.toggleSimple", null, always, this::toggleSimple),
-                new Command("view.zoomIn", Chords.of("view.zoomIn"), always, () -> zoomTo(UiZoom.in(UiZoom.percent()))),
                 new Command(
-                        "view.zoomOut", Chords.of("view.zoomOut"), always, () -> zoomTo(UiZoom.out(UiZoom.percent()))),
+                        "view.zoomIn", Chords.of("view.zoomIn"), always, () -> zoomTo(UiZoom.in(settings.uiZoom()))),
+                new Command(
+                        "view.zoomOut", Chords.of("view.zoomOut"), always, () -> zoomTo(UiZoom.out(settings.uiZoom()))),
                 new Command(
                         "view.zoomReset",
                         Chords.of("view.zoomReset"),
@@ -5208,9 +5232,10 @@ public final class MainWindow {
     private void zoomTo(int percent) {
         settings.setUiZoom(percent);
         settings.saveLater();
-        UiZoom.apply(percent);
+        // The sheets scaled off the FX thread, then swapped in, unless another zoom came first.
+        UiZoom.applySoon(percent, p -> p == settings.uiZoom());
         ifSettingsBuilt(SettingsWindow::reloadFromSettings);
-        setStatus(tr("status.zoom", UiZoom.percent()));
+        setStatus(tr("status.zoom", settings.uiZoom()));
     }
 
     /** A menu's command: titled from the catalogue ("Peers: Ban Peer"), with no chord until one is given. */
@@ -5277,6 +5302,11 @@ public final class MainWindow {
             if (id == null || !command(id).label().equals(item.getText())) out.add(path);
         }
         return out;
+    }
+
+    /** The engine profile the settings name, from the store read before the window (PERF-01). */
+    public com.torrenta.engine.EngineProfile chosenProfile() {
+        return profiles.byId(settings.engineProfile()).orElse(com.torrenta.engine.EngineProfile.LOCAL);
     }
 
     /** Whether the status bar shows: the test's (WIN-01). */
@@ -6125,18 +6155,6 @@ public final class MainWindow {
         viewStrip.select(wanted);
     }
 
-    /**
-     * The shipped definition files into the folder, the ones not there yet; a failure is a log
-     * line, not a failed start.
-     */
-    private void installExampleDefinitions() {
-        try {
-            definitionStore.installExamples();
-        } catch (IOException e) {
-            LOG.log(Level.WARNING, "Could not copy the example search definitions into " + definitionStore.dir(), e);
-        }
-    }
-
     /** FX thread: every definition file that did not load, said once in the log. */
     private void reportDefinitionProblems() {
         for (DefinitionStore.Entry entry : definitionStore.problems()) {
@@ -6158,11 +6176,15 @@ public final class MainWindow {
 
     /** The folder is re-read when Search opens, so a definition dropped in is a chip at once. */
     private void refreshSearchDefinitions() {
-        if (definitionStore.refresh()) {
-            reportDefinitionProblems();
-            searchPane.reloadProviders();
-            if (sync != null) sync.markDirty();
-        }
+        // The folder listed and the changed files read on a virtual thread (PERF-01).
+        OffFx.run("definitions-refresh", () -> {
+            if (!definitionStore.refresh()) return;
+            OffFx.back(() -> {
+                reportDefinitionProblems();
+                searchPane.reloadProviders();
+                if (sync != null) sync.markDirty();
+            });
+        });
     }
 
     /** Escape in the query or the articles, the strip, the menu: the transfers back, as they were. */
@@ -7100,16 +7122,15 @@ public final class MainWindow {
 
     /** The welcome footer's "change": the download folder, chosen and saved; the engine reads it live. */
     private void changeDownloadFolder() {
-        javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
-        chooser.setTitle(tr("settings.general.downloadDir"));
-        java.io.File current = settings.downloadDir().toFile();
-        while (current != null && !current.isDirectory()) current = current.getParentFile();
-        if (current != null) chooser.setInitialDirectory(current);
-        java.io.File chosen = chooser.showDialog(stage);
-        if (chosen == null) return;
-        settings.downloadDir(chosen.toPath());
-        settings.saveLater();
-        showDownloadFolder(welcome);
+        FolderChooser.pick(
+                stage,
+                tr("settings.general.downloadDir"),
+                settings.downloadDir().toString(),
+                chosen -> {
+                    settings.downloadDir(chosen.toPath());
+                    settings.saveLater();
+                    showDownloadFolder(welcome);
+                });
     }
 
     private HBox buildStatusBar() {

@@ -115,7 +115,8 @@ public final class SearchProviderStore {
     public synchronized void set(List<TorznabEndpoint> list) throws IOException {
         entries.clear();
         entries.addAll(list);
-        write(dir.resolve(FILE), ConfigSchema.wrapList(SCHEMA_VERSION, format(entries)));
+        List<TorznabEndpoint> copy = List.copyOf(entries);
+        StoreWrites.later(dir.resolve(FILE), () -> ConfigSchema.wrapList(SCHEMA_VERSION, format(copy)));
         Secrets secrets = Secrets.of(dir);
         java.util.Set<String> kept = new java.util.HashSet<>();
         for (TorznabEndpoint e : entries) {
