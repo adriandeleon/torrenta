@@ -55,11 +55,7 @@ public final class PautaWindow {
         if (owner != null) dialog.initOwner(owner);
         dialog.setTitle(tr("dialog.pauta.title"));
         dialog.getDialogPane().getStyleClass().addAll("about-dialog", "pauta-dialog");
-        dialog.getDialogPane()
-                .getStylesheets()
-                .add(PautaWindow.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        dialog.getDialogPane().getStylesheets().add(UiZoom.sheet("app.css"));
         DialogPanes.styled(dialog.getDialogPane());
 
         Label edition = new Label(tr("pauta.edition", AppInfo.PAUTA_EDITION));

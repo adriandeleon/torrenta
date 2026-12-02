@@ -97,7 +97,7 @@ final class CommandPalette {
         results.setPlaceholder(new Label(tr("palette.noMatch")));
         results.setCellFactory(view -> new CommandCell());
         // A whole number of rows: a fixed height cut the last row in half.
-        results.setFixedCellSize(ROW_HEIGHT);
+        UiZoom.bind(results.fixedCellSizeProperty(), ROW_HEIGHT);
         results.setPrefHeight(listHeight(0));
         results.insetsProperty()
                 .addListener((o, was, in) -> results.setPrefHeight(listHeight(in.getTop() + in.getBottom())));
@@ -110,8 +110,10 @@ final class CommandPalette {
 
         card.getStyleClass().add("command-palette");
         card.getChildren().addAll(inputRow, results, description, hint);
-        card.setPrefWidth(620);
-        card.setMaxSize(620, Region.USE_PREF_SIZE); // hug the content; never stretch to fill the overlay
+        UiZoom.bind(card.prefWidthProperty(), 620);
+        // Hug the content; never stretch to fill the overlay.
+        UiZoom.bind(card.maxWidthProperty(), 620);
+        card.setMaxHeight(Region.USE_PREF_SIZE);
         StackPane.setAlignment(card, Pos.TOP_CENTER);
         // On the card, so it runs before the ListView's own handling of Up/Down and before the
         // TextField swallows anything. Enter and Escape would otherwise never reach us.
@@ -128,7 +130,7 @@ final class CommandPalette {
     /** The list height for {@link #VISIBLE_ROWS} rows, or fewer when there are fewer, inside {@code insets}. */
     double listHeight(double insets) {
         int rows = Math.min(VISIBLE_ROWS, Math.max(1, results.getItems().size()));
-        return rows * ROW_HEIGHT + insets;
+        return rows * ROW_HEIGHT * UiZoom.factor().get() + insets;
     }
 
     /** The visible result labels, so a capture run can assert on the ranking rather than a picture. */

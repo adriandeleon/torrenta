@@ -94,6 +94,10 @@ final class Chords {
         t.put("tool.sidebar", shiftChord(KeyCode.B));
         t.put("view.focusSidebar", chord(KeyCode.B));
         t.put("tool.detail", chord(KeyCode.I));
+        // The interface zoom (WIN-12): Torrenta has no content of its own to zoom, so the keys are its.
+        t.put("view.zoomIn", chord(KeyCode.EQUALS));
+        t.put("view.zoomOut", chord(KeyCode.MINUS));
+        t.put("view.zoomReset", chord(KeyCode.DIGIT0));
         listUnder(t, "view");
         return Collections.unmodifiableMap(t);
     }

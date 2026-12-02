@@ -168,10 +168,7 @@ final class ImportDialog {
         VBox content = new VBox(12, top, table, notes, buttons);
         content.setPadding(new Insets(14));
         Scene scene = new Scene(content, 840, 480);
-        scene.getStylesheets()
-                .add(ImportDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) cancel();

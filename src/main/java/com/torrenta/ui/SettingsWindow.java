@@ -168,6 +168,7 @@ final class SettingsWindow {
                 Settings.UI_STATE_COLORS,
                 Settings.UI_SIMPLE,
                 Settings.UI_DENSITY,
+                Settings.UI_ZOOM,
                 Settings.UI_SIDEBAR,
                 Settings.UI_SIDEBAR_SIDE,
                 Settings.DETAIL_VISIBLE,
@@ -546,6 +547,9 @@ final class SettingsWindow {
     private CheckBox stateColors;
     private CheckBox simple;
     private ChoiceBox<Density> density;
+    /** The interface zoom, in percent (WIN-12). */
+    private ChoiceBox<Integer> zoom;
+
     private ChoiceBox<SidebarPlace> sidebarPlace;
     private ChoiceBox<DetailPlace> detailPlace;
     private CheckBox extendedWindow;
@@ -1512,14 +1516,8 @@ final class SettingsWindow {
         javafx.geometry.Rectangle2D visible = javafx.stage.Screen.getPrimary().getVisualBounds();
         Scene scene =
                 new Scene(root, Math.min(900, visible.getWidth() * 0.9), Math.min(640, visible.getHeight() * 0.9));
-        scene.getStylesheets()
-                .add(SettingsWindow.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
-        scene.getStylesheets()
-                .add(SettingsWindow.class
-                        .getResource("/com/torrenta/styles/settings.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
+        scene.getStylesheets().add(UiZoom.sheet("settings.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() != KeyCode.ESCAPE) return;
@@ -2384,6 +2382,33 @@ final class SettingsWindow {
                 tr("settings.general.density.desc"),
                 density,
                 tr("settings.general.density.keywords"));
+        zoom = new ChoiceBox<>();
+        for (int p = Settings.MIN_UI_ZOOM; p <= Settings.MAX_UI_ZOOM; p += UiZoom.STEP)
+            zoom.getItems().add(p);
+        zoom.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(@Nullable Integer percent) {
+                return percent == null ? "" : tr("settings.general.zoom.percent", percent);
+            }
+
+            @Override
+            public Integer fromString(String text) {
+                throw new UnsupportedOperationException();
+            }
+        });
+        zoom.valueProperty().addListener((o, was, now) -> {
+            if (loading || now == null) return;
+            settings.setUiZoom(now);
+            settings.saveLater();
+            UiZoom.apply(now);
+        });
+        row(
+                Category.GENERAL,
+                appearance,
+                tr("settings.general.zoom"),
+                tr("settings.general.zoom.desc"),
+                zoom,
+                tr("settings.general.zoom.keywords"));
         // Each a pair of keys: whether it shows and where, so hiding keeps the side.
         sidebarPlace = new ChoiceBox<>();
         sidebarPlace.getItems().addAll(SidebarPlace.values());
@@ -4921,6 +4946,8 @@ final class SettingsWindow {
             stateColors.setSelected(settings.stateColors());
             simple.setSelected(settings.simple());
             density.setValue(Density.byId(settings.density(), Density.DEFAULT));
+            if (!zoom.getItems().contains(settings.uiZoom())) zoom.getItems().add(settings.uiZoom());
+            zoom.setValue(settings.uiZoom());
             sidebarPlace.setValue(SidebarPlace.of(settings.sidebar(), settings.sidebarSide()));
             detailPlace.setValue(DetailPlace.of(settings.detailVisible(), settings.detailSide()));
             extendedWindow.setSelected(settings.extendedWindow());

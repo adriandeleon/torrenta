@@ -311,14 +311,8 @@ final class CreateDialog {
 
         // The publish row and its note take about a hundred pixels more, the buttons kept in view.
         Scene scene = new Scene(content, 760, publisher != null ? 740 : 640);
-        scene.getStylesheets()
-                .add(CreateDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
-        scene.getStylesheets()
-                .add(CreateDialog.class
-                        .getResource("/com/torrenta/styles/add-dialog.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
+        scene.getStylesheets().add(UiZoom.sheet("add-dialog.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) close();

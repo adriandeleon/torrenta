@@ -647,10 +647,7 @@ public final class MainWindow {
 
         WindowGeometry.Bounds opening = openingBounds();
         Scene scene = new Scene(host, opening.width(), opening.height());
-        scene.getStylesheets()
-                .add(MainWindow.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         // The scene accelerators (the filter's, the palette's, the logs', Ctrl+1/2/3 …) are put in
         // by applyKeybindings, once the scene is the stage's, and moved by it after every rebind.
@@ -5069,7 +5066,15 @@ public final class MainWindow {
                 new Command("view.sidebarSide", null, always, this::switchSidebarSide),
                 new Command("tool.detail", Chords.of("tool.detail"), always, this::toggleDetail),
                 new Command("view.detailSide", null, always, this::switchDetailSide),
-                new Command("view.toggleSimple", null, always, this::toggleSimple)));
+                new Command("view.toggleSimple", null, always, this::toggleSimple),
+                new Command("view.zoomIn", Chords.of("view.zoomIn"), always, () -> zoomTo(UiZoom.in(UiZoom.percent()))),
+                new Command(
+                        "view.zoomOut", Chords.of("view.zoomOut"), always, () -> zoomTo(UiZoom.out(UiZoom.percent()))),
+                new Command(
+                        "view.zoomReset",
+                        Chords.of("view.zoomReset"),
+                        always,
+                        () -> zoomTo(com.torrenta.store.Settings.DEFAULT_UI_ZOOM))));
         // One per density, the View menu's radio rows.
         for (Density d : Density.values()) {
             all.add(new Command("view.density." + d.id(), null, always, () -> chooseDensity(d)));
@@ -5197,6 +5202,15 @@ public final class MainWindow {
             RuleDialog d = sw.openRuleDialog();
             if (d != null) then.accept(d);
         });
+    }
+
+    /** The interface zoom at {@code percent} (WIN-12): every window at once, kept for the next start. */
+    private void zoomTo(int percent) {
+        settings.setUiZoom(percent);
+        settings.saveLater();
+        UiZoom.apply(percent);
+        ifSettingsBuilt(SettingsWindow::reloadFromSettings);
+        setStatus(tr("status.zoom", UiZoom.percent()));
     }
 
     /** A menu's command: titled from the catalogue ("Peers: Ban Peer"), with no chord until one is given. */
@@ -5664,6 +5678,10 @@ public final class MainWindow {
                         new SeparatorMenuItem(),
                         densityItems.get(Density.COMFORTABLE),
                         densityItems.get(Density.COMPACT),
+                        new SeparatorMenuItem(),
+                        menuItem("view.zoomIn"),
+                        menuItem("view.zoomOut"),
+                        menuItem("view.zoomReset"),
                         new SeparatorMenuItem(),
                         altSpeedItem,
                         new SeparatorMenuItem(),
@@ -6488,7 +6506,10 @@ public final class MainWindow {
     }
 
     private void styleForDensity(TableView<TorrentRow> t) {
-        t.setFixedCellSize(density.cellSize() > 0 ? density.cellSize() : Region.USE_COMPUTED_SIZE);
+        // A fixed row height at the interface zoom (WIN-12); compact rows size themselves.
+        t.fixedCellSizeProperty().unbind();
+        if (density.cellSize() > 0) UiZoom.bind(t.fixedCellSizeProperty(), density.cellSize());
+        else t.setFixedCellSize(Region.USE_COMPUTED_SIZE);
         t.getStyleClass().removeAll("comfortable", "compact");
         t.getStyleClass().add(density.id());
     }

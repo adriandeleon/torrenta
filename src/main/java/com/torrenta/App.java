@@ -144,6 +144,8 @@ public final class App extends Application {
 
         // Applied before any window is built, so the first frame is already themed, the window
         // chrome JavaFX draws included (every window is told the theme's light or dark as it opens).
+        // The interface zoom first: the theme's sheet is put on at its size (WIN-12).
+        com.torrenta.ui.UiZoom.apply(settings.uiZoom());
         Theme theme = Theme.forSetting(settings.theme());
         WindowColorScheme.install(theme.isDark());
         theme.apply();

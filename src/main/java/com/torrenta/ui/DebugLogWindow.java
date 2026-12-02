@@ -91,10 +91,7 @@ final class DebugLogWindow {
         root.setPadding(new Insets(12));
 
         Scene scene = new Scene(root, 820, 460);
-        scene.getStylesheets()
-                .add(DebugLogWindow.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) stage.hide();

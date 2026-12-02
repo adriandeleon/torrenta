@@ -43,6 +43,10 @@ How code is written here, carried from Termina and Editora.
   `.accelerator-text` are set in `ui-font.css` (Inter 14px, the chords 11px), never inherited from
   the node a menu opened from; `MenuFontTest` reads them off a real right-click menu.
 
+- **A stylesheet is loaded through `UiZoom.sheet("app.css")`** (WIN-12), never `getResource(…)`
+  directly, so a zoom can swap it; a size set in code that should grow with the text is bound with
+  `UiZoom.bind(property, px)`, not set as plain pixels.
+
 ## Null annotations (JSpecify, checked by NullAway; Editora's)
 
 - **Every package is `@NullMarked`** in its `package-info.java`, and NullAway (an Error Prone plugin,

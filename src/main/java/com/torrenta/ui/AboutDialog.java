@@ -130,11 +130,7 @@ public final class AboutDialog {
         alert.setHeaderText(null);
         alert.setGraphic(null);
         alert.getDialogPane().getStyleClass().add("about-dialog");
-        alert.getDialogPane()
-                .getStylesheets()
-                .add(AboutDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        alert.getDialogPane().getStylesheets().add(UiZoom.sheet("app.css"));
         DialogPanes.styled(alert.getDialogPane());
 
         Label name = new Label(AppInfo.NAME);

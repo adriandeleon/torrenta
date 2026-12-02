@@ -62,8 +62,18 @@ public enum Theme {
      * JavaFX draws the window chrome with ({@link WindowColorScheme}). The one way a theme is applied.
      */
     public void apply() {
-        Application.setUserAgentStylesheet(stylesheet());
+        current = this;
+        Application.setUserAgentStylesheet(UiZoom.userAgent(stylesheet()));
         WindowColorScheme.apply(dark);
+    }
+
+    /** The theme last applied, put on again at the new size when the interface zoom changes. */
+    private static @Nullable Theme current;
+
+    /** The theme in effect again, at the zoom in effect: {@link UiZoom#apply} calls it. */
+    static void reapply() {
+        Theme theme = current;
+        if (theme != null) Application.setUserAgentStylesheet(UiZoom.userAgent(theme.stylesheet()));
     }
 
     /** The user-agent stylesheet URL, as {@code Application.setUserAgentStylesheet} wants it. */

@@ -105,10 +105,7 @@ final class ReportProblemWindow {
         root.setPadding(new Insets(12));
 
         Scene scene = new Scene(root, 820, 620);
-        scene.getStylesheets()
-                .add(ReportProblemWindow.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) stage.hide();

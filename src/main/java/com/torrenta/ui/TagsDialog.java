@@ -94,7 +94,7 @@ final class TagsDialog {
         javafx.scene.control.ListView<String> scroll =
                 new javafx.scene.control.ListView<>(javafx.collections.FXCollections.observableArrayList(all));
         scroll.setCellFactory(v -> new TagCell());
-        scroll.setFixedCellSize(28);
+        UiZoom.bind(scroll.fixedCellSizeProperty(), 28);
         scroll.setPlaceholder(hint(tr("dialog.tags.noTags")));
         scroll.setPrefHeight(Math.min(260, 28 * Math.max(1, all.size()) + 16));
         scroll.getStyleClass().add("tags-list");
@@ -125,10 +125,7 @@ final class TagsDialog {
         VBox content = new VBox(12, muted(tr("dialog.common.tags")), scroll, newRow, buttons);
         content.setPadding(new Insets(14));
         Scene scene = new Scene(content, 420, 150 + scroll.getPrefHeight());
-        scene.getStylesheets()
-                .add(TagsDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) cancel();

@@ -151,10 +151,7 @@ final class WatchFolderDialog {
         content.setPadding(new Insets(14));
         // Tall enough for the hint to wrap: a VBox short of room gives a wrapping label one line.
         Scene scene = new Scene(content, 560, 370);
-        scene.getStylesheets()
-                .add(WatchFolderDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) cancel();
