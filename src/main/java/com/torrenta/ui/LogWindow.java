@@ -60,6 +60,7 @@ final class LogWindow {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label(tr("eventLog.empty")));
         table.getStyleClass().add("event-table");
+        Accessible.name(table, tr("command.eventLog"));
         TableColumn<EventLog.Line, String> time =
                 column(tr("eventLog.column.time"), 80, e -> TIME.format(e.at().atZone(ZoneId.systemDefault())));
         TableColumn<EventLog.Line, String> level = column(tr("eventLog.column.level"), 80, e -> levelLabel(e.level()));

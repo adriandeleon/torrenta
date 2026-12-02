@@ -150,6 +150,7 @@ final class Sidebar extends VBox {
         tree.setShowRoot(false);
         tree.setFocusTraversable(false);
         tree.getStyleClass().add("sidebar-tree");
+        Accessible.name(tree, tr("a11y.filters"));
         tree.setCellFactory(v -> new Cell());
         // A saved view's menu is its row's own: the Menu key opens the selected one's (MENU-09).
         ContextMenus.keyboardOpensTheSelectedRow(tree);
@@ -547,6 +548,7 @@ final class Sidebar extends VBox {
                 tail(count);
                 count.textProperty().bind(entry.count.asString());
             }
+            setAccessibleText(entry.title); // the row lays out its own nodes (ACC-01)
             setGraphic(box);
         }
     }

@@ -8,6 +8,9 @@ anything user-visible.
 
 ### Added
 
+- **Screen readers can name every control.** Every button, field, list and table in the windows and
+  dialogs now has a name a screen reader reads: the label beside it, or a name of its own; rows that
+  draw their own layout (the palette, the sidebar, the feeds, the logs) read as their text.
 - **Find in the Debug Log, filters over the logs.** Ctrl+F (Cmd+F on a Mac) in the Debug Log opens a
   find bar under the text: it searches as you type with a count, Enter and Shift+Enter step through
   the matches, Escape closes it. The Event Log window and a torrent's Log tab have a filter field

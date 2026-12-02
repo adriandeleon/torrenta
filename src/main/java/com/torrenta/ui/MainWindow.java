@@ -5173,6 +5173,33 @@ public final class MainWindow {
         }
     }
 
+    /** The commands the toolbar's buttons run, the palette's among them: the test's (TBAR-08). */
+    java.util.Set<String> toolbarCommandIds() {
+        java.util.Set<String> ids = new java.util.TreeSet<>(commandButtons.keySet());
+        ids.add("palette.show");
+        return ids;
+    }
+
+    /** The commands some row of the menu bar runs: the test's (TBAR-08). */
+    java.util.Set<String> menuBarCommandIds() {
+        java.util.Set<MenuItem> inBar = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.ArrayDeque<MenuItem> todo = new java.util.ArrayDeque<>();
+        for (Menu menu : menuBar.getMenus()) todo.addAll(menu.getItems());
+        while (!todo.isEmpty()) {
+            MenuItem item = todo.pop();
+            inBar.add(item);
+            if (item instanceof Menu sub) todo.addAll(sub.getItems());
+        }
+        java.util.Set<String> ids = new java.util.TreeSet<>();
+        commandItems.forEach((id, items) -> {
+            if (items.stream().anyMatch(inBar::contains)) ids.add(id);
+        });
+        chordItems.forEach((id, item) -> {
+            if (inBar.contains(item)) ids.add(id);
+        });
+        return ids;
+    }
+
     /** Every registered command's id, in the registry's order: the test's. */
     List<String> commandIds() {
         return commands.stream().map(Command::id).toList();
@@ -5192,8 +5219,11 @@ public final class MainWindow {
     private ToolBar buildToolbar() {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        paletteButton =
-                Icons.toolbarButton(Icons.palette(), paletteButtonName(), () -> palette.show(offeredCommands()));
+        // The palette's command, as every button here runs one (TBAR-08): the menu and the chord run it too.
+        paletteButton = Icons.toolbarButton(
+                Icons.palette(),
+                paletteButtonName(),
+                () -> command("palette.show").run().run());
         // Settings alone at the right end, as Editora keeps it, Simple mode's switch beside it in
         // either mode, so the way back is one click. Search and RSS have no buttons: the view strip
         // right under the toolbar already switches to them.
@@ -5443,7 +5473,7 @@ public final class MainWindow {
         paletteItem.setGraphic(menuIcon(Icons.palette()));
         paletteItem.setAccelerator(chord("palette.show"));
         chordItems.put("palette.show", paletteItem);
-        paletteItem.setOnAction(e -> palette.show(offeredCommands()));
+        paletteItem.setOnAction(e -> command("palette.show").run().run());
         CheckMenuItem toolbarItem = new CheckMenuItem(tr("menu.view.toolbar"));
         toolbarItem.setGraphic(menuIcon(Icons.toolbar()));
         toolbarItem.selectedProperty().bindBidirectional(toolbar.visibleProperty());
@@ -6084,6 +6114,7 @@ public final class MainWindow {
      */
     private HBox buildFilterBar() {
         filter.setPromptText(tr("window.filter.prompt"));
+        Accessible.name(filter, tr("window.filter.prompt"));
         // Not traversable: the scene hands initial focus to the first traversable node, and while
         // the table is hidden (no torrents yet) that would be this box, so every keystroke on a
         // fresh launch would land in the filter. Ctrl+K reaches it; Tab does not need to.
@@ -6257,6 +6288,7 @@ public final class MainWindow {
         // tick's one update change (TorrentRows) re-filters and re-sorts once, without a sort() call.
         SortedList<TorrentRow> sorted = new SortedList<>(filtered);
         TableView<TorrentRow> table = new TableView<>(sorted);
+        Accessible.name(table, tr("a11y.torrents"));
         // The rows' own comparator, not the table's: JavaFX's compares two rows by calling each
         // sort column's cell value factory (a binding, a RowView, a StatusLine per call), which
         // the tick's one re-sort ran O(n log n) times: measured 10-17 ms a tick sorted by Name at
@@ -6785,6 +6817,7 @@ public final class MainWindow {
             glyph.setText(item.state().glyph());
             lead.setText(item.lead());
             rest.setText(item.rest());
+            setAccessibleText(item.lead() + " " + item.rest());
             setGraphic(box);
         }
     }

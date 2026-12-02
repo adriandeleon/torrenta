@@ -146,6 +146,7 @@ final class SearchPane extends VBox {
         VBox.setVgrow(table, Priority.ALWAYS);
 
         query.setPromptText(tr("search.prompt"));
+        Accessible.name(query, tr("search.prompt"));
         query.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ENTER) {
                 runSearch();
@@ -207,6 +208,7 @@ final class SearchPane extends VBox {
         statusRow.setAlignment(Pos.CENTER_LEFT);
 
         filter.setPromptText(tr("search.filter.prompt"));
+        Accessible.name(filter, tr("search.filter.prompt"));
         filter.getStyleClass().add("search-filter");
         filter.textProperty().addListener((o, was, now) -> applyFilter());
         filter.setOnKeyPressed(e -> {
@@ -595,6 +597,7 @@ final class SearchPane extends VBox {
         t.setTableMenuButtonVisible(true);
         t.setPlaceholder(new Label(tr("search.placeholder.none")));
         t.getStyleClass().addAll("torrent-table", "search-table");
+        Accessible.name(t, tr("a11y.searchResults"));
 
         TableColumn<SearchRow, String> name = column("name", tr("common.name"), 420, SearchResult::name, s -> s);
         name.setComparator(String.CASE_INSENSITIVE_ORDER);

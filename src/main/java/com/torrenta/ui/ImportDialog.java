@@ -126,6 +126,7 @@ final class ImportDialog {
                 box.selectedProperty().unbind();
                 box.setSelected(row.chosen.get());
                 box.setDisable(!row.item.verdict().choosable());
+                box.setAccessibleText(row.item.candidate().shownName());
                 box.setOnAction(e -> {
                     row.chosen.set(box.isSelected());
                     updateButton();

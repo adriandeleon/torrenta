@@ -91,6 +91,7 @@ final class WatchFolderDialog {
         HBox.setHgrow(savePath, Priority.ALWAYS);
         browseSave.setOnAction(e -> browse(tr("dialog.common.savePathChooser"), savePath));
         HBox saveRow = new HBox(6, savePath, browseSave);
+        Accessible.name(savePath, tr("dialog.common.saveTo"));
         savePath.disableProperty().bind(saveTo.valueProperty().isNotEqualTo(WatchFolder.SaveTo.FOLDER));
         browseSave.disableProperty().bind(savePath.disableProperty());
         form.addRow(row++, muted(tr("dialog.common.saveTo")), saveTo);

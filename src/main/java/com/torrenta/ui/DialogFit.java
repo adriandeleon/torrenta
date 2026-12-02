@@ -24,7 +24,12 @@ final class DialogFit {
 
     /** Called once the stage has its scene. */
     static void install(Stage stage) {
-        stage.addEventHandler(WindowEvent.WINDOW_SHOWN, e -> fit(stage));
+        stage.addEventHandler(WindowEvent.WINDOW_SHOWN, e -> {
+            // Every dialog's form is named from its labels as it shows (ACC-01).
+            Scene shown = stage.getScene();
+            if (shown != null) Accessible.labelForms(shown.getRoot());
+            fit(stage);
+        });
         Scene scene = stage.getScene();
         if (scene != null)
             scene.addPostLayoutPulseListener(() -> {

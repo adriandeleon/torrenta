@@ -133,6 +133,7 @@ final class RssPane extends VBox {
         Button refresh = new Button(tr("rss.refresh"));
         refresh.setOnAction(e -> refreshSelected());
         filter.setPromptText(tr("rss.filterPrompt"));
+        Accessible.name(filter, tr("rss.filterPrompt"));
         filter.textProperty().addListener(o -> refilter());
         filter.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.DOWN) {
@@ -184,6 +185,7 @@ final class RssPane extends VBox {
 
     private void buildFeedList() {
         feedList.getStyleClass().add("rss-feeds");
+        Accessible.name(feedList, tr("settings.rss.feeds"));
         feedList.setMinWidth(150);
         feedList.setPrefWidth(220);
         feedList.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
@@ -243,6 +245,7 @@ final class RssPane extends VBox {
             title.setText(e.name());
             count.setText(e.unread() == 0 ? "" : Integer.toString(e.unread()));
             pseudoClassStateChanged(UNREAD, e.unread() > 0);
+            setAccessibleText(count.getText().isEmpty() ? e.name() : e.name() + ", " + count.getText());
             setGraphic(box);
         }
     }
@@ -256,6 +259,7 @@ final class RssPane extends VBox {
         t.setTableMenuButtonVisible(true);
         t.setPlaceholder(new Label(tr("rss.articles.empty")));
         t.getStyleClass().addAll("torrent-table", "rss-table");
+        Accessible.name(t, tr("a11y.articles"));
 
         TableColumn<ArticleRow, String> title =
                 column("title", tr("rss.column.title"), 400, Article::displayTitle, s -> s);
@@ -356,6 +360,7 @@ final class RssPane extends VBox {
         detailTitle.setWrapText(true);
         detailMeta.getStyleClass().add("search-status");
         detailLink.getStyleClass().add("rss-detail-link");
+        Accessible.name(detailLink, tr("a11y.articleLink"));
         detailLink.setOnAction(e -> {
             if (!detailLink.getText().isEmpty()) host.openLink(detailLink.getText());
         });

@@ -1049,6 +1049,7 @@ final class DetailPane extends VBox {
 
     private Node buildLog() {
         logList.getStyleClass().add("detail-log");
+        Accessible.name(logList, tr("detail.tab.log"));
         logList.setFocusTraversable(false);
         logList.setPlaceholder(new Label(tr("detail.log.empty")));
         logList.setCellFactory(v -> new ListCell<>() {
@@ -1075,6 +1076,7 @@ final class DetailPane extends VBox {
                 message.setText(e.text());
                 if (e.level() == EngineEvent.Level.ERROR) getStyleClass().add("log-error");
                 else if (e.level() == EngineEvent.Level.WARNING) getStyleClass().add("log-warning");
+                setAccessibleText(time.getText() + " " + e.text());
                 setGraphic(box);
             }
         });
@@ -1160,6 +1162,7 @@ final class DetailPane extends VBox {
         files.setEditable(true);
         files.setColumnResizePolicy(TreeTableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         files.setPlaceholder(new Label(tr("detail.files.empty")));
+        Accessible.name(files, tr("detail.tab.files"));
         TreeTableColumn<FileRows.Row, String> name = treeColumn(tr("common.name"), 320, FileRows.Row::name);
         name.setCellFactory(c -> new NameCell());
         TreeTableColumn<FileRows.Row, String> size = new TreeTableColumn<>(tr("common.size"));
@@ -1461,6 +1464,7 @@ final class DetailPane extends VBox {
     @Initializer // from the constructor
     private javafx.scene.Node buildPeers() {
         TableView<PeerRows.Row> peers = new TableView<>(peerItems);
+        Accessible.name(peers, tr("detail.tab.peers"));
         peers.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         peers.setPlaceholder(new Label(tr("detail.peers.empty")));
         peers.getColumns()
@@ -1503,6 +1507,7 @@ final class DetailPane extends VBox {
     private javafx.scene.Node buildTrackers() {
         trackers.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         trackers.setPlaceholder(new Label(tr("detail.trackers.empty")));
+        Accessible.name(trackers, tr("detail.tab.trackers"));
         trackers.getColumns()
                 .addAll(List.of(
                         column(tr("detail.trackers.column.url"), 360, TorrentDetail.Tracker::url),
@@ -1524,6 +1529,7 @@ final class DetailPane extends VBox {
         // The web seeds under the trackers: HTTP sources are the other place pieces come from.
         webSeeds.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         webSeeds.setPlaceholder(new Label(tr("detail.webSeeds.empty")));
+        Accessible.name(webSeeds, tr("detail.webSeeds.title"));
         webSeeds.getColumns().add(column(tr("detail.webSeeds.title"), 360, url -> url));
         webSeeds.setPrefHeight(100);
         Button addSeeds = new Button(tr("detail.webSeeds.add"));

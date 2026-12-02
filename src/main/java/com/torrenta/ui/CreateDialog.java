@@ -162,6 +162,7 @@ final class CreateDialog {
 
         // ---- the source ----
         source.setPromptText(tr("dialog.create.source.prompt"));
+        Accessible.name(source, tr("dialog.create.fileOrFolder"));
         // Typed: sized once typing pauses, not a walk of the disk per keystroke (PERF-23). Dropped or
         // chosen (the field not focused): at once.
         typingPause.setOnFinished(e -> sourceChanged());
@@ -193,6 +194,8 @@ final class CreateDialog {
         GridPane options = twoColumns();
         options.addRow(0, muted(tr("dialog.create.format")), muted(tr("dialog.create.pieceSize")));
         options.addRow(1, format, pieceSize);
+        Accessible.name(format, tr("dialog.create.format"));
+        Accessible.name(pieceSize, tr("dialog.create.pieceSize"));
 
         align.selectedProperty().addListener((o, was, now) -> updateSummary());
         formatChanged();
@@ -201,6 +204,7 @@ final class CreateDialog {
 
         // ---- publishing as updatable ----
         publishName.setPromptText(tr("dialog.create.publish.prompt"));
+        Accessible.name(publishName, tr("dialog.create.publish.prompt"));
         publishName.setPrefColumnCount(18);
         publishName.disableProperty().bind(publish.selectedProperty().not());
         publishNote.getStyleClass().add("dialog-hint");
@@ -221,6 +225,8 @@ final class CreateDialog {
         trackers.setText(settings.createDefaultTrackers());
         webSeeds.setPromptText(tr("dialog.create.webSeeds.prompt"));
         webSeeds.setPrefRowCount(5);
+        Accessible.name(trackers, tr("dialog.create.trackers"));
+        Accessible.name(webSeeds, tr("dialog.create.webSeeds"));
         VBox trackerBox = new VBox(4, muted(tr("dialog.create.trackers")), trackers);
         VBox seedBox = new VBox(4, muted(tr("dialog.create.webSeeds")), webSeeds);
         VBox.setVgrow(trackers, Priority.ALWAYS);
@@ -237,6 +243,8 @@ final class CreateDialog {
         GridPane texts = twoColumns();
         texts.addRow(0, muted(tr("dialog.create.comment")), muted(tr("dialog.create.sourceTag")));
         texts.addRow(1, comment, sourceTag);
+        Accessible.name(comment, tr("dialog.create.comment"));
+        Accessible.name(sourceTag, tr("dialog.create.sourceTag"));
 
         form = new VBox(
                 10,
