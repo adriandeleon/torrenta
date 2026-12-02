@@ -65,9 +65,10 @@ final class Chords {
         t.put("torrent.openFolder", shiftChord(KeyCode.O));
         t.put("speed.toggleAlternative", shiftChord(KeyCode.J));
         listUnder(t, "torrent");
-        // View. The palette's Alt+X is Editora's M-x; the first releases offered Shift+Shortcut+P
-        // too, which an old settings file still reads as (Settings.keyBindings).
-        t.put("palette.show", new KeyCodeCombination(KeyCode.X, KeyCombination.ALT_DOWN));
+        // View. The palette is Shortcut+Shift+P, every adl app's (KBD-05), and Alt+X as well, Editora's
+        // M-x, a second chord of its own as Ctrl+F is the filter's.
+        t.put("palette.show", shiftChord(KeyCode.P));
+        t.put("palette.metaX", new KeyCodeCombination(KeyCode.X, KeyCombination.ALT_DOWN));
         t.put("view.search", shiftChord(KeyCode.F));
         t.put("view.rss", chord(KeyCode.R));
         for (View v : View.values()) t.put(viewName(v), chord(KeyCode.valueOf("DIGIT" + v.number())));

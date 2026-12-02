@@ -646,16 +646,16 @@ final class SettingsWindow {
         syncUrl = new TextField();
         syncUrl.setPrefColumnCount(18);
         syncUrl.setPromptText("https://github.com/you/torrenta-settings.git");
-        syncUrl.textProperty().addListener((o, was, now) -> {
-            if (loading) return;
-            settings.setSyncUrl(now);
-            settings.saveLater();
-            if (sync != null) sync.settingsChanged();
-        });
-        // The URL is committed by Enter or by leaving the field; until then it is only saved.
+        // The URL is written, then connected to, on Enter or on leaving the field (SET-04).
         syncUrl.setOnAction(e -> commitSyncUrl());
         syncUrl.focusedProperty().addListener((o, was, now) -> {
             if (!now) commitSyncUrl();
+        });
+        // Installed after the Enter handler above, which it runs after writing the URL.
+        TextCommit.onEnterOrBlur(syncUrl, () -> loading, now -> {
+            settings.setSyncUrl(now);
+            settings.saveLater();
+            if (sync != null) sync.settingsChanged();
         });
         // Everything on the page waits for the switch; Create also for an empty URL.
         javafx.beans.binding.BooleanBinding off = syncEnabled.selectedProperty().not();
@@ -680,7 +680,7 @@ final class SettingsWindow {
         syncBranch.setPrefColumnCount(10);
         syncBranch.setPromptText("main");
         syncBranch.disableProperty().bind(off);
-        syncBranch.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(syncBranch, () -> loading, now -> {
             if (loading) return;
             settings.setSyncBranch(now);
             settings.saveLater();
@@ -896,7 +896,7 @@ final class SettingsWindow {
         remoteAddress = new TextField();
         remoteAddress.setPrefColumnCount(12);
         remoteAddress.setPromptText(WebApiConfig.DEFAULT_ADDRESS);
-        remoteAddress.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteAddress, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiAddress(now);
             settings.saveLater();
@@ -928,7 +928,7 @@ final class SettingsWindow {
                 tr("settings.remote.port.keywords"));
         remoteDomains = new TextField();
         remoteDomains.setPrefColumnCount(14);
-        remoteDomains.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteDomains, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiDomains(now);
             settings.saveLater();
@@ -944,7 +944,7 @@ final class SettingsWindow {
         remoteRoots = new TextArea();
         remoteRoots.setPrefRowCount(3);
         remoteRoots.setPrefColumnCount(20);
-        remoteRoots.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteRoots, () -> loading, now -> {
             if (loading) return;
             // Read at each add: nothing to restart.
             settings.setWebApiRoots(now);
@@ -959,7 +959,7 @@ final class SettingsWindow {
                 tr("settings.remote.roots.keywords"));
         remoteRootFolder = new TextField();
         remoteRootFolder.setPrefColumnCount(16);
-        remoteRootFolder.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteRootFolder, () -> loading, now -> {
             if (loading) return;
             // Read at each request: nothing to restart.
             settings.setWebApiRootFolder(now);
@@ -983,7 +983,7 @@ final class SettingsWindow {
         VBox signIn = section(page, tr("settings.remote.signIn"));
         remoteUsername = new TextField();
         remoteUsername.setPrefColumnCount(12);
-        remoteUsername.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteUsername, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiUsername(now);
             settings.saveLater();
@@ -1020,7 +1020,7 @@ final class SettingsWindow {
         remoteHttpsFile = new TextField();
         remoteHttpsFile.setPrefColumnCount(14);
         remoteHttpsFile.setPromptText(tr("settings.remote.httpsFile.prompt"));
-        remoteHttpsFile.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteHttpsFile, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiHttps(now, remoteHttpsPassword.getText());
             settings.saveLater();
@@ -1045,7 +1045,7 @@ final class SettingsWindow {
                 tr("settings.remote.httpsFile.keywords"));
         remoteHttpsPassword = new PasswordField();
         remoteHttpsPassword.setPrefColumnCount(12);
-        remoteHttpsPassword.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(remoteHttpsPassword, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiHttps(remoteHttpsFile.getText(), now);
             settings.saveLater();
@@ -2370,7 +2370,7 @@ final class SettingsWindow {
         VBox downloads = section(page, tr("settings.general.downloads"));
         downloadDir = new TextField();
         downloadDir.setPrefColumnCount(28);
-        downloadDir.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(downloadDir, () -> loading, now -> {
             if (loading || now.isBlank()) return;
             settings.downloadDir(Path.of(now.trim()));
             settings.saveLater();
@@ -2416,7 +2416,7 @@ final class SettingsWindow {
         });
         incompleteDir = new TextField();
         incompleteDir.setPrefColumnCount(22);
-        incompleteDir.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(incompleteDir, () -> loading, now -> {
             if (loading || now.isBlank()) return;
             settings.setIncompleteDir(Path.of(now.trim()));
             settings.saveLater();
@@ -3856,7 +3856,7 @@ final class SettingsWindow {
         TextField field = new TextField();
         field.setPrefColumnCount(30);
         field.setPromptText(tr("settings.automation.command.prompt"));
-        field.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(field, () -> loading, now -> {
             if (loading) return;
             settings.setEventCommand(kind, now);
             settings.saveLater();
@@ -4201,7 +4201,7 @@ final class SettingsWindow {
                 tr("settings.connection.proxyUsername.keywords"),
                 Engine.Capability.PROXY);
         proxyPassword = new PasswordField();
-        proxyPassword.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(proxyPassword, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.PROXY_PASSWORD, now);
             changed();
@@ -4307,7 +4307,7 @@ final class SettingsWindow {
         defaultTrackers.setPrefRowCount(4);
         defaultTrackers.setPrefColumnCount(26);
         defaultTrackers.setPromptText("udp://tracker.example.org:6969/announce");
-        defaultTrackers.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(defaultTrackers, () -> loading, now -> {
             if (loading) return;
             settings.set(
                     Settings.PROTO_DEFAULT_TRACKERS, String.join(" ", now.trim().split("\\s+")));
@@ -4342,7 +4342,7 @@ final class SettingsWindow {
         ipFilterUrl = new TextField();
         ipFilterUrl.setPrefColumnCount(16);
         ipFilterUrl.setPromptText("https://…/list.p2p.gz");
-        ipFilterUrl.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(ipFilterUrl, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_URL, now.trim());
             settings.saveLater();
@@ -4368,7 +4368,7 @@ final class SettingsWindow {
         ipFilterFile = new TextField();
         ipFilterFile.setPrefColumnCount(16);
         ipFilterFile.setPromptText(tr("settings.ipFilter.file.prompt"));
-        ipFilterFile.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(ipFilterFile, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_FILE, now.trim());
             settings.saveLater();
@@ -4395,7 +4395,7 @@ final class SettingsWindow {
         ipFilterBans.setPrefRowCount(4);
         ipFilterBans.setPrefColumnCount(24);
         ipFilterBans.setPromptText("1.2.3.4\n10.0.0.0/8\n1.2.3.0-1.2.3.255");
-        ipFilterBans.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(ipFilterBans, () -> loading, now -> {
             if (loading) return;
             settings.setIpFilterBans(java.util.Arrays.stream(now.trim().split("\\s+"))
                     .filter(t -> !t.isEmpty())
@@ -4662,17 +4662,15 @@ final class SettingsWindow {
         return out;
     }
 
-    /** An HH:mm field that writes its key only when the text is a valid time. */
+    /** An HH:mm field that writes its key only when the text is a valid time, and marks it when not. */
     private TextField timeField(String key) {
         TextField field = new TextField();
         field.setPrefColumnCount(5);
-        field.textProperty().addListener((o, was, now) -> {
-            if (loading) return;
-            if (Settings.parseMinutes(now).isPresent()) {
-                settings.set(key, now.trim());
-                changed();
-            }
-        });
+        TextCommit.onEnterOrBlur(
+                field, () -> loading, now -> Settings.parseMinutes(now).isPresent(), now -> {
+                    settings.set(key, now.trim());
+                    changed();
+                });
         return field;
     }
 
@@ -4703,7 +4701,7 @@ final class SettingsWindow {
 
     private TextField text(String key) {
         TextField field = new TextField();
-        field.textProperty().addListener((o, was, now) -> {
+        TextCommit.onEnterOrBlur(field, () -> loading, now -> {
             if (loading) return;
             settings.set(key, now.trim());
             changed();

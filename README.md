@@ -35,7 +35,7 @@ features, documentation, keybindings and release news.
 ## Highlights
 
 - **Keyboard first.** `Ctrl+K` filters the list in a small language (`seeds<5 cat:films state:downloading`),
-  `Alt+X` opens the command palette, and a command typed with its argument (`>set-category Films`)
+  `Ctrl+Shift+P` (or `Alt+X`) opens the command palette, and a command typed with its argument (`>set-category Films`)
   acts on what is selected or matched. Every chord can be rebound.
 - **Says why.** The detail pane's Overview names what holds a torrent back (an error, no peers, pieces
   nobody has, a password-protected archive) with the remedy one key away.
