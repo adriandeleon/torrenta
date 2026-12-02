@@ -8,6 +8,9 @@ anything user-visible.
 
 ### Added
 
+- **Downloads you can verify.** Every download of a release carries a build provenance attestation:
+  `gh attestation verify <file> --repo adriandeleon/torrenta` says it was built by the release workflow
+  from the tagged commit. The macOS dmg is launched after notarization, before it is published.
 - **Every setting is in the palette.** Each row of Settings is a command, "Settings: Theme",
   "Settings: Port" and so on: it opens Settings on that row and flips its box, or puts the cursor in
   its field.
