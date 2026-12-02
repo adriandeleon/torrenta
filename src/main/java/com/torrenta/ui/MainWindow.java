@@ -1473,6 +1473,12 @@ public final class MainWindow {
     }
 
     /** The Settings window's query and page while it shows, else empty: the test's. */
+    /** The Settings window's rows as "PAGE title", once it is built: the test's (SET-06). */
+    List<String> settingsRowTitlesForTest() {
+        SettingsWindow sw = settingsWindowBuilt;
+        return sw == null ? List.of() : sw.rowTitlesForTest();
+    }
+
     String settingsStateForTest() {
         return settingsShowing() ? settingsWindow().searchStateForCapture() : "";
     }
@@ -5111,6 +5117,12 @@ public final class MainWindow {
         }
         all.addAll(menuCommands(always));
         all.addAll(settingsTableCommands(always));
+        // One per setting row (SET-06): Settings opened on it, its box flipped or its field focused.
+        for (var row : SettingsRows.ROWS)
+            all.add(in(row.getKey(), always, () -> {
+                openSettingsPage(row.getValue().name());
+                settingsWindow().revealRow(row.getKey(), row.getValue());
+            }));
         return all.stream().map(this::simpleGate).toList();
     }
 

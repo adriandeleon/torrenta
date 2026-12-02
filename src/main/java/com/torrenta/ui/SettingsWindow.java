@@ -22,6 +22,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
+import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -1334,6 +1335,65 @@ final class SettingsWindow {
     @Nullable
     RuleDialog openRuleDialog() {
         return ruleDialog;
+    }
+
+    /**
+     * The setting row titled {@code key} on {@code page}, shown (SET-06): the page opened with the search
+     * cleared, the row scrolled to, and its box flipped or its field given the keyboard. The palette's
+     * setting commands come here once the window shows.
+     */
+    void revealRow(String key, Category page) {
+        String title = tr(key);
+        Row row = null;
+        for (Row r : rows) {
+            if (r.category() == page && r.keywords().startsWith(title + " | ")) {
+                row = r;
+                break;
+            }
+        }
+        if (row == null) return;
+        search.setText("");
+        selectPage(page.name());
+        Node line = row.node();
+        javafx.application.Platform.runLater(() -> {
+            scrollTo(line);
+            Control control = firstControl(line);
+            if (control instanceof CheckBox box && !box.isDisabled()) box.fire();
+            if (control != null) control.requestFocus();
+        });
+    }
+
+    /** The first control a person sets in {@code node}: the row's box, field or picker. */
+    private static @Nullable Control firstControl(Node node) {
+        if (node instanceof Control c && !(node instanceof Label)) return c;
+        if (node instanceof javafx.scene.Parent p) {
+            for (Node child : p.getChildrenUnmodifiable()) {
+                Control found = firstControl(child);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    /** The page's scroll moved so {@code node} is in view. */
+    private static void scrollTo(Node node) {
+        for (Node up = node.getParent(); up != null; up = up.getParent()) {
+            if (up instanceof javafx.scene.control.ScrollPane pane && pane.getContent() != null) {
+                double y =
+                        pane.getContent().sceneToLocal(node.localToScene(0, 0)).getY();
+                double room = pane.getContent().getBoundsInLocal().getHeight()
+                        - pane.getViewportBounds().getHeight();
+                if (room > 0) pane.setVvalue(Math.clamp(y / room, 0, 1));
+                return;
+            }
+        }
+    }
+
+    /** Every row's page and title, as "PAGE title": the test's (SET-06). */
+    List<String> rowTitlesForTest() {
+        return rows.stream()
+                .map(r -> r.category().name() + " " + r.keywords().split(" \\| ", 2)[0])
+                .toList();
     }
 
     /** Runs table action {@code id}, the window's command for it having opened its page. */

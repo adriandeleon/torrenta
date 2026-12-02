@@ -8,6 +8,9 @@ anything user-visible.
 
 ### Added
 
+- **Every setting is in the palette.** Each row of Settings is a command, "Settings: Theme",
+  "Settings: Port" and so on: it opens Settings on that row and flips its box, or puts the cursor in
+  its field.
 - **Zoom the whole interface.** View → Zoom In, Zoom Out and Actual Size (Ctrl+=, Ctrl+- and Ctrl+0,
   Cmd on a Mac), or Settings → General → Interface zoom, make every window's text, icons and spacing
   larger or smaller at once, from 60 % to 200 %; the size is kept for the next start.
