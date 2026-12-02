@@ -100,7 +100,13 @@ final class LogWindow {
         Button copy = new Button(tr("common.copy"));
         copy.setOnAction(e -> copyVisible());
         Button clear = new Button(tr("eventLog.clear"));
-        clear.setOnAction(e -> log.clear());
+        clear.setOnAction(e -> clearLog());
+        // The table's own menu (MENU-05): the bar's two, which the window's commands run too.
+        javafx.scene.control.MenuItem copyItem = new javafx.scene.control.MenuItem(tr("common.copy"));
+        copyItem.setOnAction(e -> copyVisible());
+        javafx.scene.control.MenuItem clearItem = new javafx.scene.control.MenuItem(tr("eventLog.clear"));
+        clearItem.setOnAction(e -> clearLog());
+        table.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(copyItem, clearItem)));
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox bar = new HBox(10, filter, new Label(tr("eventLog.show")), info, warnings, errors, spacer, copy, clear);
@@ -175,7 +181,12 @@ final class LogWindow {
         return visible.size();
     }
 
-    private void copyVisible() {
+    void clearLog() {
+        log.clear();
+    }
+
+    /** Copy: every line the filters let through, as tab-separated text. */
+    void copyVisible() {
         StringBuilder text = new StringBuilder();
         for (EventLog.Line e : visible) {
             text.append(TIME.format(e.at().atZone(ZoneId.systemDefault())))

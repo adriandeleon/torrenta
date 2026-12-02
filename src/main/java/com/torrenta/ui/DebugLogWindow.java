@@ -49,24 +49,11 @@ final class DebugLogWindow {
         Button refresh = new Button(tr("debugLog.refresh"));
         refresh.setOnAction(e -> refresh());
         Button copy = new Button(tr("common.copy"));
-        copy.setOnAction(e -> {
-            ClipboardContent content = new ClipboardContent();
-            content.putString(text.getText());
-            Clipboard.getSystemClipboard().setContent(content);
-        });
+        copy.setOnAction(e -> copyAll());
         Button clear = new Button(tr("debugLog.clear"));
-        clear.setOnAction(e -> {
-            DebugLog.clear();
-            refresh();
-        });
+        clear.setOnAction(e -> clearLog());
         Button export = new Button(tr("debugLog.export"));
-        export.setOnAction(e -> {
-            javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
-            chooser.setTitle(tr("debugLog.exportTitle"));
-            chooser.setInitialFileName(exportName(java.time.LocalDateTime.now()));
-            java.io.File chosen = chooser.showSaveDialog(stage);
-            if (chosen != null) exportTo(chosen.toPath());
-        });
+        export.setOnAction(e -> export());
         Button report = new Button(tr("debugLog.report"));
         report.setOnAction(e -> onReport.run());
         Button close = new Button(tr("common.close"));
@@ -76,6 +63,29 @@ final class DebugLogWindow {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox buttons = new HBox(8, refresh, copy, clear, export, report, spacer, close);
         buttons.setAlignment(Pos.CENTER_LEFT);
+
+        // The text's own menu (MENU-05): what the buttons and the window's commands do, not the stock
+        // Cut, Copy and Paste of a text area, which a read-only log has no use for but Copy.
+        javafx.scene.control.MenuItem copySelection = new javafx.scene.control.MenuItem(tr("common.copy"));
+        copySelection.setOnAction(e -> copySelection());
+        javafx.scene.control.MenuItem copyAll = new javafx.scene.control.MenuItem(tr("debugLog.copyAll"));
+        copyAll.setOnAction(e -> copyAll());
+        javafx.scene.control.MenuItem find = new javafx.scene.control.MenuItem(tr("find.prompt"));
+        find.setOnAction(e -> findBar.openOrNext());
+        javafx.scene.control.MenuItem exportItem = new javafx.scene.control.MenuItem(tr("debugLog.export"));
+        exportItem.setOnAction(e -> export());
+        javafx.scene.control.MenuItem clearItem = new javafx.scene.control.MenuItem(tr("debugLog.clear"));
+        clearItem.setOnAction(e -> clearLog());
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(
+                copySelection,
+                copyAll,
+                new javafx.scene.control.SeparatorMenuItem(),
+                find,
+                exportItem,
+                new javafx.scene.control.SeparatorMenuItem(),
+                clearItem);
+        menu.setOnShowing(e -> copySelection.setDisable(text.getSelectedText().isEmpty()));
+        text.setContextMenu(ContextMenus.register(menu));
 
         VBox root = new VBox(10, text, findBar, path, buttons);
         root.setPadding(new Insets(12));
@@ -107,6 +117,38 @@ final class DebugLogWindow {
         // Owned but not modal: the point is to watch it while provoking whatever is going wrong.
         stage.initOwner(owner);
         stage.initModality(Modality.NONE);
+    }
+
+    // ---- what the buttons and the menu do, which the window's commands run too (KBD-01) ------
+
+    /** The whole log to the clipboard. */
+    void copyAll() {
+        ClipboardContent content = new ClipboardContent();
+        content.putString(DebugLog.text());
+        Clipboard.getSystemClipboard().setContent(content);
+    }
+
+    /** The selected text to the clipboard, when there is some. */
+    void copySelection() {
+        String selected = text.getSelectedText();
+        if (selected.isEmpty()) return;
+        ClipboardContent content = new ClipboardContent();
+        content.putString(selected);
+        Clipboard.getSystemClipboard().setContent(content);
+    }
+
+    void clearLog() {
+        DebugLog.clear();
+        refresh();
+    }
+
+    /** Export…: a file chosen, then {@link #exportTo}. */
+    void export() {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle(tr("debugLog.exportTitle"));
+        chooser.setInitialFileName(exportName(java.time.LocalDateTime.now()));
+        java.io.File chosen = chooser.showSaveDialog(stage);
+        if (chosen != null) exportTo(chosen.toPath());
     }
 
     /** The file Export offers: {@code torrenta-debug-2026-12-01-0930.log}. */
@@ -168,6 +210,12 @@ final class DebugLogWindow {
     /** The text the find bar selected: its active match. */
     String selectedText() {
         return text.getSelectedText();
+    }
+
+    /** For the capture hook: the text's menu, opened as a right-click opens it. */
+    void showMenuForCapture() {
+        javafx.scene.control.ContextMenu menu = text.getContextMenu();
+        if (menu != null) menu.show(text, javafx.geometry.Side.TOP, 40, 60);
     }
 
     FindBar findBar() {

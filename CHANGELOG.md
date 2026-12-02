@@ -8,6 +8,11 @@ anything user-visible.
 
 ### Added
 
+- **Every right-click action is a command.** What the Files, Peers, Search, RSS and saved-view menus
+  do, the log windows' Copy and Clear, and the Help menu's Download and Skip for an update are
+  commands now: the palette finds them ("Peers: Ban Peer", "Debug Log: Find") and Settings →
+  Keyboard can give each a key. The Debug Log's text, the Messages list and the Event Log have
+  right-click menus of their own.
 - **Screen readers can name every control.** Every button, field, list and table in the windows and
   dialogs now has a name a screen reader reads: the label beside it, or a name of its own; rows that
   draw their own layout (the palette, the sidebar, the feeds, the logs) read as their text.

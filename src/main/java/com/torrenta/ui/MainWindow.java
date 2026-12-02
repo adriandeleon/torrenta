@@ -344,6 +344,14 @@ public final class MainWindow {
     private boolean altSpeedOn;
 
     private @Nullable ReleaseInfo availableUpdate;
+    /** An update is offered: the Help menu's Download and Skip commands' gate. */
+    private final javafx.beans.property.SimpleBooleanProperty updateOffered =
+            new javafx.beans.property.SimpleBooleanProperty(false);
+    /** A saved view is chosen in the sidebar: the view commands' gate. */
+    private final javafx.beans.property.SimpleBooleanProperty viewChosen =
+            new javafx.beans.property.SimpleBooleanProperty(false);
+    /** The sidebar's menu on a saved view, which the view commands run too. */
+    private final ViewActions viewActions = new ViewActions();
     /** A check is running; and the last one's failure this session, null when it answered. */
     private boolean updateChecking;
 
@@ -1671,6 +1679,9 @@ public final class MainWindow {
             messagePopup.setFilterForCapture(action.substring("message-log:".length()));
         } else if (action.equals("debug-log")) {
             showDebugLog();
+        } else if (action.equals("debug-log-menu")) {
+            showDebugLog();
+            debugLogWindow().showMenuForCapture();
         } else if (action.startsWith("debug-log-find:")) {
             // The Debug Log's find bar, opened as Shortcut+F opens it, the query typed (~ a space).
             showDebugLog();
@@ -2526,6 +2537,7 @@ public final class MainWindow {
         skipUpdateItem.setText(tr("menu.help.skipVersion", availableUpdate.version()));
         downloadUpdateItem.setVisible(true);
         skipUpdateItem.setVisible(true);
+        updateOffered.set(true);
         updateBadge.setText(tr("status.updateBadge", availableUpdate.version()));
         updateBadge.setVisible(true);
         updateBadge.setManaged(true);
@@ -2568,6 +2580,7 @@ public final class MainWindow {
         availableUpdate = null;
         downloadUpdateItem.setVisible(false);
         skipUpdateItem.setVisible(false);
+        updateOffered.set(false);
         updateBadge.setVisible(false);
         updateBadge.setManaged(false);
         refreshAboutUpdate();
@@ -4542,6 +4555,7 @@ public final class MainWindow {
     /** The selection in force: the sidebar draws it, the list obeys it, the settings keep it. */
     private void setSidebarSelection(SidebarSelection selection) {
         sidebarSelection = selection;
+        viewChosen.set(selection.view().kind() == SidebarFilter.Kind.VIEW);
         sidebar.select(selection);
         applyFilters();
         selection.format().forEach((axis, text) -> settings.setSidebarChoice(axis.key(), text));
@@ -5142,7 +5156,159 @@ public final class MainWindow {
                     always,
                     () -> chooseFilter(SidebarFilter.status(status))));
         }
+        all.addAll(menuCommands(always));
         return all.stream().map(this::simpleGate).toList();
+    }
+
+    /**
+     * What the right-click menus, the log windows' buttons and the Help menu's update rows do, each a
+     * command of its own (KBD-01, MENU-05): the menus and buttons call what these call, so the palette
+     * and a key reach every one. Titled "Area: Row" where the row's own words need their place.
+     */
+    private List<Command> menuCommands(BooleanBinding always) {
+        BooleanBinding file = detail.fileChosen();
+        BooleanBinding peer = detail.peerChosen();
+        BooleanBinding result = searchPane.resultChosen();
+        BooleanBinding article = rssPane.articleChosen();
+        BooleanBinding feed = rssPane.feedChosen();
+        String files = tr("detail.tab.files");
+        String peers = tr("detail.tab.peers");
+        String search = tr("view.search");
+        String rssArea = tr("settings.rss.title");
+        String views = tr("sidebar.section.views");
+        String debug = tr("command.debugLog");
+        String messagesArea = tr("command.messageLog");
+        String events = tr("command.eventLog");
+        return List.of(
+                in("files.open", files, tr("detail.files.openFile"), file, detail::openSelectedFile),
+                in(
+                        "files.openFolder",
+                        files,
+                        tr("detail.files.openContainingFolder"),
+                        file,
+                        detail::openSelectedFolder),
+                in("files.rename", files, tr("detail.files.rename"), file, detail::renameSelectedFile),
+                in("files.stream", files, tr("detail.files.stream"), file, detail::streamSelectedFile),
+                in("files.copyStreamUrl", files, tr("detail.files.copyStream"), file, detail::copySelectedStreamUrl),
+                in(
+                        "peers.ban",
+                        peers,
+                        tr("detail.peers.ban"),
+                        peer,
+                        () -> detail.banPeer(detail.selectedPeerAddress())),
+                in(
+                        "peers.copyAddress",
+                        peers,
+                        tr("detail.peers.copyAddress"),
+                        peer,
+                        () -> detail.copyPeerAddress(detail.selectedPeerAddress())),
+                in("search.addResult", search, tr("search.menu.add"), result, searchPane::addSelected),
+                in("search.copyLink", search, tr("search.menu.copyLink"), result, searchPane::copySelectedLink),
+                in("search.openDetail", search, tr("search.menu.openDetail"), result, searchPane::openSelectedDetail),
+                in(
+                        "search.onlyProvider",
+                        search,
+                        tr("command.searchOnlyProvider"),
+                        result,
+                        searchPane::onlySelectedProvider),
+                in(
+                        "search.hideProvider",
+                        search,
+                        tr("command.searchHideProvider"),
+                        result,
+                        searchPane::hideSelectedProvider),
+                in(
+                        "search.onlyCategory",
+                        search,
+                        tr("command.searchOnlyCategory"),
+                        result,
+                        searchPane::onlySelectedCategory),
+                in("rss.addArticle", rssArea, tr("rss.menu.add"), article, rssPane::addSelectedArticle),
+                in("rss.downloadArticle", rssArea, tr("rss.menu.download"), article, rssPane::downloadSelectedArticle),
+                in("rss.openLink", rssArea, tr("rss.menu.openLink"), article, rssPane::openSelectedLink),
+                in("rss.copyLink", rssArea, tr("rss.menu.copyLink"), article, rssPane::copySelectedLink),
+                in("rss.createRule", rssArea, tr("rss.menu.createRule"), article, rssPane::ruleFromSelected),
+                in("rss.toggleRead", rssArea, tr("command.rssToggleRead"), article, rssPane::toggleRead),
+                in("rss.markFeedRead", rssArea, tr("rss.menu.markFeedRead"), always, rssPane::markFeedRead),
+                in("rss.refreshFeed", rssArea, tr("rss.refresh"), always, rssPane::refreshSelected),
+                in("rss.editFeed", rssArea, tr("common.edit"), feed, rssPane::editFeed),
+                in("rss.removeFeed", rssArea, tr("rss.feedMenu.remove"), feed, rssPane::removeFeed),
+                in("rss.addFeed", rssArea, tr("rss.feedMenu.addFeed"), always, () -> rssPane.addFeed("")),
+                in(
+                        "filter.renameView",
+                        views,
+                        tr("sidebar.view.rename"),
+                        viewChosen,
+                        () -> chosenView().ifPresent(viewActions::rename)),
+                in(
+                        "filter.requeryView",
+                        views,
+                        tr("sidebar.view.useFilter"),
+                        viewChosen.and(filterSaveable),
+                        () -> chosenView().ifPresent(viewActions::useCurrentFilter)),
+                in(
+                        "filter.deleteView",
+                        views,
+                        tr("sidebar.view.delete"),
+                        viewChosen,
+                        () -> chosenView().ifPresent(viewActions::delete)),
+                in("debugLog.find", debug, tr("find.prompt"), always, () -> {
+                    showDebugLog();
+                    debugLogWindow().findBar().openOrNext();
+                }),
+                in(
+                        "debugLog.copy",
+                        debug,
+                        tr("debugLog.copyAll"),
+                        always,
+                        () -> debugLogWindow().copyAll()),
+                in(
+                        "debugLog.copySelection",
+                        debug,
+                        tr("common.copy"),
+                        always,
+                        () -> debugLogWindow().copySelection()),
+                in("debugLog.export", debug, tr("debugLog.export"), always, () -> {
+                    showDebugLog();
+                    debugLogWindow().export();
+                }),
+                in(
+                        "debugLog.clear",
+                        debug,
+                        tr("debugLog.clear"),
+                        always,
+                        () -> debugLogWindow().clearLog()),
+                in("messageLog.copy", messagesArea, tr("common.copy"), always, () -> messagePopup.copyLines()),
+                in("messageLog.clear", messagesArea, tr("messageLog.clear"), always, () -> messagePopup.clearLog()),
+                in(
+                        "eventLog.copy",
+                        events,
+                        tr("common.copy"),
+                        always,
+                        () -> logWindow().copyVisible()),
+                in(
+                        "eventLog.clear",
+                        events,
+                        tr("eventLog.clear"),
+                        always,
+                        () -> logWindow().clearLog()),
+                new Command(
+                        "help.downloadUpdate", tr("command.downloadUpdate"), null, updateOffered, this::downloadUpdate),
+                new Command("help.skipUpdate", tr("command.skipUpdate"), null, updateOffered, this::skipUpdate));
+    }
+
+    /** A command titled by its area and the row's own words: "Peers: Ban Peer". */
+    private static Command in(
+            String id, String area, String row, javafx.beans.value.ObservableBooleanValue enabled, Runnable run) {
+        return new Command(id, tr("command.inContext", area, row.replace("…", "")), null, enabled, run);
+    }
+
+    /** The saved view chosen in the sidebar, if one is. */
+    private java.util.Optional<String> chosenView() {
+        SidebarFilter view = sidebarSelection.view();
+        return view.kind() == SidebarFilter.Kind.VIEW
+                ? java.util.Optional.of(view.value())
+                : java.util.Optional.empty();
     }
 
     /** A command Simple mode leaves out, dead while the mode is on; a kept one as it is. */
@@ -5556,10 +5722,10 @@ public final class MainWindow {
         // menu's shape does not change under a hand that has learned it.
         downloadUpdateItem.setVisible(false);
         downloadUpdateItem.setGraphic(menuIcon(Icons.download()));
-        downloadUpdateItem.setOnAction(e -> downloadUpdate());
+        downloadUpdateItem.setOnAction(e -> command("help.downloadUpdate").run().run());
         skipUpdateItem.setVisible(false);
         skipUpdateItem.setGraphic(menuIcon(Icons.skip()));
-        skipUpdateItem.setOnAction(e -> skipUpdate());
+        skipUpdateItem.setOnAction(e -> command("help.skipUpdate").run().run());
         Menu help = new Menu(tr("menu.help"));
         // Pauta's order (DOCS-07): the palette, the documentation, the keys, updates, the logs, the
         // report, the conformance, About.
@@ -5782,7 +5948,7 @@ public final class MainWindow {
             settings.saveLater();
         });
         sidebar.setSidebarWidth(settings.sidebarWidth(SidebarWidth.DEFAULT));
-        sidebar.setViewActions(new ViewActions());
+        sidebar.setViewActions(viewActions);
         sidebar.managedProperty().bind(sidebar.visibleProperty());
         sidebar.setVisible(settings.sidebar());
         sidebar.setCollapsed(settings.sidebarCollapsed().stream()
@@ -5801,6 +5967,7 @@ public final class MainWindow {
                 settings.sidebarChoice("tracker"),
                 settings.sidebarChoice("view"));
         sidebar.select(sidebarSelection);
+        viewChosen.set(sidebarSelection.view().kind() == SidebarFilter.Kind.VIEW);
         applyFilters();
         transfersFrame = new BorderPane(split);
         placeSidebar(SidebarPlace.of(true, settings.sidebarSide()));
@@ -7380,8 +7547,17 @@ public final class MainWindow {
 
     /** The debug log's window, built the first time it is asked for. */
     private void showDebugLog() {
-        if (debugLogWindow == null) debugLogWindow = new DebugLogWindow(stage, this::showReportProblem);
-        debugLogWindow.show();
+        debugLogWindow().show();
+    }
+
+    /** The Debug Log's window, built the first time something asks for it (PERF-14). */
+    private DebugLogWindow debugLogWindow() {
+        DebugLogWindow built = debugLogWindow;
+        if (built == null) {
+            built = new DebugLogWindow(stage, this::showReportProblem);
+            debugLogWindow = built;
+        }
+        return built;
     }
 
     /**

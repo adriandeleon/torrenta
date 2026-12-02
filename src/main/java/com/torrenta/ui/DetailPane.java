@@ -1224,21 +1224,20 @@ final class DetailPane extends VBox {
     private ContextMenu buildFilesMenu() {
         MenuItem open = new MenuItem(tr("detail.files.openFile"));
         open.setGraphic(Icons.files().at(Icons.MENU_SIZE));
-        open.setOnAction(e -> selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onOpenFile));
+        open.setOnAction(e -> openSelectedFile());
         MenuItem folder = new MenuItem(tr("detail.files.openFolder"));
         folder.setGraphic(Icons.open().at(Icons.MENU_SIZE));
-        folder.setOnAction(e -> selectedFileRow().ifPresent(onOpenFolder));
+        folder.setOnAction(e -> openSelectedFolder());
         MenuItem rename = new MenuItem(tr("detail.files.rename"));
         rename.setGraphic(Icons.rename().at(Icons.MENU_SIZE));
-        rename.setOnAction(e -> selectedFileRow().ifPresent(this::askRename));
+        rename.setOnAction(e -> renameSelectedFile());
         // A file played while it downloads: in a player, or its URL for one of the person's choosing.
         MenuItem stream = new MenuItem(tr("detail.files.stream"));
         stream.setGraphic(Icons.forKind(com.torrenta.content.FileKind.VIDEO).at(Icons.MENU_SIZE));
-        stream.setOnAction(e -> selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onStream));
+        stream.setOnAction(e -> streamSelectedFile());
         MenuItem copyStream = new MenuItem(tr("detail.files.copyStream"));
         copyStream.setGraphic(Icons.copy().at(Icons.MENU_SIZE));
-        copyStream.setOnAction(
-                e -> selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onCopyStream));
+        copyStream.setOnAction(e -> copySelectedStreamUrl());
         javafx.scene.control.SeparatorMenuItem gap = new javafx.scene.control.SeparatorMenuItem();
         javafx.scene.control.SeparatorMenuItem streamGap = new javafx.scene.control.SeparatorMenuItem();
         ContextMenu menu = new ContextMenu(open, folder, gap, stream, copyStream, streamGap, rename);
@@ -1335,6 +1334,55 @@ final class DetailPane extends VBox {
         }
         files.getSelectionModel().clearAndSelect(n);
         selectedFileRow().ifPresent(row -> commitPriority(row, chosen));
+    }
+
+    // ---- what the Files and Peers menus do, which the window's commands run too (KBD-01) -------
+
+    /** Whether the Files tab has a row selected: the file commands' gate. */
+    javafx.beans.binding.BooleanBinding fileChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(files.getSelectionModel().selectedItemProperty());
+    }
+
+    /** Whether the Peers tab has a row selected: the peer commands' gate. */
+    javafx.beans.binding.BooleanBinding peerChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(
+                peerTable.getSelectionModel().selectedItemProperty());
+    }
+
+    void openSelectedFile() {
+        if (localFiles) selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onOpenFile);
+    }
+
+    void openSelectedFolder() {
+        if (localFiles) selectedFileRow().ifPresent(onOpenFolder);
+    }
+
+    void renameSelectedFile() {
+        selectedFileRow().ifPresent(this::askRename);
+    }
+
+    void streamSelectedFile() {
+        if (streaming) selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onStream);
+    }
+
+    void copySelectedStreamUrl() {
+        if (streaming) selectedFileRow().filter(FileRows.Row::isFile).ifPresent(onCopyStream);
+    }
+
+    /** The selected peer's address, or null: what a peer command acts on from the palette. */
+    @Nullable
+    String selectedPeerAddress() {
+        PeerRows.Row peer = peerTable.getSelectionModel().getSelectedItem();
+        return peer == null ? null : peer.address();
+    }
+
+    /** Bans {@code address}: the menu's peer, taken as it opened, or the selected one. */
+    void banPeer(@Nullable String address) {
+        if (address != null) onBanPeer.accept(address);
+    }
+
+    void copyPeerAddress(@Nullable String address) {
+        if (address != null) onCopyPeer.accept(address);
     }
 
     private Optional<FileRows.Row> selectedFileRow() {
@@ -1482,12 +1530,12 @@ final class DetailPane extends VBox {
         banItem = new MenuItem(tr("detail.peers.ban"));
         banItem.setGraphic(Icons.ban().at(Icons.MENU_SIZE));
         banItem.setOnAction(e -> {
-            if (peerTarget != null) onBanPeer.accept(peerTarget);
+            banPeer(peerTarget);
         });
         MenuItem copy = new MenuItem(tr("detail.peers.copyAddress"));
         copy.setGraphic(Icons.copy().at(Icons.MENU_SIZE));
         copy.setOnAction(e -> {
-            if (peerTarget != null) onCopyPeer.accept(peerTarget);
+            copyPeerAddress(peerTarget);
         });
         peerMenu = new ContextMenu(banItem, copy);
         // A right-click selects the row before the menu shows; the address is taken then, so a

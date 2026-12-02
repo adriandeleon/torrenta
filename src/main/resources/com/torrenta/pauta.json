@@ -169,14 +169,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "KBD-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-01",
-      "kind": "pending",
-      "reason": "A few actions are not yet commands in the one registry.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "KBD-03",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-03",
@@ -461,7 +453,7 @@
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/menus/#menu-05",
       "kind": "pending",
-      "reason": "Some rows and lists have no right-click menu.",
+      "reason": "The Trackers and web seed tables, the Log tab, the Settings lists and the sidebar's rows have no right-click menu yet.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -670,14 +662,6 @@
       "url": "https://pauta-project.dev/6.2.0/templates/confirm-dialog/#conf-12",
       "kind": "pending",
       "reason": "Some confirmation questions cannot yet be tested without a screen.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "FIND-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-04",
-      "kind": "pending",
-      "reason": "The Debug Log's find bar opens with Ctrl+F in its window, not yet through a command of the registry.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
