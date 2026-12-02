@@ -39,6 +39,10 @@ How code is written here, carried from Termina and Editora.
   `-color-danger-*`, `-color-warning-*` or `-color-success-*`, and a `ladder()` lives only in a
   token. `StyleContrastTest` holds it.
 
+- **A menu's font is its own** (MENU-16): `.context-menu`, its rows' labels and their
+  `.accelerator-text` are set in `ui-font.css` (Inter 14px, the chords 11px), never inherited from
+  the node a menu opened from; `MenuFontTest` reads them off a real right-click menu.
+
 ## Null annotations (JSpecify, checked by NullAway; Editora's)
 
 - **Every package is `@NullMarked`** in its `package-info.java`, and NullAway (an Error Prone plugin,

@@ -30,3 +30,24 @@
     -fx-font-family: "JetBrains Mono", "monospace";
     -fx-font-size: 12px;
 }
+
+/*
+ * Every menu the app draws (MENU-16, Pauta 6.2.0): the menu bar's drop-downs, right-click menus,
+ * a menu button's: titles in Inter 14px regular, chords in 11px, set on the menu and its rows
+ * themselves, in pixels, so the size of the node a menu was opened from never reaches it.
+ */
+.context-menu {
+    -fx-font-family: "Inter", "System", "sans-serif";
+    -fx-font-size: 14px;
+}
+
+.context-menu .menu-item > .label {
+    -fx-font-family: "Inter", "System", "sans-serif";
+    -fx-font-size: 14px;
+    -fx-font-weight: normal;
+}
+
+.context-menu .menu-item .accelerator-text {
+    -fx-font-family: "Inter", "System", "sans-serif";
+    -fx-font-size: 11px;
+}

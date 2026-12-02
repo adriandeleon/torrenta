@@ -76,6 +76,9 @@ anything user-visible.
 
 ### Changed
 
+- **The menu bar is in the title bar by default** on Windows and Linux, as in every adl app; Settings →
+  General → "Merge the menu bar into the title bar" turned off brings back the system title bar, after
+  a restart. Menus read in Inter at one size, whatever they were opened from.
 - **The palette lists every command and says what each does.** A line under the list describes the
   selected command; one that cannot run now (nothing selected, an engine without it, Simple mode)
   stays listed, grayed, and its line says it is not available now. What can run comes first.

@@ -95,7 +95,7 @@ code does about it. Read the entries for the part you are about to change before
 - **The menu bar in the title bar is `StageStyle.EXTENDED`** (`ui.ExtendedWindow`, Editora's, with
   JavaFX 27's `HeaderBar`), never `UNDECORATED`: the platform keeps its buttons, drag, double-click
   and edge resize. `initStyle` throws once a stage has been shown, so `MainWindow`'s constructor
-  reads `ui.extendedWindow` first and the setting applies on restart; the top of the window asks
+  reads `ui.extendedWindow` first (on by default, WIN-03; off falls back to a decorated window) and the setting applies on restart; the top of the window asks
   `stage.getStyle()`, never the setting, so the two cannot disagree. The menu bar is
   `HeaderDragType.NONE` (a header drags by default, and a menu that drags cannot open) and the title
   `DRAGGABLE_SUBTREE` (`DRAGGABLE` misses the label's text node). The buttons' style (and, on Windows

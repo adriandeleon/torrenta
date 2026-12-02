@@ -198,16 +198,16 @@ class SettingsTest {
     }
 
     @Test
-    void theMenuBarStaysUnderTheTitleBarUnlessAsked(@TempDir Path dir) throws IOException {
+    void theMenuBarIsInTheTitleBarUnlessTurnedOff(@TempDir Path dir) throws IOException {
         Path file = dir.resolve(Settings.FILE_NAME);
         Settings settings = new Settings(file);
         settings.load();
-        assertFalse(settings.extendedWindow(), "off by default: it changes how the window is decorated");
-        settings.setExtendedWindow(true);
+        assertTrue(settings.extendedWindow(), "on by default (WIN-03): the menu bar in the title bar");
+        settings.setExtendedWindow(false);
         settings.save();
         Settings read = new Settings(file);
         read.load();
-        assertTrue(read.extendedWindow());
+        assertFalse(read.extendedWindow(), "the fall-back to a decorated window is kept");
     }
 
     @Test
