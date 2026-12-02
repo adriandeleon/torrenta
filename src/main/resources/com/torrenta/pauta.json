@@ -121,35 +121,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PERF-03",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-03",
-      "kind": "pending",
-      "reason": "Some background answers are not yet guarded against arriving after a newer request.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PERF-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/performance/#perf-04",
       "kind": "pending",
       "reason": "Not every background thread is named and a daemon.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-06",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-06",
-      "kind": "pending",
-      "reason": "Some redraws are not yet coalesced to one per frame.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-23",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-23",
-      "kind": "pending",
-      "reason": "Some work driven by typing does not wait for a pause.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -174,22 +150,6 @@
       "url": "https://pauta-project.dev/6.2.0/performance/#perf-09",
       "kind": "pending",
       "reason": "Some hot paths still allocate more than they need.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-11",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-11",
-      "kind": "pending",
-      "reason": "A few things that grow are not yet bounded.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-13",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-13",
-      "kind": "pending",
-      "reason": "Some windows do not yet release everything they held when closed.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

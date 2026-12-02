@@ -59,7 +59,7 @@ public final class LabelStore {
     }
 
     /** Runs {@code listener} after every write, on the writing thread; how a change reaches settings sync. */
-    public void setOnChanged(Runnable listener) {
+    public void setOnChanged(java.lang.@org.jspecify.annotations.Nullable Runnable listener) {
         onChanged = listener == null ? () -> {} : listener;
     }
 

@@ -50,8 +50,26 @@ final class Sparkline extends Region {
         }
         setPrefSize(width, height);
         setMinSize(Region.USE_PREF_SIZE, height);
-        widthProperty().addListener(o -> redraw());
-        heightProperty().addListener(o -> redraw());
+        // One redraw a pulse for a resize, however many of the two sizes moved (PERF-06).
+        widthProperty().addListener(o -> requestRedraw());
+        heightProperty().addListener(o -> requestRedraw());
+    }
+
+    /** A redraw is queued for the next pulse: a second request finds it and queues nothing. */
+    private boolean redrawPending;
+
+    private void requestRedraw() {
+        if (redrawPending) return;
+        redrawPending = true;
+        javafx.application.Platform.runLater(() -> {
+            redrawPending = false;
+            redraw();
+        });
+    }
+
+    /** Whether a redraw waits for the next pulse: the test's. */
+    boolean redrawPending() {
+        return redrawPending;
     }
 
     /** See {@link #zeroBefore}; off by default, since a torrent's past before it was watched is unknown. */

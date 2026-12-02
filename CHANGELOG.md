@@ -149,6 +149,10 @@ anything user-visible.
 
 ### Fixed
 
+- **Typing a source in New Torrent no longer walks the disk at every key.** The folder is sized once
+  typing pauses; a dropped or browsed one at once. The web API's failed-login memory is capped at
+  ten thousand addresses, and a closed window lets go of the listeners it had left on the
+  settings, the theme and the error echo.
 - **A typo in an option no longer passes for a torrent file.** Torrenta refuses an option it does
   not know, with one dash or two, naming it, and skips the JVM options a launcher can leave
   (`--add-exports`, `--add-opens`, `-p`) instead of refusing them.

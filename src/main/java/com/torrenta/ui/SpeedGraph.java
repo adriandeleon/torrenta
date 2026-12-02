@@ -102,8 +102,9 @@ final class SpeedGraph extends VBox {
         plot.setPrefWidth(400);
         canvas.widthProperty().bind(plot.widthProperty());
         canvas.heightProperty().bind(plot.heightProperty());
-        canvas.widthProperty().addListener(o -> paint());
-        canvas.heightProperty().addListener(o -> paint());
+        // One paint a pulse for a resize, however many of the two sizes moved (PERF-06).
+        canvas.widthProperty().addListener(o -> requestPaint());
+        canvas.heightProperty().addListener(o -> requestPaint());
         VBox.setVgrow(plot, Priority.ALWAYS);
         getChildren().addAll(head, plot);
         showLegend(0, 0, 0, 0);
@@ -149,6 +150,23 @@ final class SpeedGraph extends VBox {
                 + " down=" + latest.map(s -> Bytes.rate(s.download())).orElse("—")
                 + " up=" + latest.map(s -> Bytes.rate(s.upload())).orElse("—")
                 + " peak-down=" + Bytes.rate(p.peakDownload()) + " peak-up=" + Bytes.rate(p.peakUpload());
+    }
+
+    /** A paint is queued for the next pulse: a second request finds it and queues nothing. */
+    private boolean paintPending;
+
+    private void requestPaint() {
+        if (paintPending) return;
+        paintPending = true;
+        javafx.application.Platform.runLater(() -> {
+            paintPending = false;
+            paint();
+        });
+    }
+
+    /** Whether a paint waits for the next pulse: the test's. */
+    boolean paintPending() {
+        return paintPending;
     }
 
     private void paint() {

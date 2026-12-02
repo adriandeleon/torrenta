@@ -162,7 +162,14 @@ final class CreateDialog {
 
         // ---- the source ----
         source.setPromptText(tr("dialog.create.source.prompt"));
-        source.textProperty().addListener((o, was, now) -> sourceChanged());
+        // Typed: sized once typing pauses, not a walk of the disk per keystroke (PERF-23). Dropped or
+        // chosen (the field not focused): at once.
+        typingPause.setOnFinished(e -> sourceChanged());
+        source.textProperty().addListener((o, was, now) -> {
+            if (settingSource) return; // setSource sizes it itself
+            if (source.isFocused()) typingPause.playFromStart();
+            else sourceChanged();
+        });
         Button file = new Button(tr("dialog.create.file"));
         file.setOnAction(e -> chooseFile());
         Button folder = new Button(tr("dialog.create.folder"));
@@ -313,6 +320,7 @@ final class CreateDialog {
         stage.setScene(scene);
         DialogFit.install(stage);
         stage.setOnHidden(e -> {
+            typingPause.stop();
             hashGeneration++;
             sizeGeneration++;
         });
@@ -348,7 +356,14 @@ final class CreateDialog {
 
     /** Fills the source in, as a drop or the capture hook does; the rest stays as it is. */
     void setSource(Path path) {
-        source.setText(path.toAbsolutePath().normalize().toString());
+        // Chosen or dropped: sized at once, wherever the focus is.
+        settingSource = true;
+        try {
+            source.setText(path.toAbsolutePath().normalize().toString());
+        } finally {
+            settingSource = false;
+        }
+        sourceChanged();
     }
 
     Scene scene() {
@@ -370,7 +385,16 @@ final class CreateDialog {
 
     // ---- the source ------------------------------------------------------------------------------
 
+    /** How long typing in the source must pause before the folder is walked. */
+    static final javafx.util.Duration TYPING_PAUSE = javafx.util.Duration.millis(300);
+
+    private final javafx.animation.PauseTransition typingPause = new javafx.animation.PauseTransition(TYPING_PAUSE);
+
+    /** setSource is writing the field: its own sizing follows, the listener's is not wanted. */
+    private boolean settingSource;
+
     private void sourceChanged() {
+        typingPause.stop();
         String text = source.getText().trim();
         title.setText(
                 text.isEmpty()

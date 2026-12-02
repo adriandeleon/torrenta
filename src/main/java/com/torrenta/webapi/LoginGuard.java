@@ -1,6 +1,7 @@
 package com.torrenta.webapi;
 
-import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -15,9 +16,16 @@ public final class LoginGuard {
     /** How long a ban lasts. */
     public static final long BAN_MILLIS = 60 * 60 * 1000;
 
+    /**
+     * Addresses remembered at most (PERF-11): a spray of addresses must not grow the map for the
+     * life of the process. Past it, a lapsed ban goes first, then the address heard from longest ago.
+     */
+    public static final int MAX_ADDRESSES = 10_000;
+
     private record Count(int failures, long bannedUntil) {}
 
-    private final Map<String, Count> counts = new HashMap<>();
+    /** In order of the last failure, oldest first. */
+    private final Map<String, Count> counts = new LinkedHashMap<>(16, 0.75f, true);
 
     /** Whether {@code address} may try now. */
     public synchronized boolean allowed(String address, long now) {
@@ -34,7 +42,23 @@ public final class LoginGuard {
         int failures = c.failures() + 1;
         boolean ban = failures >= MAX_FAILURES;
         counts.put(address, new Count(failures, ban ? now + BAN_MILLIS : 0));
+        if (counts.size() > MAX_ADDRESSES) trim(now);
         return ban;
+    }
+
+    /** Lapsed bans out first, then the oldest until the cap holds. */
+    private void trim(long now) {
+        counts.values().removeIf(c -> c.bannedUntil() != 0 && now >= c.bannedUntil());
+        Iterator<String> oldest = counts.keySet().iterator();
+        while (counts.size() > MAX_ADDRESSES && oldest.hasNext()) {
+            oldest.next();
+            oldest.remove();
+        }
+    }
+
+    /** How many addresses are remembered: the test's. */
+    synchronized int size() {
+        return counts.size();
     }
 
     /** A good login from {@code address}: its count starts over. */
