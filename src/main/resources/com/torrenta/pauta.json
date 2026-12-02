@@ -401,14 +401,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "SET-06",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-06",
-      "kind": "pending",
-      "reason": "Settings have no palette commands of their own.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "SET-08",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/settings/#set-08",

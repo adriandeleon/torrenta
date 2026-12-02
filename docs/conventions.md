@@ -17,7 +17,9 @@ How code is written here, carried from Termina and Editora.
   question, or the free form the torrent list uses), and its button says Remove. **Every editable
   `Spinner` gets `Spinners.commitOnBlur`**, or a number typed before Tab is dropped.
 - **A new setting is a key, two accessors, a row with keywords, a line in `reload()` and in
-  `OWNED_KEYS`** (for Reset). Keywords are what the search box finds; the title leads them.
+  `OWNED_KEYS`** (for Reset), **and an entry in `SettingsRows`** with `command.<title key>` and its
+  `.desc` in all six catalogues (SET-06: the row is a palette command; `SettingsCommandsTest` fails on
+  a row missing from the list). Keywords are what the search box finds; the title leads them.
 - **Version comes from the pom** through `build-info.properties`; nothing else states it.
 - **A command is titled and described by its id** (KBD-03): `new Command("area.name", …)` reads
   `command.area.name` and `command.area.name.desc` from the catalogue (a `{0}` is the app's name),
