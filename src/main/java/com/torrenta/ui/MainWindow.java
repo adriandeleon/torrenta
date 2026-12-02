@@ -523,7 +523,7 @@ public final class MainWindow {
         stage.showingProperty().addListener((o, was, now) -> windowInFront = now && stage.isFocused());
         session.setWindowInFront(() -> windowInFront);
         // "Follow the system": the desktop's light or dark, as it changes (ICON-16).
-        Theme.followSystem(settings::theme, this::applyAppearance);
+        Theme.followSystem(settings::theme, followTheme);
         // The battery and the network's cost, off the FX thread: on Linux it is the system bus.
         Thread.ofVirtual()
                 .name("conditions")
@@ -1187,12 +1187,22 @@ public final class MainWindow {
         Platform.exit();
     }
 
+    /** What the theme follower tells, kept so the window can take it back at shutdown. */
+    private final Runnable followTheme = this::applyAppearance;
+
     /** Once: what the window owns, before the engine is stopped behind it. */
     private void shutdown() {
         if (shutDown) return;
         shutDown = true;
         rememberDivider();
         rememberWindow();
+        // What outlives the window lets go of it (PERF-13): the settings, which are App's; the
+        // labels and session; the theme follower and the crash echo, which are the process's.
+        settings.setOnSaved(null);
+        labels.setOnChanged(null);
+        session.setWindowInFront(() -> false);
+        Theme.stopFollowing(followTheme);
+        DebugLog.onUncaught(null);
         log.removeLogBridge();
         session.close();
         webApi.close();
@@ -3161,13 +3171,19 @@ public final class MainWindow {
         };
     }
 
+    /** The latest publications read asked for: an older read's answer, arriving late, is dropped (PERF-03). */
+    private final java.util.concurrent.atomic.AtomicLong publicationsAsked =
+            new java.util.concurrent.atomic.AtomicLong();
+
     /** Any thread: what this machine publishes, by the current version's id, read off the FX thread. */
     private void refreshPublications() {
+        long mine = publicationsAsked.incrementAndGet();
         Thread.ofVirtual().name("publications").start(() -> {
             Map<String, com.torrenta.engine.Publication> byId = new java.util.HashMap<>();
             for (com.torrenta.engine.Publication p : session.publications())
                 if (!p.torrentId().isEmpty()) byId.put(p.torrentId(), p);
             Platform.runLater(() -> {
+                if (mine != publicationsAsked.get()) return; // a newer read is on its way
                 publishedById = Map.copyOf(byId);
                 publicationMarks.set(publicationMarks.get() + 1);
             });

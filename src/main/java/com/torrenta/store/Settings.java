@@ -565,7 +565,7 @@ public final class Settings {
     }
 
     /** Runs after every successful save, on the saving thread: settings sync listens here. */
-    public void setOnSaved(Runnable listener) {
+    public void setOnSaved(@Nullable Runnable listener) {
         onSaved = listener;
     }
 
