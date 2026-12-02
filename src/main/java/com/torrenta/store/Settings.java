@@ -983,8 +983,12 @@ public final class Settings {
         }
     }
 
+    /**
+     * The menu bar in the title bar (WIN-03): on by default where the OS allows it (Windows, Linux); off
+     * falls back to a decorated window with the menu bar under the title. Applied at the next start.
+     */
     public boolean extendedWindow() {
-        return readBoolean(UI_EXTENDED_WINDOW, false);
+        return readBoolean(UI_EXTENDED_WINDOW, true);
     }
 
     public void setExtendedWindow(boolean on) {

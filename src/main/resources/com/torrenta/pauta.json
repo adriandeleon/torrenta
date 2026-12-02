@@ -281,14 +281,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "WIN-03",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/window-shell/#win-03",
-      "kind": "pending",
-      "reason": "The menu bar is not yet in the title bar by default.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "WIN-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/window-shell/#win-04",
@@ -389,7 +381,7 @@
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/menus/#menu-16",
       "kind": "pending",
-      "reason": "Menus drawn by the app do not yet follow one style and zoom.",
+      "reason": "Menus are drawn in Inter at 14 and 11 pixels, but there is no interface zoom yet for them to follow.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
