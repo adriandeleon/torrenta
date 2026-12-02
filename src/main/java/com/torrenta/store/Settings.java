@@ -137,6 +137,8 @@ public final class Settings {
     public static final String WEBAPI_ROOT_FOLDER = "webapi.rootFolder";
     /** Whether the icon toolbar under the menu bar shows; View → Toolbar flips it. */
     public static final String UI_TOOLBAR = "ui.toolbar";
+    /** The status bar shows (WIN-01): on unless the person hid it. */
+    public static final String UI_STATUS_BAR = "ui.statusBar";
     /** Simple mode: the window with the essentials only; View → Simple Mode flips it. */
     public static final String UI_SIMPLE = "ui.simple";
     /** Whether the sidebar of filters shows beside the list; View → Sidebar flips it. */
@@ -863,6 +865,14 @@ public final class Settings {
 
     public void setToolbar(boolean shown) {
         properties.setProperty(UI_TOOLBAR, String.valueOf(shown));
+    }
+
+    public boolean statusBar() {
+        return readBoolean(UI_STATUS_BAR, true);
+    }
+
+    public void setStatusBar(boolean shown) {
+        properties.setProperty(UI_STATUS_BAR, String.valueOf(shown));
     }
 
     public boolean simple() {

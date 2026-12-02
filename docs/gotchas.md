@@ -195,7 +195,9 @@ code does about it. Read the entries for the part you are about to change before
   libtorrent's `piece_availability`, empty for a seed), a `Sparkline` whose window shrinks to the
   history the selection has (`Sparkline.window`), then the facts. Two columns at `WIDE` (760 px)
   and up, one below. The Log tab is the event log filtered by torrent id.
-- **The status bar's right-hand group keeps its width; the message gives way.** Rates with a
+- **The status bar's right-hand group keeps its width; the message gives way.** The message (the
+  echo area, WIN-01) and its Undo are at the left; the port, the leak pill and the DHT open the
+  right-hand group, then the rates with a
   minute's `Sparkline` each (zero before the session's first sample: it starts idle), the
   alternative-speed pill, free space on the download folder's volume (read every ten polls on the
   poll thread, `FreeSpace.sentence(disk, -1)`), the error pill.

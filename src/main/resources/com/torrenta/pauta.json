@@ -289,14 +289,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "WIN-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/window-shell/#win-01",
-      "kind": "pending",
-      "reason": "The status bar's layout does not yet follow the family's.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "WIN-03",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/window-shell/#win-03",
@@ -470,14 +462,6 @@
       "url": "https://pauta-project.dev/6.2.0/settings/#set-08",
       "kind": "pending",
       "reason": "Preferences and session state share one file.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-12",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-12",
-      "kind": "pending",
-      "reason": "There is no export and import of the whole configuration.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

@@ -97,6 +97,15 @@ public final class App extends Application {
             System.err.println(AppInfo.NAME + ": no instance lock on " + configDir + ": " + e.getMessage());
         }
 
+        // An import staged by the last run (File → Import Configuration…) is put in place now, once
+        // this process holds the folder and before anything reads it (SET-12).
+        try {
+            int imported = com.torrenta.store.ConfigArchive.applyPending(configDir);
+            if (imported > 0) System.err.println(AppInfo.NAME + ": imported " + imported + " configuration files");
+        } catch (IOException e) {
+            System.err.println(AppInfo.NAME + ": the staged import could not be applied: " + e.getMessage());
+        }
+
         // A server's run: the session without a window, and without the toolkit ever loading.
         if (cli.headless(System.getProperty("jpackage.app-path"))) {
             System.setProperty("java.awt.headless", "true");

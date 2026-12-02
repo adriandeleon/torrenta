@@ -8,6 +8,12 @@ anything user-visible.
 
 ### Added
 
+- **Export and import the whole configuration.** File → Export Configuration… writes your settings,
+  lists and torrents' resume data to a zip named for the time (`torrenta-config-2026-12-01-1530.zip`);
+  File → Import Configuration… reads one back, and it takes effect the next time Torrenta starts.
+  Publishing keys, logs and the running instance's lock stay out of it.
+- **The status bar can be hidden.** View → Status Bar shows or hides it, and the choice is kept. Its
+  message now sits at the left, with the network's entries beside the rates on the right.
 - **Every right-click action is a command.** What the Files, Peers, Search, RSS and saved-view menus
   do, the log windows' Copy and Clear, and the Help menu's Download and Skip for an update are
   commands now: the palette finds them ("Peers: Ban Peer", "Debug Log: Find") and Settings →

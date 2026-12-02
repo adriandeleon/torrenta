@@ -568,6 +568,13 @@ public final class MainWindow {
         table = buildTable();
         root.setCenter(buildCenter());
         statusBar = buildStatusBar();
+        // Shown unless the person hid it (WIN-01): View → Status Bar, kept as ui.statusBar.
+        statusBar.setVisible(settings.statusBar());
+        statusBar.managedProperty().bind(statusBar.visibleProperty());
+        statusBar.visibleProperty().addListener((o, was, now) -> {
+            settings.setStatusBar(now);
+            settings.saveLater();
+        });
         root.setBottom(statusBar);
         baseCommands = buildCommands();
         commands = baseCommands;
@@ -1998,6 +2005,10 @@ public final class MainWindow {
                 undoNewest();
             });
             later.play();
+        } else if (action.startsWith("config-export:")) {
+            exportConfigurationTo(Path.of(action.substring("config-export:".length())));
+        } else if (action.startsWith("config-import:")) {
+            importConfigurationFrom(Path.of(action.substring("config-import:".length())));
         } else if (action.startsWith("export-to:")) {
             // The selection exported into a folder, as Export does past its (native) chooser.
             export(exportTargets(selectedTorrents(), Path.of(action.substring("export-to:".length()))));
@@ -2798,6 +2809,54 @@ public final class MainWindow {
      * this machine (or the capture hook's), each read and planned on a worker, then the chosen
      * torrents brought over on another; the session logs the summary and each failure.
      */
+    /** File → Export Configuration…: the config folder as a zip named for the time (SET-12). */
+    private void exportConfiguration() {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle(tr("dialog.exportConfig.title"));
+        chooser.setInitialFileName(com.torrenta.store.ConfigArchive.fileName(java.time.LocalDateTime.now()));
+        chooser.getExtensionFilters()
+                .add(new javafx.stage.FileChooser.ExtensionFilter(tr("settings.search.export.filter"), "*.zip"));
+        java.io.File chosen = chooser.showSaveDialog(stage);
+        if (chosen != null) exportConfigurationTo(chosen.toPath());
+    }
+
+    /** Writes the zip on a virtual thread, the settings saved first, and says how it went. */
+    void exportConfigurationTo(Path zip) {
+        settings.flush();
+        Thread.ofVirtual().name("config-export").start(() -> {
+            try {
+                int files = com.torrenta.store.ConfigArchive.export(configDir, zip);
+                Platform.runLater(() -> setStatus(tr("status.configExported", files, zip)));
+            } catch (IOException | RuntimeException e) {
+                String why = String.valueOf(e.getMessage());
+                Platform.runLater(() -> setStatus(tr("status.configExportFailed", zip, why), EngineEvent.Level.ERROR));
+            }
+        });
+    }
+
+    /** File → Import Configuration…: a zip Export wrote, put in place at the next start (SET-12). */
+    private void importConfiguration() {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle(tr("dialog.importConfig.title"));
+        chooser.getExtensionFilters()
+                .add(new javafx.stage.FileChooser.ExtensionFilter(tr("settings.search.export.filter"), "*.zip"));
+        java.io.File chosen = chooser.showOpenDialog(stage);
+        if (chosen != null) importConfigurationFrom(chosen.toPath());
+    }
+
+    /** Stages the zip's files on a virtual thread and says they take effect at the next start. */
+    void importConfigurationFrom(Path zip) {
+        Thread.ofVirtual().name("config-import").start(() -> {
+            try {
+                int files = com.torrenta.store.ConfigArchive.stage(zip, configDir);
+                Platform.runLater(() -> setStatus(tr("status.configImported", files, zip, AppInfo.NAME)));
+            } catch (IOException | RuntimeException e) {
+                String why = String.valueOf(e.getMessage());
+                Platform.runLater(() -> setStatus(tr("status.configImportFailed", zip, why), EngineEvent.Level.ERROR));
+            }
+        });
+    }
+
     private void importFromClient() {
         if (engine == null || (importDialog != null && importDialog.isShowing())) return;
         Path home = Path.of(System.getProperty("user.home"));
@@ -5025,6 +5084,18 @@ public final class MainWindow {
                         null,
                         gate("file.importFromClient", always),
                         this::importFromClient),
+                new Command(
+                        "app.exportConfiguration",
+                        tr("command.exportConfiguration"),
+                        null,
+                        always,
+                        this::exportConfiguration),
+                new Command(
+                        "app.importConfiguration",
+                        tr("command.importConfiguration"),
+                        null,
+                        always,
+                        this::importConfiguration),
                 new Command("engine.retry", tr("command.retryEngine"), null, engineDown, () -> startEngine(profile)),
                 new Command("view.search", tr("command.search"), Chords.of("view.search"), always, this::showSearch),
                 new Command(
@@ -5122,6 +5193,12 @@ public final class MainWindow {
                         null,
                         always,
                         () -> toolbar.setVisible(!toolbar.isVisible())),
+                new Command(
+                        "view.toggleStatusBar",
+                        tr("menu.view.statusBar"),
+                        null,
+                        always,
+                        () -> statusBar.setVisible(!statusBar.isVisible())),
                 new Command(
                         "tool.sidebar",
                         tr("menu.view.sidebar"),
@@ -5366,6 +5443,20 @@ public final class MainWindow {
             if (id == null || !command(id).label().equals(item.getText())) out.add(path);
         }
         return out;
+    }
+
+    /** Whether the status bar shows: the test's (WIN-01). */
+    boolean statusBarShowing() {
+        return statusBar.isVisible();
+    }
+
+    /** The status bar's entries, left to right, by their own (last) style class: the test's (WIN-01). */
+    List<String> statusBarOrder() {
+        return statusBar.getChildren().stream()
+                .map(n -> n.getStyleClass().isEmpty()
+                        ? n.getClass().getSimpleName()
+                        : n.getStyleClass().getLast())
+                .toList();
     }
 
     /** The commands the toolbar's buttons run, the palette's among them: the test's (TBAR-08). */
@@ -5672,6 +5763,9 @@ public final class MainWindow {
                         new SeparatorMenuItem(),
                         menuItem("file.importFromClient"),
                         new SeparatorMenuItem(),
+                        menuItem("app.exportConfiguration"),
+                        menuItem("app.importConfiguration"),
+                        new SeparatorMenuItem(),
                         menuItem("rss.runRules"),
                         menuItem("app.settings"),
                         menuItem("engine.switchProfile"),
@@ -5688,6 +5782,9 @@ public final class MainWindow {
         CheckMenuItem toolbarItem = checkItem("view.toggleToolbar");
         toolbarItem.setSelected(toolbar.isVisible());
         toolbar.visibleProperty().addListener((o, was, now) -> toolbarItem.setSelected(now));
+        CheckMenuItem statusBarItem = checkItem("view.toggleStatusBar");
+        statusBarItem.setSelected(statusBar.isVisible());
+        statusBar.visibleProperty().addListener((o, was, now) -> statusBarItem.setSelected(now));
         CheckMenuItem sidebarItem = checkItem("tool.sidebar");
         sidebarItem.setSelected(sidebar.isVisible());
         sidebar.visibleProperty().addListener((o, was, now) -> sidebarItem.setSelected(now));
@@ -5725,6 +5822,7 @@ public final class MainWindow {
                         menuItem("view.previous"),
                         new SeparatorMenuItem(),
                         toolbarItem,
+                        statusBarItem,
                         sidebarItem,
                         sidebarRightItem,
                         detailItem,
@@ -7236,14 +7334,16 @@ public final class MainWindow {
         undoOffer.setVisible(false);
         undoOffer.setOnMouseClicked(e -> undoNewest());
         undoOfferTimeout.setOnFinished(e -> undoOffer.setVisible(false));
+        // The echo area at the left (WIN-01, WIN-16): the message and its Undo; the network's
+        // entries open the right-hand group.
         HBox bar = new HBox(
                 12,
-                portStatus,
-                leakPill,
-                dhtStatus,
                 status,
                 undoOffer,
                 spacer,
+                portStatus,
+                leakPill,
+                dhtStatus,
                 down,
                 up,
                 altSpeedToggle,
