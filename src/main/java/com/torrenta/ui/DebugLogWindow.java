@@ -32,6 +32,8 @@ final class DebugLogWindow {
     private final Stage stage = new Stage();
     private final TextArea text = new TextArea();
     private final Label path = new Label();
+    /** Shortcut+F, a node under the text (FIND-01). */
+    private final FindBar findBar = new FindBar(text);
 
     /** {@code onReport} opens Report a Problem, the way to take this log to an issue. */
     DebugLogWindow(Window owner, Runnable onReport) {
@@ -74,7 +76,7 @@ final class DebugLogWindow {
         HBox buttons = new HBox(8, refresh, copy, clear, export, report, spacer, close);
         buttons.setAlignment(Pos.CENTER_LEFT);
 
-        VBox root = new VBox(10, text, path, buttons);
+        VBox root = new VBox(10, text, findBar, path, buttons);
         root.setPadding(new Insets(12));
 
         Scene scene = new Scene(root, 820, 460);
@@ -86,6 +88,18 @@ final class DebugLogWindow {
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) stage.hide();
         });
+        // Find, and run again while the bar is open, the next match (FIND-04); F3 and Shift+F3 step.
+        scene.getAccelerators()
+                .put(
+                        new javafx.scene.input.KeyCodeCombination(
+                                KeyCode.F, javafx.scene.input.KeyCombination.SHORTCUT_DOWN),
+                        findBar::openOrNext);
+        scene.getAccelerators().put(new javafx.scene.input.KeyCodeCombination(KeyCode.F3), () -> findBar.step(true));
+        scene.getAccelerators()
+                .put(
+                        new javafx.scene.input.KeyCodeCombination(
+                                KeyCode.F3, javafx.scene.input.KeyCombination.SHIFT_DOWN),
+                        () -> findBar.step(false));
 
         stage.setTitle(tr("debugLog.title", AppInfo.NAME));
         stage.setScene(scene);
@@ -148,6 +162,15 @@ final class DebugLogWindow {
 
     boolean isShowing() {
         return stage.isShowing();
+    }
+
+    /** The text the find bar selected: its active match. */
+    String selectedText() {
+        return text.getSelectedText();
+    }
+
+    FindBar findBar() {
+        return findBar;
     }
 
     /** For a capture of the window itself. */

@@ -42,7 +42,11 @@ selected torrent, `select-first`, `select-rows:<i>+<j>…`, `sort:<column id>[:d
 after every shot has the sort, the shown rows in order with `*` on the selected ones, and the focused
 one), `message-log` / `message-log:<query>` (the status bar's history card; its visible
 lines are printed), `report-problem` (Help → Report a Problem; the PNG is of it, and after the shot a
-`report=` line has what was replaced, whether it fits the link, and `report-line=`s its first 60 lines), `debug-log` (the Debug Log window; `-Dtorrenta.captureLogProbe=true` pushes a warning and an
+`report=` line has what was replaced, whether it fits the link, and `report-line=`s its first 60 lines), `debug-log-find:<query>` (the Debug Log's find bar opened and the query typed, `~` a space; the
+search lands after the typing pause, so add `wait:600,debug-log-find-state` for a `debug-log-find=`
+line with the count and the selected match), `log-filter:<words>` (the Event Log window's filter; the
+`log-window=` line has `shown=`), `detail-log-filter:<words>` (the Log tab's; the shot shows it),
+`debug-log` (the Debug Log window; `-Dtorrenta.captureLogProbe=true` pushes a warning and an
 uncaught exception through the real path before the shot and prints what the log caught, then
 `uncaught-echo=`, the status bar's echo of it),
 `detail:<tab>` to show the detail pane on a tab (`detail:overview` prints `overview-header=`,

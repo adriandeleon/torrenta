@@ -32,6 +32,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableCell;
@@ -172,6 +173,11 @@ final class DetailPane extends VBox {
     private final ObservableList<TorrentDetail.Tracker> trackerItems = FXCollections.observableArrayList();
     private final TableView<TorrentDetail.Tracker> trackers = new TableView<>(trackerItems);
     private final ListView<EventLog.Line> logList = new ListView<>();
+    /** The Log tab's filter field (FIND-03): words a line must have. */
+    private final TextField logFilter = new TextField();
+    /** The torrent whose lines the Log tab lists, or null for none. */
+    private @Nullable String logTorrent;
+
     private FilteredList<EventLog.Line> logItems;
     /** The selected torrent's graph; fed every tick, painted only while its tab shows. */
     private final SpeedGraph speed = new SpeedGraph(600, false);
@@ -550,8 +556,8 @@ final class DetailPane extends VBox {
         tabs.setVisible(true);
         tabs.setManaged(true);
         if (another && logItems != null) {
-            String id = g.id();
-            logItems.setPredicate(e -> id.equals(e.event().torrentId()));
+            logTorrent = g.id();
+            refilterLog();
             if (!logItems.isEmpty()) logList.scrollTo(logItems.size() - 1);
         }
 
@@ -657,6 +663,7 @@ final class DetailPane extends VBox {
         webSeedItems.clear();
         lastPieces = new boolean[0];
         shownFileCount = 0;
+        logTorrent = null;
         if (logItems != null) logItems.setPredicate(e -> false);
         speedHistory = null;
         speed.clear();
@@ -1071,7 +1078,42 @@ final class DetailPane extends VBox {
                 setGraphic(box);
             }
         });
-        return logList;
+        logFilter.setPromptText(tr("logFilter.prompt"));
+        logFilter.setAccessibleText(tr("logFilter.prompt"));
+        logFilter.getStyleClass().add("detail-log-filter");
+        logFilter.textProperty().addListener((o, was, now) -> refilterLog());
+        logFilter.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() != javafx.scene.input.KeyCode.ESCAPE) return;
+            // A box with words empties; an empty one gives the list the keyboard (FIND-14).
+            if (!logFilter.getText().isEmpty()) logFilter.clear();
+            else logList.requestFocus();
+            e.consume();
+        });
+        VBox.setVgrow(logList, Priority.ALWAYS);
+        VBox box = new VBox(6, logFilter, logList);
+        box.getStyleClass().add("detail-log-box");
+        box.setPadding(new javafx.geometry.Insets(6, 0, 0, 0));
+        return box;
+    }
+
+    private void refilterLog() {
+        FilteredList<EventLog.Line> items = logItems;
+        if (items == null) return;
+        String id = logTorrent;
+        String words = logFilter.getText();
+        items.setPredicate(e -> id != null && id.equals(e.event().torrentId()) && LogFilter.matches(words, e.text()));
+    }
+
+    TextField logFilter() {
+        return logFilter;
+    }
+
+    /** The Log tab's lines as it lists them now. */
+    List<String> logLines() {
+        FilteredList<EventLog.Line> items = logItems;
+        return items == null
+                ? List.of()
+                : items.stream().map(EventLog.Line::text).toList();
     }
 
     // ---- tabs -----------------------------------------------------------------------------------
