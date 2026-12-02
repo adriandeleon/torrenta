@@ -8,6 +8,11 @@ anything user-visible.
 
 ### Added
 
+- **Right-click menus everywhere there is a list.** The Trackers and web seed tables, a torrent's Log
+  tab, the detail pane's tabs and the view strip, every table in Settings (watch folders, feeds, rules,
+  search providers, definitions, engine profiles, categories and tags), the Add dialog's files, the
+  tags, import and RSS rule dialogs' lists have one, and each of its rows is a command the palette
+  finds too.
 - **Export and import the whole configuration.** File → Export Configuration… writes your settings,
   lists and torrents' resume data to a zip named for the time (`torrenta-config-2026-12-01-1530.zip`);
   File → Import Configuration… reads one back, and it takes effect the next time Torrenta starts.

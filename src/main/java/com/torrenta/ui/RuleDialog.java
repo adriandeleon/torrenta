@@ -78,6 +78,20 @@ final class RuleDialog {
     private final CheckBox smartFilter = new CheckBox(tr("dialog.rule.smartFilter"));
     private final Spinner<Integer> ignoreDays = new Spinner<>();
     /** Each feed's tick, by its id, in the feeds' order; the list draws only the visible rows (PERF-08). */
+    /** Every feed ticked ({@code on}) or none: the feed list's menu and the window's commands (KBD-01). */
+    void tickAllFeeds(boolean on) {
+        feedTicks.values().forEach(t -> t.set(on));
+    }
+
+    /** The selected match's title to the clipboard. */
+    void copySelectedMatch() {
+        String match = matches.getSelectionModel().getSelectedItem();
+        if (match == null) return;
+        javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+        content.putString(match);
+        javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+    }
+
     private final java.util.Map<String, javafx.beans.property.BooleanProperty> feedTicks =
             new java.util.LinkedHashMap<>();
 
@@ -174,6 +188,12 @@ final class RuleDialog {
                 }));
         feedList.setFixedCellSize(26);
         feedList.getStyleClass().add("rule-feeds");
+        // Its right-click menu (MENU-05): every feed ticked or none; the window's commands run it too.
+        javafx.scene.control.MenuItem allFeeds = new javafx.scene.control.MenuItem(tr("dialog.rule.feeds.all"));
+        allFeeds.setOnAction(e -> tickAllFeeds(true));
+        javafx.scene.control.MenuItem noFeeds = new javafx.scene.control.MenuItem(tr("dialog.rule.feeds.noneTicked"));
+        noFeeds.setOnAction(e -> tickAllFeeds(false));
+        feedList.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(allFeeds, noFeeds)));
         // Every row's height and the border's: two feeds show whole, a long list scrolls.
         feedList.setPrefHeight(Math.clamp(26 * Math.max(1, feeds.size()) + 12, 64, 112));
         feedList.setMinHeight(64);
@@ -226,6 +246,9 @@ final class RuleDialog {
         Accessible.name(matches, tr("a11y.matches"));
         matches.setPlaceholder(new Label(tr("dialog.rule.matches.placeholder")));
         matches.setFocusTraversable(false);
+        javafx.scene.control.MenuItem copyMatch = new javafx.scene.control.MenuItem(tr("common.copy"));
+        copyMatch.setOnAction(e -> copySelectedMatch());
+        matches.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(copyMatch)));
         VBox.setVgrow(matches, Priority.ALWAYS);
         Label matchesHint = hint(tr("dialog.rule.matches.hint"));
         VBox right = new VBox(6, matchesHeading, matches, matchesHint);

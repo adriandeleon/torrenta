@@ -1242,6 +1242,180 @@ final class SettingsWindow {
     SettingsWindow(Settings settings) {
         this.settings = settings;
         build();
+        installTableMenus();
+    }
+
+    /**
+     * The Settings tables' actions, each a command of the window's registry (KBD-01, MENU-05): the
+     * buttons under a table, its right-click menu and the command run the same method. By id, with the
+     * page the command opens before it acts.
+     */
+    static final Map<String, Category> TABLE_ACTIONS = tableActionPages();
+
+    private static Map<String, Category> tableActionPages() {
+        Map<String, Category> pages = new java.util.LinkedHashMap<>();
+        for (String id : List.of("settings.categories.remove", "settings.tags.remove")) pages.put(id, Category.LABELS);
+        for (String id : List.of("settings.watch.add", "settings.watch.edit", "settings.watch.remove"))
+            pages.put(id, Category.WATCH);
+        for (String id : List.of(
+                "settings.feeds.add",
+                "settings.feeds.edit",
+                "settings.feeds.remove",
+                "settings.feeds.refresh",
+                "settings.rules.add",
+                "settings.rules.edit",
+                "settings.rules.duplicate",
+                "settings.rules.remove")) pages.put(id, Category.RSS);
+        for (String id : List.of(
+                "settings.providers.add",
+                "settings.providers.edit",
+                "settings.providers.remove",
+                "settings.providers.test",
+                "settings.definitions.toggle",
+                "settings.definitions.reload",
+                "settings.definitions.openFolder",
+                "settings.definitions.export")) pages.put(id, Category.SEARCH);
+        for (String id : List.of(
+                "settings.profiles.add",
+                "settings.profiles.edit",
+                "settings.profiles.remove",
+                "settings.profiles.test",
+                "settings.profiles.useNext",
+                "settings.profiles.switchNow")) pages.put(id, Category.ENGINE_PROFILES);
+        return java.util.Collections.unmodifiableMap(pages);
+    }
+
+    /** What a table action does: the method its button calls. */
+    private Runnable tableAction(String id) {
+        return switch (id) {
+            case "settings.categories.remove" -> this::deleteCategory;
+            case "settings.tags.remove" -> this::deleteTag;
+            case "settings.watch.add" -> this::addWatchFolder;
+            case "settings.watch.edit" -> this::editWatchFolder;
+            case "settings.watch.remove" -> this::removeWatchFolder;
+            case "settings.feeds.add" -> () -> addRssFeed("");
+            case "settings.feeds.edit" -> this::editRssFeed;
+            case "settings.feeds.remove" -> this::removeRssFeed;
+            case "settings.feeds.refresh" -> this::refreshFeedsNow;
+            case "settings.rules.add" -> () -> addRule("", "");
+            case "settings.rules.edit" -> this::editRule;
+            case "settings.rules.duplicate" -> this::duplicateRule;
+            case "settings.rules.remove" -> this::removeRule;
+            case "settings.providers.add" -> this::addSearchProvider;
+            case "settings.providers.edit" -> this::editSearchProvider;
+            case "settings.providers.remove" -> this::removeSearchProvider;
+            case "settings.providers.test" -> this::testSearchProvider;
+            case "settings.definitions.toggle" -> this::toggleDefinition;
+            case "settings.definitions.reload" -> this::reloadDefinitionsPressed;
+            case "settings.definitions.openFolder" -> () -> openDefinitionFolder.run();
+            case "settings.definitions.export" -> this::exportDefinitionsPressed;
+            case "settings.profiles.add" -> this::addProfile;
+            case "settings.profiles.edit" -> this::editProfile;
+            case "settings.profiles.remove" -> this::removeProfile;
+            case "settings.profiles.test" -> this::testProfile;
+            case "settings.profiles.useNext" -> this::useProfileNext;
+            case "settings.profiles.switchNow" -> this::switchProfileNow;
+            default -> throw new IllegalArgumentException("no table action " + id);
+        };
+    }
+
+    /** Refresh: the selected feed now, or every feed when none is selected. */
+    private void refreshFeedsNow() {
+        if (rssService == null) return;
+        Feed selected = rssTable.getSelectionModel().getSelectedItem();
+        if (selected == null) rssService.refreshAll();
+        else rssService.refresh(selected.id());
+    }
+
+    /** The rule dialog while it is open, for the window's commands on its lists; else null. */
+    @Nullable
+    RuleDialog openRuleDialog() {
+        return ruleDialog;
+    }
+
+    /** Runs table action {@code id}, the window's command for it having opened its page. */
+    void runTableAction(String id) {
+        tableAction(id).run();
+    }
+
+    /** Each table's right-click menu: its buttons' actions, by the same methods (MENU-05). */
+    private void installTableMenus() {
+        tableMenu(categoryTable, "settings.categories.remove", tr("common.remove"));
+        tableMenu(tagList, "settings.tags.remove", tr("common.remove"));
+        tableMenu(
+                watchTable,
+                "settings.watch.add",
+                tr("settings.table.add"),
+                "settings.watch.edit",
+                tr("common.edit"),
+                "settings.watch.remove",
+                tr("common.remove"));
+        tableMenu(
+                rssTable,
+                "settings.feeds.add",
+                tr("settings.table.add"),
+                "settings.feeds.edit",
+                tr("common.edit"),
+                "settings.feeds.remove",
+                tr("common.remove"),
+                "settings.feeds.refresh",
+                tr("settings.rss.refresh"));
+        tableMenu(
+                rulesTable,
+                "settings.rules.add",
+                tr("settings.table.add"),
+                "settings.rules.edit",
+                tr("common.edit"),
+                "settings.rules.duplicate",
+                tr("settings.rss.duplicate"),
+                "settings.rules.remove",
+                tr("common.remove"));
+        tableMenu(
+                searchTable,
+                "settings.providers.add",
+                tr("settings.table.add"),
+                "settings.providers.edit",
+                tr("common.edit"),
+                "settings.providers.remove",
+                tr("common.remove"),
+                "settings.providers.test",
+                tr("settings.search.test"));
+        tableMenu(
+                definitionTable,
+                "settings.definitions.toggle",
+                tr("settings.search.toggle"),
+                "settings.definitions.reload",
+                tr("settings.search.reload"),
+                "settings.definitions.openFolder",
+                tr("settings.search.openFolder"),
+                "settings.definitions.export",
+                tr("settings.search.export"));
+        tableMenu(
+                profileTable,
+                "settings.profiles.add",
+                tr("settings.table.add"),
+                "settings.profiles.edit",
+                tr("common.edit"),
+                "settings.profiles.remove",
+                tr("common.remove"),
+                "settings.profiles.test",
+                tr("settings.engine.test"),
+                "settings.profiles.useNext",
+                tr("settings.engine.useNext"),
+                "settings.profiles.switchNow",
+                tr("settings.engine.switchNow"));
+    }
+
+    /** A right-click menu on {@code target}: rows of (command id, row text) pairs, each running its action. */
+    private void tableMenu(javafx.scene.control.Control target, String... idsAndTexts) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        for (int i = 0; i < idsAndTexts.length; i += 2) {
+            Runnable action = tableAction(idsAndTexts[i]);
+            javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(idsAndTexts[i + 1]);
+            item.setOnAction(e -> action.run());
+            menu.getItems().add(item);
+        }
+        target.setContextMenu(ContextMenus.register(menu));
     }
 
     /** Types into the search box as the user would, so a capture can reach any row. */
@@ -2576,6 +2750,7 @@ final class SettingsWindow {
 
         VBox tags = section(page, tr("settings.labels.tags"));
         tagList = new ListView<>();
+        Accessible.name(tagList, tr("settings.labels.tags"));
         tagList.setPrefHeight(130);
         tagList.setPlaceholder(new Label(tr("settings.labels.tags.empty")));
         newTag = new TextField();
@@ -2899,12 +3074,7 @@ final class SettingsWindow {
                 .bind(rssTable.getSelectionModel().selectedItemProperty().isNull());
         remove.setOnAction(e -> removeRssFeed());
         Button refreshNow = new Button(tr("settings.rss.refresh"));
-        refreshNow.setOnAction(e -> {
-            if (rssService == null) return;
-            Feed selected = rssTable.getSelectionModel().getSelectedItem();
-            if (selected == null) rssService.refreshAll();
-            else rssService.refresh(selected.id());
-        });
+        refreshNow.setOnAction(e -> refreshFeedsNow());
         HBox buttons = new HBox(6, add, edit, remove, refreshNow);
         buttons.setAlignment(Pos.CENTER_LEFT);
         Label hint = new Label(tr("settings.rss.feeds.hint"));

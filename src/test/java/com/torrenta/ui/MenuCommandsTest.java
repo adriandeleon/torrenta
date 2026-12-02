@@ -60,7 +60,25 @@ class MenuCommandsTest {
             "eventLog.copy",
             "eventLog.clear",
             "help.downloadUpdate",
-            "help.skipUpdate");
+            "help.skipUpdate",
+            "trackers.add",
+            "trackers.remove",
+            "trackers.copyUrl",
+            "webSeeds.add",
+            "webSeeds.remove",
+            "webSeeds.copyUrl",
+            "detailLog.copy",
+            "addDialog.priority.high",
+            "addDialog.priority.skip",
+            "tags.onAll",
+            "tags.offAll",
+            "import.tick",
+            "import.untick",
+            "rule.copyMatch",
+            "rule.allFeeds",
+            "rule.noFeeds",
+            "settings.watch.add",
+            "settings.profiles.switchNow");
 
     @Test
     void everyMenuRowsActionIsARegisteredCommand(@TempDir Path dir) {
@@ -115,6 +133,87 @@ class MenuCommandsTest {
                     .filter(path -> !path.contains("> " + categories + " >"))
                     .toList();
             assertEquals(List.of(), rows);
+        }
+    }
+
+    /**
+     * Every menu command that opens no dialog runs with nothing selected and does nothing harmful: the
+     * guard each one has for an empty selection or a closed dialog.
+     */
+    @Test
+    void theMenuCommandsDoNothingWithNothingToActOn(@TempDir Path dir) {
+        try (WindowFixture f = WindowFixture.open(dir, new FakeEngine())) {
+            for (String id : List.of(
+                    "files.open",
+                    "files.openFolder",
+                    "files.rename",
+                    "files.stream",
+                    "files.copyStreamUrl",
+                    "peers.ban",
+                    "peers.copyAddress",
+                    "search.addResult",
+                    "search.copyLink",
+                    "search.openDetail",
+                    "search.onlyProvider",
+                    "search.hideProvider",
+                    "search.onlyCategory",
+                    "rss.addArticle",
+                    "rss.downloadArticle",
+                    "rss.openLink",
+                    "rss.copyLink",
+                    "rss.createRule",
+                    "rss.toggleRead",
+                    "rss.markFeedRead",
+                    "filter.renameView",
+                    "filter.requeryView",
+                    "filter.deleteView",
+                    "debugLog.copySelection",
+                    "messageLog.copy",
+                    "messageLog.clear",
+                    "eventLog.copy",
+                    "eventLog.clear",
+                    "trackers.remove",
+                    "trackers.copyUrl",
+                    "webSeeds.remove",
+                    "webSeeds.copyUrl",
+                    "detailLog.copy",
+                    "addDialog.priority.high",
+                    "addDialog.priority.normal",
+                    "addDialog.priority.low",
+                    "addDialog.priority.skip",
+                    "tags.onAll",
+                    "tags.offAll",
+                    "import.tick",
+                    "import.untick",
+                    "rule.copyMatch",
+                    "rule.allFeeds",
+                    "rule.noFeeds",
+                    "settings.categories.remove",
+                    "settings.tags.remove",
+                    "settings.watch.edit",
+                    "settings.watch.remove",
+                    "settings.feeds.edit",
+                    "settings.feeds.remove",
+                    "settings.feeds.refresh",
+                    "settings.rules.edit",
+                    "settings.rules.duplicate",
+                    "settings.rules.remove",
+                    "settings.providers.edit",
+                    "settings.providers.remove",
+                    "settings.providers.test",
+                    "settings.definitions.toggle",
+                    "settings.definitions.reload",
+                    "settings.definitions.openFolder",
+                    "settings.profiles.edit",
+                    "settings.profiles.remove",
+                    "settings.profiles.test",
+                    "settings.profiles.useNext")) {
+                f.action(id);
+                Fx.pulse();
+            }
+            f.action("rule.noFeeds"); // with Settings built now, through its open-rule-dialog check
+            assertTrue(Fx.call(f.window::commandIds).contains("settings.profiles.useNext"));
+            f.action("settings-close");
         }
     }
 }

@@ -125,4 +125,30 @@ final class AccessibleNames {
         String classes = String.join(".", node.getStyleClass());
         return node.getClass().getSimpleName() + id + (classes.isEmpty() ? "" : "." + classes);
     }
+
+    /**
+     * MENU-05: the lists, tables and trees in {@code scene} with no right-click menu, as {@code Type.class
+     * < parent…}. A list that only navigates (the sidebars, a palette's) is left out, as the rule leaves it.
+     */
+    static List<String> listsWithoutMenu(Scene scene) {
+        List<String> out = new ArrayList<>();
+        collectLists(scene.getRoot(), out);
+        return out;
+    }
+
+    private static final List<String> NAVIGATION = List.of("palette-list", "settings-sidebar", "sidebar-tree");
+
+    private static void collectLists(Node node, List<String> out) {
+        boolean list = node instanceof ListView<?>
+                || node instanceof TableView<?>
+                || node instanceof TreeView<?>
+                || node instanceof TreeTableView<?>;
+        if (list) {
+            Control c = (Control) node;
+            if (c.getContextMenu() == null && c.getStyleClass().stream().noneMatch(NAVIGATION::contains))
+                out.add(describe(c));
+            return;
+        }
+        if (node instanceof Parent p) for (Node child : p.getChildrenUnmodifiable()) collectLists(child, out);
+    }
 }

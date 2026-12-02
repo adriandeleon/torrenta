@@ -234,6 +234,14 @@ final class ImportDialog {
         return rows.stream().filter(r -> r.chosen.get()).map(r -> r.item).toList();
     }
 
+    /** The selected rows ticked for import ({@code on}) or not, where the plan lets them be: the menu's and the commands'. */
+    void tickSelected(boolean on) {
+        for (Row row : table.getSelectionModel().getSelectedItems())
+            if (row.item.verdict().choosable()) row.chosen.set(on);
+        table.refresh();
+        updateButton();
+    }
+
     private void updateButton() {
         int n = chosen().size();
         importButton.setText(ImportText.importButton(n));

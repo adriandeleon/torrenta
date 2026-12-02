@@ -77,6 +77,34 @@ class AccessibleNamesTest {
                                 .toList()));
     }
 
+    /** MENU-05: every list, table and tree a window or dialog shows has a right-click menu. */
+    @Test
+    void everyListHasARightClickMenu(@TempDir Path dir) {
+        FakeEngine engine = new FakeEngine()
+                .put(FakeEngine.torrent("a1", "Alpha", TorrentState.DOWNLOADING, 0.5))
+                .put(FakeEngine.torrent("b2", "Beta", TorrentState.SEEDING, 1.0));
+        java.util.Map<String, String> found = new java.util.TreeMap<>();
+        try (WindowFixture f = WindowFixture.open(dir, engine)) {
+            for (List<String> state : STATES) {
+                for (String action : state) f.action(action);
+                Fx.pulse();
+                for (Window w : Fx.call(() -> List.copyOf(Window.getWindows()))) {
+                    if (!Fx.call(w::isShowing) || w.getScene() == null) continue;
+                    for (String c : Fx.call(() -> AccessibleNames.listsWithoutMenu(w.getScene())))
+                        found.putIfAbsent(c, state.toString());
+                }
+                Fx.run(f.window::closeDialogsForCapture);
+            }
+        }
+        assertEquals(
+                "",
+                String.join(
+                        "\n",
+                        found.entrySet().stream()
+                                .map(e -> e.getValue() + " " + e.getKey())
+                                .toList()));
+    }
+
     @Test
     void everyToolbarButtonRunsACommandAMenuHasToo(@TempDir Path dir) {
         try (WindowFixture f = WindowFixture.open(dir, new FakeEngine())) {
