@@ -88,6 +88,11 @@ anything user-visible.
 
 ### Changed
 
+- **Menus line their shortcuts up in one column.** Every row of the menu bar shows its icon, its name
+  and, at the right in the keyboard colour, the shortcut your key bindings give it now, rewritten the
+  moment you change one; right-click menus show theirs too. Rows that remove, delete or clear are in red,
+  and an on/off row carries a check mark before its name.
+
 - **Nothing waits for the disk on the window's thread.** The settings and the lists are read before the
   window is built, while the toolkit starts; categories, tags, watch folders, search providers and
   engine profiles are saved on a thread of their own (a save that fails is said on the status bar);

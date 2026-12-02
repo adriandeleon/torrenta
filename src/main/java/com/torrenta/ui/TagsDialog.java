@@ -101,8 +101,10 @@ final class TagsDialog {
         tagList = scroll;
         // Its right-click menu (MENU-05): the selected tag on every torrent, or on none; commands too.
         javafx.scene.control.MenuItem on = new javafx.scene.control.MenuItem(tr("dialog.tags.onAll"));
+        ContextMenus.tag(on, "tags.onAll");
         on.setOnAction(e -> tickSelected(true));
         javafx.scene.control.MenuItem off = new javafx.scene.control.MenuItem(tr("dialog.tags.offAll"));
+        ContextMenus.tag(off, "tags.offAll");
         off.setOnAction(e -> tickSelected(false));
         scroll.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(on, off)));
         Accessible.name(scroll, tr("sidebar.section.tags"));

@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 
 class CommandTest {
 
@@ -25,12 +24,15 @@ class CommandTest {
         return new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, control, false, false);
     }
 
+    /** MENU-02/15: a row shows its command's chord and never fires it; the scene does. */
     @Test
-    void aRealChordIsTheMenuItemsAccelerator() {
+    void aRealChordIsShownOnTheRowButNeverFiresFromIt() {
         KeyCombination chord = new KeyCodeCombination(KeyCode.L, KeyCombination.SHORTCUT_DOWN);
         Command c = command(chord, null);
-        assertSame(chord, c.menuAccelerator());
-        assertSame(chord, c.menuItem().getAccelerator());
+        KeyCombination shown = c.menuItem().getAccelerator();
+        assertInstanceOf(HintCombination.class, shown);
+        assertEquals(chord.getDisplayText(), shown.getDisplayText());
+        assertFalse(shown.match(press(KeyCode.L, false, true)));
     }
 
     /** Space and Delete are named in the menu but never fire from it: the table handles them. */

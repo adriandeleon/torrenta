@@ -122,9 +122,11 @@ code does about it. Read the entries for the part you are about to change before
   was the first traversable node. It is `setFocusTraversable(false)`; Ctrl+K (and Ctrl+F) reach it.
 - **Space and Delete are handled on the table, never as scene accelerators.** An accelerator fires
   on any unconsumed key press, and a text field does not consume Space — so a space typed into the
-  filter would pause the selection. `Command.hint` carries the key's name for the menus, where it
-  is the item's accelerator as a `HintCombination`: drawn in the accelerator column, never
-  matching a key, equal only to itself (KeyCombination's own equality compares modifiers alone).
+  filter would pause the selection. `Command.hint` carries the key's name for the menus: a menu
+  bar row's chord cell, a right-click row's accelerator as a `HintCombination` (drawn in the
+  accelerator column, never matching a key, equal only to itself: KeyCombination's own equality
+  compares modifiers alone). A `SeparatorMenuItem` is a `CustomMenuItem` too: a sweep of rows that
+  looks for `CustomMenuItem`s has to leave separators out first.
 - **"Paused" means paused by a person.** libtorrent's queue pauses auto-managed torrents too;
   `Torrent.paused` is `PAUSED && !AUTO_MANAGED`, and `pause()` clears `AUTO_MANAGED` first so the
   queue does not resume what the user stopped.
@@ -593,12 +595,13 @@ code does about it. Read the entries for the part you are about to change before
   Transmission engine), which hides the port and the DHT; free space needs `LOCAL_FILES`.
 - **A removed torrent's alert carries only the hash.** `remove()` reads the name first and raises
   the event itself; the `TORRENT_REMOVED` alert is not listened to.
-- **A rebind moves every chord live, and menu accelerators come off before any goes back on.**
-  `applyKeybindings` rebuilds `commands` from `baseCommands` (`Command.rebound`: a chord the
-  scene's own handler fires stays a hint, any other becomes the accelerator), sets every menu
-  item's accelerator to null and then to the new one (JavaFX takes an item's old chord out of the
-  scene when it changes, which took it from an item that had just moved onto it), re-puts the
-  scene accelerators it owns (`sceneActions`, plus any command on no menu), and the key filters
+- **A rebind moves every chord live, and no menu row fires one.** `applyKeybindings` rebuilds
+  `commands` from `baseCommands` (`Command.rebound`: a chord the scene's own handler fires stays a
+  hint, any other becomes the command's accelerator), writes each menu bar row's chord cell
+  (`MenuRow.setChord`) and each right-click row's `HintCombination`, re-puts every scene accelerator
+  (`sceneActions`, then every command's chord: the menu bar carries no accelerators since MENU-02,
+  and a `Control`'s context menu would put its items' accelerators into the scene and fight the
+  window's own), and the key filters
   (undo, saved views, Ctrl+Tab) read `matches(id, e)` live. Anything that shows a chord in words
   reads `chordText(id)`; a command left with none shows nothing (the clipboard offer is not made).
   `ui.paletteKey` from the first releases is read as `keys.palette` until the first edit drops

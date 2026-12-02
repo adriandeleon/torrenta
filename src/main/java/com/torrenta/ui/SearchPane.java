@@ -670,22 +670,29 @@ final class SearchPane extends VBox {
 
     private ContextMenu buildContextMenu(TableView<SearchRow> t) {
         MenuItem add = new MenuItem(tr("search.menu.add"));
+        ContextMenus.tag(add, "search.addResult");
         add.setGraphic(Icons.plus().at(Icons.MENU_SIZE));
         MenuItem copy = new MenuItem(tr("search.menu.copyLink"));
+        ContextMenus.tag(copy, "search.copyLink");
         copy.setGraphic(Icons.copy().at(Icons.MENU_SIZE));
         MenuItem detail = new MenuItem(tr("search.menu.openDetail"));
+        ContextMenus.tag(detail, "search.openDetail");
         detail.setGraphic(Icons.external().at(Icons.MENU_SIZE));
         MenuItem onlyProvider = new MenuItem();
+        ContextMenus.tag(onlyProvider, "search.onlyProvider");
         onlyProvider.setGraphic(Icons.find().at(Icons.MENU_SIZE));
         MenuItem hideProvider = new MenuItem();
+        ContextMenus.tag(hideProvider, "search.hideProvider");
         hideProvider.setGraphic(Icons.ban().at(Icons.MENU_SIZE));
         MenuItem onlyCategory = new MenuItem();
+        ContextMenus.tag(onlyCategory, "search.onlyCategory");
         onlyCategory.setGraphic(Icons.tag().at(Icons.MENU_SIZE));
         SeparatorMenuItem filterGroup = new SeparatorMenuItem();
         onlyProvider.setOnAction(e -> onlySelectedProvider());
         hideProvider.setOnAction(e -> hideSelectedProvider());
         onlyCategory.setOnAction(e -> onlySelectedCategory());
         MenuItem clear = new MenuItem(tr("command.searchClear"));
+        ContextMenus.tag(clear, "search.clear");
         clear.setGraphic(Icons.trash().at(Icons.MENU_SIZE));
         clear.setOnAction(e -> {
             clear();

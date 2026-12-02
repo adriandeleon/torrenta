@@ -400,12 +400,19 @@ final class RssPane extends VBox {
 
     private ContextMenu buildArticleMenu(TableView<ArticleRow> t) {
         MenuItem add = new MenuItem(tr("rss.menu.add"));
+        ContextMenus.tag(add, "rss.addArticle");
         MenuItem download = new MenuItem(tr("rss.menu.download"));
+        ContextMenus.tag(download, "rss.downloadArticle");
         MenuItem open = new MenuItem(tr("rss.menu.openLink"));
+        ContextMenus.tag(open, "rss.openLink");
         MenuItem copy = new MenuItem(tr("rss.menu.copyLink"));
+        ContextMenus.tag(copy, "rss.copyLink");
         MenuItem rule = new MenuItem(tr("rss.menu.createRule"));
+        ContextMenus.tag(rule, "rss.createRule");
         MenuItem toggle = new MenuItem(tr("rss.menu.markUnread"));
+        ContextMenus.tag(toggle, "rss.toggleRead");
         MenuItem feedRead = new MenuItem(tr("rss.menu.markFeedRead"));
+        ContextMenus.tag(feedRead, "rss.markFeedRead");
         add.setOnAction(e -> addSelectedArticle());
         download.setOnAction(e -> downloadSelectedArticle());
         open.setOnAction(e -> openSelectedLink());
@@ -434,10 +441,15 @@ final class RssPane extends VBox {
 
     private ContextMenu buildFeedMenu() {
         MenuItem refresh = new MenuItem(tr("rss.refresh"));
+        ContextMenus.tag(refresh, "rss.refreshFeed");
         MenuItem read = new MenuItem(tr("rss.menu.markRead"));
+        ContextMenus.tag(read, "rss.markFeedRead");
         MenuItem edit = new MenuItem(tr("common.edit"));
+        ContextMenus.tag(edit, "rss.editFeed");
         MenuItem remove = new MenuItem(tr("rss.feedMenu.remove"));
+        ContextMenus.tag(remove, "rss.removeFeed");
         MenuItem add = new MenuItem(tr("rss.feedMenu.addFeed"));
+        ContextMenus.tag(add, "rss.addFeed");
         refresh.setOnAction(e -> refreshSelected());
         read.setOnAction(e -> markFeedRead());
         edit.setOnAction(e -> editFeed());

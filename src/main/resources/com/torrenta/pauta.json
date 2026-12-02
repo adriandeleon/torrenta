@@ -353,43 +353,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "MENU-15",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-15",
-      "kind": "pending",
-      "reason": "Some menus drawn by the app do not show a command's chord.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-18",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-18",
-      "kind": "pending",
-      "reason": "Menu rows are not yet the family's height and spacing.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-02",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-02",
-      "kind": "pending",
-      "reason": "Menu rows still use the toolkit's own accelerators.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "MENU-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/menus/#menu-04",
       "kind": "pending",
       "reason": "Simple mode does not yet rebuild a shorter menu.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-12",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-12",
-      "kind": "pending",
-      "reason": "Destructive menu rows are not shown in red.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

@@ -102,8 +102,10 @@ final class MessageLogPopup {
         clear.setOnAction(e -> clearLog());
         // The list's own menu (MENU-05): the footer's two, which the window's commands run too.
         javafx.scene.control.MenuItem copyItem = new javafx.scene.control.MenuItem(tr("common.copy"));
+        ContextMenus.tag(copyItem, "messageLog.copy");
         copyItem.setOnAction(e -> copyLines());
         javafx.scene.control.MenuItem clearItem = new javafx.scene.control.MenuItem(tr("messageLog.clear"));
+        ContextMenus.tag(clearItem, "messageLog.clear");
         clearItem.setOnAction(e -> clearLog());
         list.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(copyItem, clearItem)));
         Region spacer = new Region();

@@ -22,7 +22,9 @@ class HelpMenuTest {
             f.action("menu:Help");
             List<String> rows = Fx.call(f.window::menuLines).stream()
                     .filter(l -> !l.startsWith("---"))
-                    .map(l -> l.replace(" [icon]", "").replaceAll("\\s{2,}.*$", ""))
+                    .map(l -> l.replace(" [icon]", "")
+                            .replaceAll(" \\{[^}]*}$", "")
+                            .replaceAll("\\s{2,}.*$", ""))
                     .toList();
             List<String> expected = List.of(
                     tr("command.palette.show"),

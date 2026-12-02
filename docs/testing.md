@@ -28,7 +28,7 @@
 `-Dtorrenta.captureAction=` runs
 window actions first: `select-all`, `palette`, `palette:<query>`, or a command id such as
 `torrent.pauseResume` (the ids of before KBD-02, `pause-resume`, still read: `store.CommandRenames`), `menu:<File|Torrent|View|Help>` or `context-menu` or `peer-menu` (the Peers tab's; `peer-ban` presses Ban Peer on the first peer) (opens that menu; the PNG is
-then of the popup and `menu=` lines list its items, `[icon]` after those with a glyph, a
+then of the popup and `menu=` lines list its items, `[icon]` after those with a glyph, `{chord}` after those with a chord, a
 submenu's items indented under it; `menu:Torrent>Queue` opens the submenu itself, from the
 keyboard), `toggle-simple` (Simple mode; every capture prints a `simple=` line: in force, `saved=`,
 `session=` for `--simple`, sidebar, strip, the detail tabs, the toolbar's buttons, the palette's

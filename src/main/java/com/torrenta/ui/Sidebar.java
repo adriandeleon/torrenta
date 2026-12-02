@@ -101,10 +101,13 @@ final class Sidebar extends VBox {
     /** The menu on a saved view: Rename…, Use the Current Filter, Delete…. */
     private javafx.scene.control.ContextMenu viewMenu(ViewActions viewActions, String slug) {
         javafx.scene.control.MenuItem rename = new javafx.scene.control.MenuItem(tr("sidebar.view.rename"));
+        ContextMenus.tag(rename, "filter.renameView");
         rename.setOnAction(e -> viewActions.rename(slug));
         javafx.scene.control.MenuItem use = new javafx.scene.control.MenuItem(tr("sidebar.view.useFilter"));
+        ContextMenus.tag(use, "filter.requeryView");
         use.setOnAction(e -> viewActions.useCurrentFilter(slug));
         javafx.scene.control.MenuItem delete = new javafx.scene.control.MenuItem(tr("sidebar.view.delete"));
+        ContextMenus.tag(delete, "filter.deleteView");
         delete.setOnAction(e -> viewActions.delete(slug));
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(rename, use, delete);
         menu.setOnShowing(e -> use.setDisable(!viewActions.canUseCurrentFilter()));
