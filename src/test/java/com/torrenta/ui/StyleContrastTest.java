@@ -158,4 +158,29 @@ class StyleContrastTest {
         String after = app.substring(app.lastIndexOf(".text-field:focus-visible"));
         assertEquals(1, after.split("\\{").length - 1, "the ring's block is the sheet's last");
     }
+
+    /**
+     * ICON-07 (Pauta 6.2.0): each state colour is one token, declared once in app.css's {@code .root}, and
+     * no rule in the app's sheets names the theme's role behind it or writes a {@code ladder()} out again.
+     */
+    @Test
+    void eachStateColourIsOneTokenAndTheRulesUseIt() throws Exception {
+        String app = read("app.css");
+        Matcher declared = Pattern.compile("(?m)^\\s*(-state-[a-z-]+)\\s*:").matcher(app);
+        Map<String, Integer> counts = new HashMap<>();
+        while (declared.find()) counts.merge(declared.group(1), 1, Integer::sum);
+        for (String token : List.of("-state-error", "-state-warning", "-state-success", "-state-key"))
+            assertEquals(1, counts.getOrDefault(token, 0), token + " declared once");
+        counts.forEach((token, n) -> assertEquals(1, n, token + " declared once"));
+        for (String sheet : List.of("app.css", "add-dialog.css", "settings.css")) {
+            for (String line : read(sheet).split("\n")) {
+                boolean token = line.strip().matches("-(state|torrenta)-[a-z-]+\\s*:.*");
+                if (token) continue;
+                assertTrue(
+                        !line.matches(".*-color-(danger|warning|success)-.*"),
+                        sheet + " names a state's role instead of its token: " + line.strip());
+                assertTrue(!line.contains("ladder("), sheet + " writes a ladder out again: " + line.strip());
+            }
+        }
+    }
 }

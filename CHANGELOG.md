@@ -65,6 +65,10 @@ anything user-visible.
 
 ### Changed
 
+- **The View menu's toggles are commands.** Toolbar, Sidebar, Details Pane, their sides, Simple Mode
+  and the two row densities are commands the palette finds and Settings → Keyboard can bind, under
+  the same words as the menu. Help's update rows read Download the Update and Skip This Version; the
+  version is on the status bar's badge.
 - **The window comes up before the engine starts.** The engine (and the re-adding of every torrent)
   now starts once the window's first frame is drawn; a burst of log lines, engine events or a
   command's output reaches the window in batches a frame apart rather than one at a time; and the

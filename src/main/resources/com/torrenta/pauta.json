@@ -329,14 +329,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "ICON-07",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-07",
-      "kind": "pending",
-      "reason": "State colours are not yet each named once as a token.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "ICON-18",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-18",
@@ -422,14 +414,6 @@
       "url": "https://pauta-project.dev/6.2.0/menus/#menu-18",
       "kind": "pending",
       "reason": "Menu rows are not yet the family's height and spacing.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-01",
-      "kind": "pending",
-      "reason": "Some menu rows are not commands from the registry.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

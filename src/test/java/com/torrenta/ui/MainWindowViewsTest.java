@@ -420,10 +420,10 @@ class MainWindowViewsTest {
                     "the newer version found",
                     () -> f.window.availableUpdateVersion().equals("99.0.0"));
             f.action("menu:Help");
-            fireShownItem(tr("menu.help.downloadUpdate", com.torrenta.AppInfo.NAME, "99.0.0"));
+            fireShownItem(tr("command.downloadUpdate"));
             assertTrue(f.opened.contains("https://example.org/r/99"), f.opened.toString());
             f.action("menu:Help");
-            fireShownItem(tr("menu.help.skipVersion", "99.0.0"));
+            fireShownItem(tr("command.skipUpdate"));
             assertEquals("99.0.0", Fx.call(() -> f.settings.dismissedUpdate()));
             assertEquals("", Fx.call(f.window::availableUpdateVersion));
             f.cancelDialogs();

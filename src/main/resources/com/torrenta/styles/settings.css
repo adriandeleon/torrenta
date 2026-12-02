@@ -110,7 +110,7 @@
 /* A Settings field whose text fails its check (TextCommit, SET-04): marked, and not written. */
 .text-field:invalid,
 .text-area:invalid {
-    -fx-border-color: -color-danger-emphasis;
+    -fx-border-color: -state-error-line;
     -fx-border-width: 1;
     -fx-border-radius: 4;
 }

@@ -102,4 +102,19 @@ class MenuCommandsTest {
             assertTrue(DebugLog.text().isEmpty() || !DebugLog.text().contains("a line the command copies"));
         }
     }
+
+    /**
+     * MENU-01: every row of the menu bar is a command's, with the command's title; the one exception is
+     * the Set Category submenu, whose rows are the categories there are, a choice the command makes.
+     */
+    @Test
+    void everyMenuBarRowIsACommandsRowWithItsTitle(@TempDir Path dir) {
+        try (WindowFixture f = WindowFixture.open(dir, new FakeEngine())) {
+            String categories = com.torrenta.i18n.Messages.tr("menu.torrent.setCategory");
+            List<String> rows = Fx.call(f.window::menuBarRowsNotCommands).stream()
+                    .filter(path -> !path.contains("> " + categories + " >"))
+                    .toList();
+            assertEquals(List.of(), rows);
+        }
+    }
 }
