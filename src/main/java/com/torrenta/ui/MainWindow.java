@@ -1671,6 +1671,32 @@ public final class MainWindow {
             messagePopup.setFilterForCapture(action.substring("message-log:".length()));
         } else if (action.equals("debug-log")) {
             showDebugLog();
+        } else if (action.startsWith("debug-log-find:")) {
+            // The Debug Log's find bar, opened as Shortcut+F opens it, the query typed (~ a space).
+            showDebugLog();
+            DebugLogWindow w = debugLogWindow;
+            if (w != null) {
+                w.findBar().openOrNext();
+                w.findBar()
+                        .field()
+                        .setText(action.substring("debug-log-find:".length()).replace('~', ' '));
+            }
+        } else if (action.equals("debug-log-find-state")) {
+            // After a wait: the count once the search has landed, which the lines printed at the
+            // actions' time are too early for.
+            DebugLogWindow w = debugLogWindow;
+            if (w != null)
+                System.out.println(
+                        "capture: debug-log-find=\"" + w.findBar().field().getText() + "\" count=\""
+                                + w.findBar().countText() + "\" selected=\"" + w.selectedText() + "\"");
+        } else if (action.startsWith("log-filter:")) {
+            logWindow().show();
+            logWindow()
+                    .filter()
+                    .setText(action.substring("log-filter:".length()).replace('~', ' '));
+        } else if (action.startsWith("detail-log-filter:")) {
+            detail.logFilter()
+                    .setText(action.substring("detail-log-filter:".length()).replace('~', ' '));
         } else if (action.startsWith("welcome-clipboard:")) {
             // The card as it would read with this on the clipboard, without touching the real one.
             welcome.showClipboard(action.substring("welcome-clipboard:".length()));
@@ -2098,9 +2124,22 @@ public final class MainWindow {
         System.out.println("capture: selected="
                 + table.getSelectionModel().getSelectedItems().size());
         if (palette.isShowing()) System.out.println("capture: palette=" + palette.visibleCommands());
-        if (logShowing()) System.out.println("capture: log-window=showing");
+        if (logShowing())
+            System.out.println("capture: log-window=showing shown="
+                    + logWindow().shown() + " filter=\"" + logWindow().filter().getText() + "\"");
+        if (!detail.logFilter().getText().isEmpty())
+            System.out.println(
+                    "capture: detail-log=filter=\"" + detail.logFilter().getText() + "\" lines=" + detail.logLines());
         if (messagePopup.isShowing()) System.out.println("capture: message-log=" + messagePopup.visibleLines());
-        if (debugLogWindow != null && debugLogWindow.isShowing()) System.out.println("capture: debug-log=showing");
+        DebugLogWindow debugShown = debugLogWindow;
+        if (debugShown != null && debugShown.isShowing()) {
+            FindBar bar = debugShown.findBar();
+            System.out.println("capture: debug-log=showing"
+                    + (bar.isOpen()
+                            ? " find=\"" + bar.field().getText() + "\" count=\"" + bar.countText() + "\" selected=\""
+                                    + debugShown.selectedText() + "\""
+                            : ""));
+        }
         if (reportWindow != null && reportWindow.isShowing()) System.out.println("capture: report=showing");
         if (currentDialog != null && currentDialog.isShowing()) {
             System.out.println("capture: dialog=" + currentDialog.title());

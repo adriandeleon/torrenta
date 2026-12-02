@@ -8,6 +8,10 @@ anything user-visible.
 
 ### Added
 
+- **Find in the Debug Log, filters over the logs.** Ctrl+F (Cmd+F on a Mac) in the Debug Log opens a
+  find bar under the text: it searches as you type with a count, Enter and Shift+Enter step through
+  the matches, Escape closes it. The Event Log window and a torrent's Log tab have a filter field
+  that keeps the lines with every word typed; Escape empties it, then returns to the list.
 - **Export in the Debug Log.** The Debug Log window can save what it holds to a file of your
   choosing, `torrenta-debug-<date>.log` by default.
 - **The theme can follow the system.** Settings → General → Theme → Follow the system uses

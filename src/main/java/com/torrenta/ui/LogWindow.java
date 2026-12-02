@@ -14,6 +14,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
@@ -44,6 +45,10 @@ final class LogWindow {
     private final CheckBox info = new CheckBox(tr("eventLog.info"));
     private final CheckBox warnings = new CheckBox(tr("eventLog.warnings"));
     private final CheckBox errors = new CheckBox(tr("eventLog.errors"));
+    /** The words a line must have (FIND-03): a log shown as a list is narrowed, not searched. */
+    private final TextField filter = new TextField();
+
+    private final TableView<EventLog.Line> table;
 
     LogWindow(Window owner, EventLog log) {
         this.log = log;
@@ -51,7 +56,7 @@ final class LogWindow {
         stage.initOwner(owner);
         stage.setTitle(tr("eventLog.title", AppInfo.NAME));
 
-        TableView<EventLog.Line> table = new TableView<>(visible);
+        table = new TableView<>(visible);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label(tr("eventLog.empty")));
         table.getStyleClass().add("event-table");
@@ -82,14 +87,24 @@ final class LogWindow {
             box.setSelected(true);
             box.selectedProperty().addListener((o, was, now) -> refilter());
         }
+        filter.setPromptText(tr("logFilter.prompt"));
+        filter.setAccessibleText(tr("logFilter.prompt"));
+        filter.setPrefColumnCount(18);
+        filter.textProperty().addListener((o, was, now) -> refilter());
+        filter.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() != KeyCode.ESCAPE) return;
+            escapeFilter();
+            e.consume(); // not the window's Escape, which hides it
+        });
         Button copy = new Button(tr("common.copy"));
         copy.setOnAction(e -> copyVisible());
         Button clear = new Button(tr("eventLog.clear"));
         clear.setOnAction(e -> log.clear());
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox bar = new HBox(10, new Label(tr("eventLog.show")), info, warnings, errors, spacer, copy, clear);
+        HBox bar = new HBox(10, filter, new Label(tr("eventLog.show")), info, warnings, errors, spacer, copy, clear);
         bar.setPadding(new Insets(8));
+        bar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         bar.getStyleClass().add("event-bar");
 
         BorderPane root = new BorderPane(table);
@@ -135,11 +150,28 @@ final class LogWindow {
         boolean i = info.isSelected();
         boolean w = warnings.isSelected();
         boolean e = errors.isSelected();
+        String words = filter.getText();
         visible.setPredicate(event -> switch (event.level()) {
-            case INFO -> i;
-            case WARNING -> w;
-            case ERROR -> e;
-        });
+                    case INFO -> i;
+                    case WARNING -> w;
+                    case ERROR -> e;
+                }
+                && LogFilter.matches(words, event.torrent(), event.text()));
+    }
+
+    /** Escape in the filter: a box with words empties, an empty one gives the list the keyboard (FIND-14). */
+    void escapeFilter() {
+        if (!filter.getText().isEmpty()) filter.clear();
+        else table.requestFocus();
+    }
+
+    TextField filter() {
+        return filter;
+    }
+
+    /** How many lines the filters let through. */
+    int shown() {
+        return visible.size();
     }
 
     private void copyVisible() {

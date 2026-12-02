@@ -689,75 +689,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "FIND-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-01",
-      "kind": "pending",
-      "reason": "The logs shown as text have no find bar.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "FIND-02",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-02",
-      "kind": "pending",
-      "reason": "There is no find bar that searches as you type with a count.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "FIND-03",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-03",
-      "kind": "pending",
-      "reason": "The list's filter box does not yet behave as the family's.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "FIND-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-04",
       "kind": "pending",
-      "reason": "No command opens a find bar.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "FIND-05",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-05",
-      "kind": "pending",
-      "reason": "There is no find bar to highlight matches.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "FIND-06",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-06",
-      "kind": "pending",
-      "reason": "There is no find bar to step through matches.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "FIND-07",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-07",
-      "kind": "pending",
-      "reason": "There is no find bar to close.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "FIND-09",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-09",
-      "kind": "pending",
-      "reason": "There is no find bar for editing chords to work in.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "FIND-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/find-bar/#find-10",
-      "kind": "pending",
-      "reason": "There is no find bar to report nothing found.",
+      "reason": "The Debug Log's find bar opens with Ctrl+F in its window, not yet through a command of the registry.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
