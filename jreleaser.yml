@@ -140,4 +140,8 @@ files:
     - path: 'artifacts/Torrenta-{{projectVersion}}-linux-x64.deb.asc'
     - path: 'artifacts/Torrenta-{{projectVersion}}-linux-x64.rpm'
     - path: 'artifacts/Torrenta-{{projectVersion}}-linux-x64.rpm.asc'
+    - path: 'artifacts/Torrenta-{{projectVersion}}-linux-x64.AppImage'
+    - path: 'artifacts/Torrenta-{{projectVersion}}-linux-x64.AppImage.asc'
+    - path: 'artifacts/Torrenta-{{projectVersion}}-linux-x64.tar.gz'
+    - path: 'artifacts/Torrenta-{{projectVersion}}-linux-x64.tar.gz.asc'
     - path: 'artifacts/torrenta-signing-key.asc'

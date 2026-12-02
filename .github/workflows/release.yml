@@ -285,6 +285,23 @@ jobs:
             echo "::error::the engine did not start in the packaged app"; exit 1; }
           echo "packaged smoke test: OK"
 
+      # The AppImage as a user runs it (REL-11): GitHub's runners have no FUSE to mount it, so the
+      # runtime unpacks it first, which runs the same tree. It must start its engine as the image did.
+      - name: Smoke-test the AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          set -euo pipefail
+          appimage="$(ls target/installers/*.AppImage)"
+          export TORRENTA_CAPTURE="$RUNNER_TEMP/appimage.png"
+          xvfb-run -a "$appimage" --config-dir "$RUNNER_TEMP/appimagecfg" > "$RUNNER_TEMP/appimage.log" 2>&1 || true
+          grep -q "capture: engine=libtorrent" "$RUNNER_TEMP/appimage.log" || {
+            grep -E '^capture:' "$RUNNER_TEMP/appimage.log" || cat "$RUNNER_TEMP/appimage.log"
+            echo "::error::the engine did not start in the AppImage"; exit 1; }
+          echo "AppImage smoke test: OK"
+
       # Apple scans the signed dmg and, if it passes, issues a ticket; stapling attaches it so Gatekeeper
       # accepts the dmg offline too. A rejection prints Apple's log, which names each offending file. The
       # checks at the end are what Gatekeeper does on a user's Mac: the dmg and the app inside it must both
@@ -392,7 +409,10 @@ jobs:
           shopt -s nullglob
           produced=0
           for file in *; do
-            ext="${file##*.}"
+            case "$file" in
+              *.tar.gz) ext=tar.gz ;;
+              *)        ext="${file##*.}" ;;
+            esac
             mv -v "$file" "Torrenta-$version-${{ matrix.target }}.$ext"
             produced=$((produced + 1))
           done
@@ -544,6 +564,8 @@ jobs:
             artifacts/Torrenta-*.msi
             artifacts/Torrenta-*.deb
             artifacts/Torrenta-*.rpm
+            artifacts/Torrenta-*.AppImage
+            artifacts/Torrenta-*.tar.gz
             artifacts/*.asc
 
       # jreleaser.yml names each file, so a missing one fails the checksum step before anything is

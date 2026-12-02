@@ -28,7 +28,7 @@ own installers and JReleaser is handed the finished files.
 
 | Target | Runner | Files |
 |---|---|---|
-| `linux-x64` | `ubuntu-latest` | `Torrenta-X.Y.Z-linux-x64.deb`, `.rpm` |
+| `linux-x64` | `ubuntu-latest` | `Torrenta-X.Y.Z-linux-x64.deb`, `.rpm`, `.AppImage`, `.tar.gz` |
 | `macos-arm64` | `macos-latest` | `Torrenta-X.Y.Z-macos-arm64.dmg` |
 | `windows-x64` | `windows-latest` | `Torrenta-X.Y.Z-windows-x64.msi` |
 
@@ -212,7 +212,7 @@ not a directory), so run it in a clone:
 
 ```bash
 git clone -q . /tmp/torrenta-jr && cd /tmp/torrenta-jr && mkdir artifacts
-for f in macos-arm64.dmg windows-x64.msi linux-x64.deb linux-x64.rpm; do echo x > artifacts/Torrenta-0.1.0-$f; done
+for f in macos-arm64.dmg windows-x64.msi linux-x64.deb linux-x64.rpm linux-x64.AppImage linux-x64.tar.gz; do echo x > artifacts/Torrenta-0.1.0-$f; done
 java scripts/release/ReleaseNotes.java --unreleased 0.1.0 CHANGELOG.md .github/release-notes.md out/release-notes.md
 JRELEASER_PROJECT_VERSION=0.1.0 JRELEASER_GITHUB_TOKEN=$(gh auth token) jreleaser full-release --dry-run
 ```

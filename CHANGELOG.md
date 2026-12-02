@@ -8,6 +8,9 @@ anything user-visible.
 
 ### Added
 
+- **An AppImage and a tarball for Linux.** Each release offers `Torrenta-X.Y.Z-linux-x64.AppImage`, one
+  file that runs on any distribution with GTK 3 and needs no root, and a `.tar.gz` of the app, each
+  signed like the `.deb` and `.rpm`.
 - **Downloads you can verify.** Every download of a release carries a build provenance attestation:
   `gh attestation verify <file> --repo adriandeleon/torrenta` says it was built by the release workflow
   from the tagged commit. The macOS dmg is launched after notarization, before it is published.

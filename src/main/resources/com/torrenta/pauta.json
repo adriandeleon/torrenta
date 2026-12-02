@@ -617,14 +617,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "REL-11",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/release/#rel-11",
-      "kind": "pending",
-      "reason": "The release does not offer an AppImage or a tarball.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "REL-17",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/release/#rel-17",
