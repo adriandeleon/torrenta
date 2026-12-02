@@ -50,6 +50,19 @@ final class TagsDialog {
 
     /** Every tag's state, in the list's order; the cells draw only the visible ones (PERF-08). */
     private final Map<String, javafx.beans.property.ObjectProperty<Tri>> states = new LinkedHashMap<>();
+    /** The list of tags, for the menu's and the commands' selected row. */
+    private javafx.scene.control.@Nullable ListView<String> tagList;
+
+    /** The selected tag on every torrent ({@code on}) or on none: the window's commands run it too. */
+    void tickSelected(boolean on) {
+        var list = tagList;
+        if (list == null) return;
+        String tag = list.getSelectionModel().getSelectedItem();
+        var state = tag == null ? null : states.get(tag);
+        if (state == null) return;
+        state.set(on ? Tri.ON : Tri.OFF);
+        list.refresh();
+    }
 
     /** The tags that started mixed: only those can be set back to mixed. */
     private final java.util.Set<String> startedMixed = new java.util.HashSet<>();
@@ -85,6 +98,13 @@ final class TagsDialog {
         scroll.setPlaceholder(hint(tr("dialog.tags.noTags")));
         scroll.setPrefHeight(Math.min(260, 28 * Math.max(1, all.size()) + 16));
         scroll.getStyleClass().add("tags-list");
+        tagList = scroll;
+        // Its right-click menu (MENU-05): the selected tag on every torrent, or on none; commands too.
+        javafx.scene.control.MenuItem on = new javafx.scene.control.MenuItem(tr("dialog.tags.onAll"));
+        on.setOnAction(e -> tickSelected(true));
+        javafx.scene.control.MenuItem off = new javafx.scene.control.MenuItem(tr("dialog.tags.offAll"));
+        off.setOnAction(e -> tickSelected(false));
+        scroll.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(on, off)));
         Accessible.name(scroll, tr("sidebar.section.tags"));
 
         newTags.setPromptText(tr("dialog.tags.newTags.prompt"));

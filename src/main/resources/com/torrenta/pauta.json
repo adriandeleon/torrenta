@@ -417,14 +417,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "MENU-05",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-05",
-      "kind": "pending",
-      "reason": "The Trackers and web seed tables, the Log tab, the Settings lists and the sidebar's rows have no right-click menu yet.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "MENU-12",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/menus/#menu-12",

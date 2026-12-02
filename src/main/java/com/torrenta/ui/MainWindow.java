@@ -593,6 +593,7 @@ public final class MainWindow {
         detail.setCommands(
                 id -> commands.stream().filter(c -> c.id().equals(id)).findFirst());
         detail.setMoreMenu(buildContextMenu());
+        detail.setTabMenu(new ContextMenu(menuItem("tool.detail"), menuItem("view.detailSide")));
         detail.setEvents(log.events());
         detail.setFilesToChoose(settings::filesToPick);
         // The rows' sentence reads the mark; equal snapshots redraw nothing, so a change of it does.
@@ -5080,6 +5081,7 @@ public final class MainWindow {
                     "filter.show." + status.key(), null, always, () -> chooseFilter(SidebarFilter.status(status))));
         }
         all.addAll(menuCommands(always));
+        all.addAll(settingsTableCommands(always));
         return all.stream().map(this::simpleGate).toList();
     }
 
@@ -5141,7 +5143,60 @@ public final class MainWindow {
                 in("eventLog.copy", always, () -> logWindow().copyVisible()),
                 in("eventLog.clear", always, () -> logWindow().clearLog()),
                 new Command("help.downloadUpdate", null, updateOffered, this::downloadUpdate),
-                new Command("help.skipUpdate", null, updateOffered, this::skipUpdate));
+                new Command("help.skipUpdate", null, updateOffered, this::skipUpdate),
+                in("trackers.add", always, detail::addTrackers),
+                in("trackers.remove", detail.trackerChosen(), detail::removeSelectedTracker),
+                in("trackers.copyUrl", detail.trackerChosen(), detail::copySelectedTrackerUrl),
+                in("webSeeds.add", always, detail::addWebSeeds),
+                in("webSeeds.remove", detail.webSeedChosen(), detail::removeSelectedWebSeed),
+                in("webSeeds.copyUrl", detail.webSeedChosen(), detail::copySelectedWebSeed),
+                in("detailLog.copy", always, detail::copyLogLines),
+                in("addDialog.priority.high", always, () -> prioritizeInAddDialog(com.torrenta.engine.Priority.HIGH)),
+                in(
+                        "addDialog.priority.normal",
+                        always,
+                        () -> prioritizeInAddDialog(com.torrenta.engine.Priority.NORMAL)),
+                in("addDialog.priority.low", always, () -> prioritizeInAddDialog(com.torrenta.engine.Priority.LOW)),
+                in("addDialog.priority.skip", always, () -> prioritizeInAddDialog(com.torrenta.engine.Priority.IGNORE)),
+                in("tags.onAll", always, () -> tickInTagsDialog(true)),
+                in("tags.offAll", always, () -> tickInTagsDialog(false)),
+                in("import.tick", always, () -> tickInImportDialog(true)),
+                in("import.untick", always, () -> tickInImportDialog(false)),
+                in("rule.copyMatch", always, () -> inRuleDialog(RuleDialog::copySelectedMatch)),
+                in("rule.allFeeds", always, () -> inRuleDialog(d -> d.tickAllFeeds(true))),
+                in("rule.noFeeds", always, () -> inRuleDialog(d -> d.tickAllFeeds(false))));
+    }
+
+    /** One command per Settings table action (KBD-01, MENU-05): its page opened, then the action run. */
+    private List<Command> settingsTableCommands(BooleanBinding always) {
+        List<Command> out = new ArrayList<>();
+        SettingsWindow.TABLE_ACTIONS.forEach((id, page) -> out.add(in(id, always, () -> {
+            openSettingsPage(page.name());
+            settingsWindow().runTableAction(id);
+        })));
+        return out;
+    }
+
+    private void prioritizeInAddDialog(com.torrenta.engine.Priority p) {
+        AddDialog d = currentDialog;
+        if (d != null && d.isShowing()) d.prioritizeSelected(p);
+    }
+
+    private void tickInTagsDialog(boolean on) {
+        TagsDialog d = tagsDialog;
+        if (d != null) d.tickSelected(on);
+    }
+
+    private void tickInImportDialog(boolean on) {
+        ImportDialog d = importDialog;
+        if (d != null) d.tickSelected(on);
+    }
+
+    private void inRuleDialog(Consumer<RuleDialog> then) {
+        ifSettingsBuilt(sw -> {
+            RuleDialog d = sw.openRuleDialog();
+            if (d != null) then.accept(d);
+        });
     }
 
     /** A menu's command: titled from the catalogue ("Peers: Ban Peer"), with no chord until one is given. */
@@ -5882,6 +5937,9 @@ public final class MainWindow {
         StackPane centre2 = new StackPane(transfersFrame, searchPane, rssPane);
         VBox.setVgrow(centre2, Priority.ALWAYS);
         viewStrip = new ViewStrip(this::show);
+        // Built on the first right-click: the commands come after the centre.
+        viewStrip.setMenu(
+                () -> new ContextMenu(menuItem("view.transfers"), menuItem("view.search"), menuItem("view.rss")));
         place(View.TRANSFERS);
         return new VBox(viewStrip, centre2);
     }

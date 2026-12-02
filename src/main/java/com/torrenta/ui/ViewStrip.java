@@ -75,4 +75,14 @@ final class ViewStrip extends HBox {
         });
         return out.toString();
     }
+
+    /** The strip's right-click menu (MENU-05): the view commands, the same on every tab; made once, when first asked for. */
+    void setMenu(java.util.function.Supplier<javafx.scene.control.ContextMenu> make) {
+        javafx.scene.control.ContextMenu[] menu = new javafx.scene.control.ContextMenu[1];
+        setOnContextMenuRequested(e -> {
+            if (menu[0] == null) menu[0] = ContextMenus.register(make.get());
+            menu[0].show(this, e.getScreenX(), e.getScreenY());
+            e.consume();
+        });
+    }
 }

@@ -861,7 +861,7 @@ final class AddDialog {
                 com.torrenta.engine.Priority.LOW,
                 com.torrenta.engine.Priority.IGNORE)) {
             MenuItem item = new MenuItem(p.label());
-            item.setOnAction(e -> selectedNodes().forEach(n -> setPriority(n, p)));
+            item.setOnAction(e -> prioritizeSelected(p));
             menu.getItems().add(item);
         }
         tree.setContextMenu(ContextMenus.register(menu));
@@ -889,6 +889,11 @@ final class AddDialog {
             }
         }
         return true;
+    }
+
+    /** The selected files and folders at {@code p}: the menu's rows and the window's commands (KBD-01). */
+    void prioritizeSelected(com.torrenta.engine.Priority p) {
+        selectedNodes().forEach(n -> setPriority(n, p));
     }
 
     private List<FileTree.Node> selectedNodes() {

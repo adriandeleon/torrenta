@@ -862,7 +862,10 @@ class DetailPaneFxTest {
     @SuppressWarnings("unchecked")
     private static TableView<PeerRows.Row> peerTable(DetailPane pane) {
         return (TableView<PeerRows.Row>) tables(pane).stream()
-                .filter(t -> t.getContextMenu() != null)
+                // The Peers tab's: the one whose menu bans (the Trackers tab's tables have menus too).
+                .filter(t -> t.getContextMenu() != null
+                        && t.getContextMenu().getItems().stream()
+                                .anyMatch(i -> tr("detail.peers.ban").equals(i.getText())))
                 .findFirst()
                 .orElseThrow();
     }

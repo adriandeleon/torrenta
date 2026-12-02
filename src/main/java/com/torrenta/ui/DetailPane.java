@@ -293,6 +293,12 @@ final class DetailPane extends VBox {
         openButton.setGraphic(actionGraphic(openButton, Icons.open(), "torrent.openFolder"));
     }
 
+    /** Every tab's right-click menu (MENU-05): the window's commands for the pane itself. */
+    void setTabMenu(ContextMenu menu) {
+        ContextMenus.register(menu);
+        for (Tab tab : tabs.getTabs()) tab.setContextMenu(menu);
+    }
+
     /** The ··· button's menu: the Torrent menu's items, as the list's context menu has them. */
     void setMoreMenu(ContextMenu menu) {
         moreButton.setOnAction(e -> menu.show(moreButton, javafx.geometry.Side.BOTTOM, 0, 4));
@@ -1051,6 +1057,8 @@ final class DetailPane extends VBox {
         logList.getStyleClass().add("detail-log");
         Accessible.name(logList, tr("detail.tab.log"));
         logList.setFocusTraversable(false);
+        logList.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+        logList.setContextMenu(ContextMenus.register(menu(tr("common.copy"), (Runnable) this::copyLogLines)));
         logList.setPlaceholder(new Label(tr("detail.log.empty")));
         logList.setCellFactory(v -> new ListCell<>() {
             private final Label time = new Label();
@@ -1563,12 +1571,11 @@ final class DetailPane extends VBox {
                         column(tr("detail.trackers.column.status"), 100, t -> trackerStatus(t.status())),
                         column(tr("detail.trackers.column.message"), 240, TorrentDetail.Tracker::message)));
         Button add = new Button(tr("detail.trackers.add"));
-        add.setOnAction(e -> askTrackers());
+        add.setOnAction(e -> addTrackers());
         Button remove = new Button(tr("common.remove"));
         remove.disableProperty()
                 .bind(trackers.getSelectionModel().selectedItemProperty().isNull());
-        remove.setOnAction(e -> onRemoveTracker.accept(
-                trackers.getSelectionModel().getSelectedItem().url()));
+        remove.setOnAction(e -> removeSelectedTracker());
         Button reannounce = new Button(tr("detail.trackers.reannounce"));
         reannounce.setOnAction(e -> onReannounce.run());
         HBox bar = new HBox(8, add, remove, reannounce);
@@ -1581,15 +1588,28 @@ final class DetailPane extends VBox {
         webSeeds.getColumns().add(column(tr("detail.webSeeds.title"), 360, url -> url));
         webSeeds.setPrefHeight(100);
         Button addSeeds = new Button(tr("detail.webSeeds.add"));
-        addSeeds.setOnAction(e -> askWebSeeds());
+        addSeeds.setOnAction(e -> addWebSeeds());
         Button removeSeed = new Button(tr("common.remove"));
         removeSeed
                 .disableProperty()
                 .bind(webSeeds.getSelectionModel().selectedItemProperty().isNull());
-        removeSeed.setOnAction(
-                e -> onRemoveWebSeed.accept(webSeeds.getSelectionModel().getSelectedItem()));
+        removeSeed.setOnAction(e -> removeSelectedWebSeed());
         webSeedBar.getChildren().setAll(addSeeds, removeSeed);
         webSeedBar.setPadding(new Insets(6));
+
+        // Their right-click menus (MENU-05): what the buttons do, which the window's commands run too.
+        trackers.setContextMenu(ContextMenus.register(menu(
+                tr("detail.trackers.copyUrl"), (Runnable) this::copySelectedTrackerUrl,
+                tr("common.remove"), (Runnable) this::removeSelectedTracker,
+                tr("detail.trackers.add"), (Runnable) this::addTrackers)));
+        javafx.scene.control.ContextMenu seedMenu = menu(
+                tr("detail.trackers.copyUrl"), (Runnable) this::copySelectedWebSeed,
+                tr("common.remove"), (Runnable) this::removeSelectedWebSeed,
+                tr("detail.webSeeds.add"), (Runnable) this::addWebSeeds);
+        // Remove and Add only where the engine edits web seeds, as the buttons.
+        seedMenu.setOnShowing(
+                e -> seedMenu.getItems().stream().skip(1).forEach(i -> i.setVisible(webSeedBar.isVisible())));
+        webSeeds.setContextMenu(ContextMenus.register(seedMenu));
 
         VBox box = new VBox(bar, trackers, webSeedBar, webSeeds);
         // The two share the height: in a short pane the web seeds must not be pushed off the end.
@@ -1598,6 +1618,79 @@ final class DetailPane extends VBox {
         trackers.setMinHeight(60);
         webSeeds.setMinHeight(60);
         return box;
+    }
+
+    /** A right-click menu of (row text, action) pairs. */
+    private static javafx.scene.control.ContextMenu menu(Object... textsAndActions) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        for (int i = 0; i < textsAndActions.length; i += 2) {
+            MenuItem item = new MenuItem((String) textsAndActions[i]);
+            Runnable action = (Runnable) textsAndActions[i + 1];
+            item.setOnAction(e -> action.run());
+            menu.getItems().add(item);
+        }
+        return menu;
+    }
+
+    // ---- what the Trackers tab and the Log tab do, which the window's commands run too (KBD-01) --
+
+    /** Whether a tracker is selected: the tracker commands' gate. */
+    javafx.beans.binding.BooleanBinding trackerChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(
+                trackers.getSelectionModel().selectedItemProperty());
+    }
+
+    /** Whether a web seed is selected: the web seed commands' gate. */
+    javafx.beans.binding.BooleanBinding webSeedChosen() {
+        return javafx.beans.binding.Bindings.isNotNull(
+                webSeeds.getSelectionModel().selectedItemProperty());
+    }
+
+    void addTrackers() {
+        askTrackers();
+    }
+
+    void removeSelectedTracker() {
+        TorrentDetail.Tracker t = trackers.getSelectionModel().getSelectedItem();
+        if (t != null) onRemoveTracker.accept(t.url());
+    }
+
+    void copySelectedTrackerUrl() {
+        TorrentDetail.Tracker t = trackers.getSelectionModel().getSelectedItem();
+        if (t != null) copy(t.url());
+    }
+
+    void addWebSeeds() {
+        if (webSeedBar.isVisible()) askWebSeeds();
+    }
+
+    void removeSelectedWebSeed() {
+        String url = webSeeds.getSelectionModel().getSelectedItem();
+        if (url != null && webSeedBar.isVisible()) onRemoveWebSeed.accept(url);
+    }
+
+    void copySelectedWebSeed() {
+        String url = webSeeds.getSelectionModel().getSelectedItem();
+        if (url != null) copy(url);
+    }
+
+    /** The Log tab's selected lines, or every line it lists when none is, to the clipboard. */
+    void copyLogLines() {
+        var selected = logList.getSelectionModel().getSelectedItems();
+        List<EventLog.Line> lines = selected.isEmpty() ? logList.getItems() : selected;
+        StringBuilder text = new StringBuilder();
+        for (EventLog.Line line : lines)
+            text.append(LOG_TIME.format(line.at().atZone(ZoneId.systemDefault())))
+                    .append('\t')
+                    .append(line.text())
+                    .append('\n');
+        copy(text.toString());
+    }
+
+    private static void copy(String text) {
+        javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+        content.putString(text);
+        javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
     }
 
     private void askWebSeeds() {
