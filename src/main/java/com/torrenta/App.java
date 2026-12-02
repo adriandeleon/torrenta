@@ -163,7 +163,9 @@ public final class App extends Application {
         // profile's (Settings → Engine); a profile that is gone from the file falls back to the
         // local one, said in the status bar.
         window.setEngineFactory(p -> Startup.createEngine(p, settings, configDir));
-        window.startEngine(Startup.profile(configDir, settings));
+        // After the first frame (PERF-15): re-adding every torrent and rebuilding the content index
+        // is work the window's first paint should not wait behind.
+        window.afterFirstFrame(() -> window.startEngine(Startup.profile(configDir, settings)));
 
         if (DevCapture.requested()) DevCapture.schedule(stage, window);
     }
