@@ -137,14 +137,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PERF-14",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-14",
-      "kind": "pending",
-      "reason": "More is built before the first frame than the first window shows.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PERF-16",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/performance/#perf-16",
