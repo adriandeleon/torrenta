@@ -265,14 +265,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "KBD-05",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-05",
-      "kind": "pending",
-      "reason": "The palette does not yet open with the usual chords of each keymap.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "KBD-06",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-06",
@@ -433,27 +425,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "ICON-08",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-08",
-      "kind": "pending",
-      "reason": "A few stylesheet colours are written as fixed values instead of theme tokens.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "ICON-18",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-18",
       "kind": "pending",
       "reason": "Some state colours are used for decoration.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ICON-20",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-20",
-      "kind": "pending",
-      "reason": "A few actions show different glyphs in different places.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -582,14 +558,6 @@
       "url": "https://pauta-project.dev/6.2.0/menus/#menu-12",
       "kind": "pending",
       "reason": "Destructive menu rows are not shown in red.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-04",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-04",
-      "kind": "pending",
-      "reason": "Some text fields in Settings do not yet commit on Enter or mark invalid values.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

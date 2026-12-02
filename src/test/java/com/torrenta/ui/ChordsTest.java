@@ -30,18 +30,11 @@ class ChordsTest {
         });
     }
 
-    /**
-     * The first releases' second palette chord is free, so an old settings file that chose it
-     * (read as {@code keys.palette}) takes no default from anyone.
-     */
+    /** KBD-05: Shortcut+Shift+P opens the palette, as in every adl app; Alt+X, Editora's M-x, does too. */
     @Test
-    void theOldPaletteChordIsFree() {
-        List<String> taken = Chords.all().values().stream()
-                .map(KeyCombination::getDisplayText)
-                .toList();
-        assertFalse(
-                taken.contains(KeyCombination.keyCombination("Shortcut+Shift+P").getDisplayText()));
-        assertEquals(KeyCombination.keyCombination("Alt+X"), Chords.of("palette.show"), "Editora's M-x");
+    void thePaletteIsShortcutShiftPAndAltXToo() {
+        assertEquals(KeyCombination.keyCombination("Shortcut+Shift+P"), Chords.of("palette.show"));
+        assertEquals(KeyCombination.keyCombination("Alt+X"), Chords.of("palette.metaX"), "Editora's M-x");
     }
 
     @Test

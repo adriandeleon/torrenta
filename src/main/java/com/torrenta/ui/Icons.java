@@ -105,6 +105,7 @@ final class Icons {
      */
     static @Nullable Glyph forCommand(String id) {
         return switch (id) {
+            case "file.create" -> newFile();
             case "file.open" -> open();
             case "file.addMagnet" -> magnet();
             case "file.addFromClipboard" -> clipboard();

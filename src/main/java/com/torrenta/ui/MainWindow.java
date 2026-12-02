@@ -5040,23 +5040,23 @@ public final class MainWindow {
         // Settings alone at the right end, as Editora keeps it, Simple mode's switch beside it in
         // either mode, so the way back is one click. Search and RSS have no buttons: the view strip
         // right under the toolbar already switches to them.
-        simpleButton = toolButton("view.toggleSimple", Icons.simpleMode());
+        simpleButton = toolButton("view.toggleSimple");
         toolbar = new ToolBar(
-                toolButton("file.create", Icons.newFile()),
-                toolButton("file.open", Icons.open()),
-                toolButton("file.addMagnet", Icons.magnet()),
+                toolButton("file.create"),
+                toolButton("file.open"),
+                toolButton("file.addMagnet"),
                 new Separator(),
-                toolButton("torrent.pauseResume", Icons.pause()),
-                toolButton("torrent.forceResume", Icons.forceRun()),
-                toolButton("torrent.recheck", Icons.refresh()),
-                toolButton("torrent.remove", Icons.trash()),
+                toolButton("torrent.pauseResume"),
+                toolButton("torrent.forceResume"),
+                toolButton("torrent.recheck"),
+                toolButton("torrent.remove"),
                 new Separator(),
-                toolButton("filter.focus", Icons.find()),
-                toolButton("view.eventLog", Icons.history()),
+                toolButton("filter.focus"),
+                toolButton("view.eventLog"),
                 paletteButton,
                 spacer,
                 simpleButton,
-                toolButton("app.settings", Icons.settings()));
+                toolButton("app.settings"));
         toolbar.getStyleClass().add("main-toolbar");
         toolbar.setVisible(settings.toolbar());
         toolbar.managedProperty().bind(toolbar.visibleProperty());
@@ -5068,7 +5068,13 @@ public final class MainWindow {
     }
 
     /** A toolbar button for a command: its label and chord as the name, its enabled state followed. */
-    private Button toolButton(String id, javafx.scene.Node icon) {
+    /**
+     * A toolbar button for command {@code id}, its glyph the one {@link Icons#forCommand} gives the
+     * command in the menus too (ICON-20): one lookup, so the two cannot drift apart.
+     */
+    private Button toolButton(String id) {
+        Icons.Glyph icon = Icons.forCommand(id);
+        if (icon == null) throw new IllegalStateException("no glyph for the toolbar's " + id);
         Command c = command(id);
         Button b = Icons.toolbarButton(icon, toolName(c), c.run());
         b.disableProperty().bind(Bindings.not(c.enabled()));
@@ -6248,6 +6254,7 @@ public final class MainWindow {
     private Map<String, Runnable> sceneActions() {
         Map<String, Runnable> actions = new java.util.LinkedHashMap<>();
         actions.put("filter.find", this::focusFilter);
+        actions.put("palette.metaX", () -> palette.show(offeredCommands()));
         actions.put("filter.focus", this::focusFilter);
         actions.put("palette.show", () -> palette.show(offeredCommands()));
         actions.put("view.eventLog", logWindow::show);
@@ -6339,6 +6346,7 @@ public final class MainWindow {
         for (Command c : baseCommands) if (c.id().equals(id)) return c.label();
         if (id.equals("palette.show")) return tr("menu.view.commandPalette").replace("…", "");
         if (id.equals("filter.find")) return tr("settings.keys.filterFind");
+        if (id.equals("palette.metaX")) return tr("settings.keys.paletteMetaX");
         for (View v : View.values()) if (id.equals(Chords.viewName(v))) return tr("settings.keys.view", v.label());
         if (id.startsWith("filter.savedView."))
             return tr("settings.keys.savedView", id.substring("filter.savedView.".length()));

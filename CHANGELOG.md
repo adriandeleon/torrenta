@@ -53,6 +53,12 @@ anything user-visible.
 
 ### Changed
 
+- **Ctrl+Shift+P opens the Command Palette** (Cmd+Shift+P on a Mac), as in every adl app; Alt+X
+  still does too, as a second shortcut you can rebind on its own.
+- **Settings text fields apply on Enter or when you leave them**, not on every keystroke, and a
+  value that does not read (a time that is not HH:mm) is outlined in red and not saved.
+- **New Torrent wears its page glyph in the File menu too**, as on the toolbar; the toolbar now takes
+  every glyph from the same table as the menus.
 - **Right-click menus behave the same everywhere.** Only one is open at a time, a click anywhere
   closes it (in the list it came from too), and the Menu key or Shift+F10 opens the selected row's
   menu, scrolled into view, in the torrent list, the Files and Peers tabs, Search, RSS, the sidebar

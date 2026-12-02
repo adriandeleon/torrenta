@@ -56,4 +56,17 @@ class HelpMenuTest {
             f.action("settings-close");
         }
     }
+
+    /** ICON-20: New Torrent wears the toolbar's page glyph in the File menu too. */
+    @Test
+    void newTorrentWearsItsGlyphInTheFileMenu(@TempDir Path dir) {
+        try (WindowFixture f = WindowFixture.open(dir, new FakeEngine())) {
+            f.action("menu:File");
+            List<String> rows = Fx.call(f.window::menuLines);
+            assertTrue(
+                    rows.stream()
+                            .anyMatch(l -> l.startsWith(tr("command.create").replace("…", "")) && l.contains("[icon]")),
+                    rows.toString());
+        }
+    }
 }

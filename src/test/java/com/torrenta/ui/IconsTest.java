@@ -81,6 +81,7 @@ class IconsTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "file.create",
                 "file.open",
                 "file.addMagnet",
                 "file.addFromClipboard",
