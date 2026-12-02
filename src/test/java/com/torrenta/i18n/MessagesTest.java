@@ -28,11 +28,11 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The string catalogues: six languages, one key set, one placeholder set per key. */
-class MessagesTest {
+public class MessagesTest {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)");
 
-    static Properties catalogue(String lang) throws Exception {
+    public static Properties catalogue(String lang) throws Exception {
         Properties p = new Properties();
         try (InputStream in = MessagesTest.class.getResourceAsStream(Messages.resourceName(lang))) {
             assertTrue(in != null, "missing catalogue for " + lang);
@@ -44,6 +44,21 @@ class MessagesTest {
     @AfterEach
     void english() {
         Messages.init("en");
+    }
+
+    /**
+     * A text with no placeholder is shown as written ({@code tr(key)} formats nothing), so a doubled
+     * apostrophe there shows doubled: "Result''s". Only a pattern with a {@code {0}} wants it doubled.
+     */
+    @Test
+    void aTextWithNoPlaceholderHasNoDoubledApostrophe() throws Exception {
+        for (String lang : Messages.available().keySet()) {
+            Properties p = catalogue(lang);
+            for (String key : p.stringPropertyNames()) {
+                String value = p.getProperty(key);
+                if (!value.contains("{")) assertTrue(!value.contains("''"), lang + " " + key + "=" + value);
+            }
+        }
     }
 
     @Test

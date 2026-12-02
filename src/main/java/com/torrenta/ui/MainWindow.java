@@ -2130,7 +2130,8 @@ public final class MainWindow {
         } else if (action.equals("palette")) {
             palette.show(offeredCommands());
         } else if (action.startsWith("palette:")) {
-            palette.show(offeredCommands());
+            // A palette already open keeps showing, its query replaced.
+            if (!palette.isShowing()) palette.show(offeredCommands());
             palette.setQueryForCapture(action.substring("palette:".length()));
         } else if (List.of("torrent.remove", "torrent.removeWithData").contains(CommandRenames.current(action))) {
             // Its question is a modal showAndWait, which a capture's timeline may not open.
@@ -4863,295 +4864,168 @@ public final class MainWindow {
                 table.getSelectionModel().getSelectedItems(),
                 publicationMarks);
         List<Command> all = new ArrayList<>(List.of(
-                new Command(
-                        "torrent.newVersion",
-                        tr("command.newVersion"),
-                        null,
-                        gate("torrent.newVersion", published),
-                        this::newVersion),
+                new Command("torrent.newVersion", null, gate("torrent.newVersion", published), this::newVersion),
                 new Command(
                         "torrent.copyUpdatableLink",
-                        tr("command.copyUpdatableLink"),
                         null,
                         gate("torrent.copyUpdatableLink", published),
                         this::copyUpdatableLink),
-                new Command(
-                        "file.create",
-                        tr("command.create"),
-                        Chords.of("file.create"),
-                        gate("file.create", always),
-                        this::createTorrent),
-                new Command("file.open", tr("command.addFile"), Chords.of("file.open"), always, this::addTorrentFile),
-                new Command(
-                        "file.addMagnet",
-                        tr("command.addMagnet"),
-                        Chords.of("file.addMagnet"),
-                        always,
-                        this::addMagnetLink),
+                new Command("file.create", Chords.of("file.create"), gate("file.create", always), this::createTorrent),
+                new Command("file.open", Chords.of("file.open"), always, this::addTorrentFile),
+                new Command("file.addMagnet", Chords.of("file.addMagnet"), always, this::addMagnetLink),
                 // The chord is a scene accelerator, not a menu one: Ctrl+V in a text field must paste.
                 new Command(
                         "file.addFromClipboard",
-                        tr("command.addClipboard"),
                         null,
                         Chords.of("file.addFromClipboard").getDisplayText(),
                         always,
                         this::addFromClipboard),
-                new Command(
-                        "torrent.pauseResume",
-                        tr("command.pauseResume"),
-                        null,
-                        tr("key.space"),
-                        selection,
-                        this::togglePause),
+                new Command("torrent.pauseResume", null, tr("key.space"), selection, this::togglePause),
                 new Command(
                         "torrent.forceResume",
-                        tr("command.forceResume"),
                         Chords.of("torrent.forceResume"),
                         selection,
                         () -> onSelection(tr("actions.verb.forced"), (e, t) -> e.forceResume(t.id()))),
                 new Command(
                         "torrent.recheck",
-                        tr("command.recheck"),
                         Chords.of("torrent.recheck"),
                         torrents,
                         () -> onTorrents(
                                 tr("actions.verb.rechecking"), torrentsSelected(), (e, t) -> e.recheck(t.id()))),
                 new Command(
                         "torrent.reannounce",
-                        tr("command.reannounce"),
                         Chords.of("torrent.reannounce"),
                         torrents,
                         () -> onTorrents(
                                 tr("actions.verb.reannounced"), torrentsSelected(), (e, t) -> e.reannounce(t.id()))),
                 new Command(
                         "torrent.sequential",
-                        tr("command.sequential"),
                         Chords.of("torrent.sequential"),
                         gate("torrent.sequential", torrents),
                         this::toggleSequential),
-                new Command(
-                        "torrent.superSeed",
-                        tr("command.superSeed"),
-                        null,
-                        gate("torrent.superSeed", torrents),
-                        this::toggleSuperSeeding),
-                new Command(
-                        "torrent.limits",
-                        tr("command.limits"),
-                        Chords.of("torrent.limits"),
-                        selection,
-                        this::editLimits),
+                new Command("torrent.superSeed", null, gate("torrent.superSeed", torrents), this::toggleSuperSeeding),
+                new Command("torrent.limits", Chords.of("torrent.limits"), selection, this::editLimits),
                 // The four chords are also taken on the table itself (onTableChord): its own
                 // Ctrl+Shift+arrow bindings would consume them before the accelerators saw them.
                 new Command(
                         "torrent.queue.top",
-                        tr("command.queueTop"),
                         Chords.of("torrent.queue.top"),
                         gate("torrent.queue.top", torrents),
                         () -> queueMove(Engine.QueueMove.TOP)),
                 new Command(
                         "torrent.queue.up",
-                        tr("command.queueUp"),
                         Chords.of("torrent.queue.up"),
                         gate("torrent.queue.up", torrents),
                         () -> queueMove(Engine.QueueMove.UP)),
                 new Command(
                         "torrent.queue.down",
-                        tr("command.queueDown"),
                         Chords.of("torrent.queue.down"),
                         gate("torrent.queue.down", torrents),
                         () -> queueMove(Engine.QueueMove.DOWN)),
                 new Command(
                         "torrent.queue.bottom",
-                        tr("command.queueBottom"),
                         Chords.of("torrent.queue.bottom"),
                         gate("torrent.queue.bottom", torrents),
                         () -> queueMove(Engine.QueueMove.BOTTOM)),
                 new Command(
                         "torrent.setLocation",
-                        tr("command.setLocation"),
                         Chords.of("torrent.setLocation"),
                         gate("torrent.setLocation", selection),
                         this::setLocation),
                 new Command(
                         "torrent.chooseFiles",
-                        tr("command.chooseFiles"),
                         null,
                         filesToChoose,
                         () -> selectedTorrents().stream().findFirst().ifPresent(t -> chooseFiles(t.id()))),
-                new Command(
-                        "torrent.setCategory",
-                        tr("command.setCategory"),
-                        Chords.of("torrent.setCategory"),
-                        selection,
-                        this::chooseCategory),
-                new Command(
-                        "torrent.editTags",
-                        tr("command.editTags"),
-                        Chords.of("torrent.editTags"),
-                        selection,
-                        this::editTags),
-                new Command("torrent.manageCategories", tr("command.manageCategories"), null, always, () -> {
+                new Command("torrent.setCategory", Chords.of("torrent.setCategory"), selection, this::chooseCategory),
+                new Command("torrent.editTags", Chords.of("torrent.editTags"), selection, this::editTags),
+                new Command("torrent.manageCategories", null, always, () -> {
                     settingsWindow().show(stage);
                     settingsWindow().selectPageForCapture("LABELS");
                 }),
                 new Command(
                         "torrent.copyName",
-                        tr("command.copyName"),
                         Chords.of("torrent.copyName"),
                         selection,
                         () -> copyToClipboard("status.copied.name", Torrent::name)),
                 new Command(
                         "torrent.copyHash",
-                        tr("command.copyHash"),
                         Chords.of("torrent.copyHash"),
                         torrents,
                         () -> copyToClipboard("status.copied.infoHash", torrentsSelected(), Torrent::id)),
-                new Command(
-                        "torrent.copyMagnet",
-                        tr("command.copyMagnet"),
-                        Chords.of("torrent.copyMagnet"),
-                        torrents,
-                        this::copyMagnetLinks),
+                new Command("torrent.copyMagnet", Chords.of("torrent.copyMagnet"), torrents, this::copyMagnetLinks),
                 // F2 is handled on the table, like Space and Delete: a text field takes it too.
-                new Command(
-                        "torrent.rename",
-                        tr("command.rename"),
-                        null,
-                        "F2",
-                        gate("torrent.rename", selection),
-                        this::renameTorrent),
-                new Command(
-                        "edit.undo",
-                        tr("command.undo"),
-                        null,
-                        Chords.of("edit.undo").getDisplayText(),
-                        canUndo,
-                        this::undoNewest),
+                new Command("torrent.rename", null, "F2", gate("torrent.rename", selection), this::renameTorrent),
+                new Command("edit.undo", null, Chords.of("edit.undo").getDisplayText(), canUndo, this::undoNewest),
                 new Command(
                         "torrent.export",
-                        tr("command.exportTorrent"),
                         Chords.of("torrent.export"),
                         gate("torrent.export", torrents),
                         this::exportTorrents),
                 new Command(
                         "torrent.openFolder",
-                        tr("command.openFolder"),
                         Chords.of("torrent.openFolder"),
                         gate("torrent.openFolder", selection),
                         this::openFolder),
-                new Command(
-                        "torrent.remove", tr("command.remove"), null, tr("key.delete"), selection, () -> remove(false)),
-                new Command(
-                        "torrent.removeWithData",
-                        tr("command.removeData"),
-                        null,
-                        tr("key.shiftDelete"),
-                        selection,
-                        () -> remove(true)),
+                new Command("torrent.remove", null, tr("key.delete"), selection, () -> remove(false)),
+                new Command("torrent.removeWithData", null, tr("key.shiftDelete"), selection, () -> remove(true)),
                 new Command(
                         "speed.toggleAlternative",
-                        tr("command.altSpeed"),
                         Chords.of("speed.toggleAlternative"),
                         always,
                         this::toggleAlternativeSpeed),
-                new Command("app.quit", tr("menu.file.quit"), Chords.of("app.quit"), always, this::quit),
-                new Command("help.checkForUpdates", tr("command.checkUpdates"), null, always, this::checkForUpdatesNow),
-                new Command("help.about", tr("command.about", AppInfo.NAME), null, always, this::showAbout),
-                new Command("help.pauta", tr("command.pauta"), null, always, this::showPauta),
-                new Command(
-                        "help.documentation",
-                        tr("command.documentation"),
-                        null,
-                        always,
-                        () -> opener.accept(AppInfo.DOCS)),
+                new Command("app.quit", Chords.of("app.quit"), always, this::quit),
+                new Command("help.checkForUpdates", null, always, this::checkForUpdatesNow),
+                new Command("help.about", null, always, this::showAbout),
+                new Command("help.pauta", null, always, this::showPauta),
+                new Command("help.documentation", null, always, () -> opener.accept(AppInfo.DOCS)),
                 // The keyboard reference is the keybinding editor: Settings' Keyboard page, searchable
                 // and grouped as the menus are (DOCS-08).
-                new Command("help.keyboardShortcuts", tr("command.keyboardShortcuts"), null, always, () -> {
+                new Command("help.keyboardShortcuts", null, always, () -> {
                     settingsWindow().show(stage);
                     settingsWindow().selectPage("KEYBOARD");
                 }),
                 new Command(
                         "app.settings",
-                        tr("command.settings"),
                         Chords.of("app.settings"),
                         always,
                         () -> settingsWindow().show(stage)),
-                new Command("engine.switchProfile", tr("command.switchProfile"), null, always, this::chooseProfile),
+                new Command("engine.switchProfile", null, always, this::chooseProfile),
                 new Command(
-                        "file.importFromClient",
-                        tr("command.importFromClient"),
-                        null,
-                        gate("file.importFromClient", always),
-                        this::importFromClient),
-                new Command(
-                        "app.exportConfiguration",
-                        tr("command.exportConfiguration"),
-                        null,
-                        always,
-                        this::exportConfiguration),
-                new Command(
-                        "app.importConfiguration",
-                        tr("command.importConfiguration"),
-                        null,
-                        always,
-                        this::importConfiguration),
-                new Command("engine.retry", tr("command.retryEngine"), null, engineDown, () -> startEngine(profile)),
-                new Command("view.search", tr("command.search"), Chords.of("view.search"), always, this::showSearch),
+                        "file.importFromClient", null, gate("file.importFromClient", always), this::importFromClient),
+                new Command("app.exportConfiguration", null, always, this::exportConfiguration),
+                new Command("app.importConfiguration", null, always, this::importConfiguration),
+                new Command("engine.retry", null, engineDown, () -> startEngine(profile)),
+                new Command("view.search", Chords.of("view.search"), always, this::showSearch),
                 new Command(
                         "search.clear",
-                        tr("command.searchClear"),
                         null,
                         tr("dialog.common.key.esc"),
                         searchPane.clearableProperty(),
                         this::clearSearch),
-                new Command("view.rss", tr("command.rss"), Chords.of("view.rss"), always, this::showRss),
-                new Command("rss.runRules", tr("command.rssRunRules"), null, always, rss::runRulesNow),
-                new Command(
-                        "view.transfers",
-                        tr("command.transfers"),
-                        null,
-                        tr("dialog.common.key.esc"),
-                        always,
-                        this::showTransfers),
+                new Command("view.rss", Chords.of("view.rss"), always, this::showRss),
+                new Command("rss.runRules", null, always, rss::runRulesNow),
+                new Command("view.transfers", null, tr("dialog.common.key.esc"), always, this::showTransfers),
                 // The cycling chords are a scene filter, not accelerators: Ctrl+Tab is focus
                 // traversal's key, and an accelerator would lose it to the focused control.
                 new Command(
                         "view.next",
-                        tr("command.viewNext"),
                         null,
                         Chords.of("view.next").getDisplayText(),
                         always,
                         () -> show(ViewSwitch.next(view))),
                 new Command(
                         "view.previous",
-                        tr("command.viewPrevious"),
                         null,
                         Chords.of("view.previous").getDisplayText(),
                         always,
                         () -> show(ViewSwitch.previous(view))),
                 new Command(
-                        "filter.focus",
-                        tr("command.filter"),
-                        null,
-                        Chords.of("filter.focus").getDisplayText(),
-                        always,
-                        this::focusFilter),
-                new Command(
-                        "filter.saveView",
-                        tr("command.saveView"),
-                        Chords.of("filter.saveView"),
-                        filterSaveable,
-                        this::saveView),
-                new Command(
-                        "view.toggleDensity",
-                        tr("command.toggleDensity"),
-                        null,
-                        always,
-                        () -> chooseDensity(density.other())),
+                        "filter.focus", null, Chords.of("filter.focus").getDisplayText(), always, this::focusFilter),
+                new Command("filter.saveView", Chords.of("filter.saveView"), filterSaveable, this::saveView),
+                new Command("view.toggleDensity", null, always, () -> chooseDensity(density.other())),
                 new Command(
                         "edit.selectAll",
-                        tr("command.selectAll"),
                         null,
                         Chords.of("edit.selectAll").getDisplayText(),
                         always,
@@ -5159,82 +5033,51 @@ public final class MainWindow {
                 // Its chord is the scene's (palette.show in sceneActions), like the logs' below.
                 new Command(
                         "palette.show",
-                        tr("menu.view.commandPalette").replace("…", ""),
                         null,
                         Chords.of("palette.show").getDisplayText(),
                         always,
                         () -> palette.show(offeredCommands())),
                 new Command(
                         "view.eventLog",
-                        tr("command.eventLog"),
                         null,
                         Chords.of("view.eventLog").getDisplayText(),
                         always,
                         () -> logWindow().show()),
                 new Command(
                         "view.statistics",
-                        tr("command.statistics"),
                         null,
                         Chords.of("view.statistics").getDisplayText(),
                         always,
                         () -> statsWindow().show()),
                 new Command(
                         "view.messageLog",
-                        tr("command.messageLog"),
                         null,
                         Chords.of("view.messageLog").getDisplayText(),
                         always,
                         () -> messagePopup.toggle()),
-                new Command("view.debugLog", tr("command.debugLog"), null, always, this::showDebugLog),
-                new Command("help.reportProblem", tr("command.reportProblem"), null, always, this::showReportProblem),
-                new Command(
-                        "view.toggleToolbar",
-                        tr("menu.view.toolbar"),
-                        null,
-                        always,
-                        () -> toolbar.setVisible(!toolbar.isVisible())),
-                new Command(
-                        "view.toggleStatusBar",
-                        tr("menu.view.statusBar"),
-                        null,
-                        always,
-                        () -> statusBar.setVisible(!statusBar.isVisible())),
+                new Command("view.debugLog", null, always, this::showDebugLog),
+                new Command("help.reportProblem", null, always, this::showReportProblem),
+                new Command("view.toggleToolbar", null, always, () -> toolbar.setVisible(!toolbar.isVisible())),
+                new Command("view.toggleStatusBar", null, always, () -> statusBar.setVisible(!statusBar.isVisible())),
                 new Command(
                         "tool.sidebar",
-                        tr("menu.view.sidebar"),
                         Chords.of("tool.sidebar"),
                         always,
                         () -> setSidebarVisible(!sidebar.isVisible())),
-                new Command(
-                        "view.focusSidebar",
-                        tr("command.focusSidebar"),
-                        Chords.of("view.focusSidebar"),
-                        always,
-                        this::focusSidebar),
-                new Command("view.sidebarSide", tr("menu.view.sidebarRight"), null, always, this::switchSidebarSide),
-                new Command(
-                        "tool.detail", tr("menu.view.detail"), Chords.of("tool.detail"), always, this::toggleDetail),
-                new Command("view.detailSide", tr("menu.view.detailBottom"), null, always, this::switchDetailSide),
-                new Command("view.toggleSimple", tr("menu.view.simple"), null, always, this::toggleSimple)));
+                new Command("view.focusSidebar", Chords.of("view.focusSidebar"), always, this::focusSidebar),
+                new Command("view.sidebarSide", null, always, this::switchSidebarSide),
+                new Command("tool.detail", Chords.of("tool.detail"), always, this::toggleDetail),
+                new Command("view.detailSide", null, always, this::switchDetailSide),
+                new Command("view.toggleSimple", null, always, this::toggleSimple)));
         // One per density, the View menu's radio rows.
         for (Density d : Density.values()) {
-            all.add(new Command(
-                    "view.density." + d.id(),
-                    tr("menu.view.densityRows", d.toString()),
-                    null,
-                    always,
-                    () -> chooseDensity(d)));
+            all.add(new Command("view.density." + d.id(), null, always, () -> chooseDensity(d)));
         }
         // One "Show: …" per status, and Show: All, so a filter is picked without the mouse.
-        all.add(new Command(
-                "filter.show.all", tr("command.showAll"), null, always, () -> chooseFilter(SidebarFilter.ALL)));
+        all.add(new Command("filter.show.all", null, always, () -> chooseFilter(SidebarFilter.ALL)));
         for (SidebarStatus status : SidebarStatus.values()) {
             all.add(new Command(
-                    "filter.show." + status.key(),
-                    tr("command.show", status.title()),
-                    null,
-                    always,
-                    () -> chooseFilter(SidebarFilter.status(status))));
+                    "filter.show." + status.key(), null, always, () -> chooseFilter(SidebarFilter.status(status))));
         }
         all.addAll(menuCommands(always));
         return all.stream().map(this::simpleGate).toList();
@@ -5243,7 +5086,7 @@ public final class MainWindow {
     /**
      * What the right-click menus, the log windows' buttons and the Help menu's update rows do, each a
      * command of its own (KBD-01, MENU-05): the menus and buttons call what these call, so the palette
-     * and a key reach every one. Titled "Area: Row" where the row's own words need their place.
+     * and a key reach every one. Titled from the catalogue as "Area: Row" where the row's words need their place.
      */
     private List<Command> menuCommands(BooleanBinding always) {
         BooleanBinding file = detail.fileChosen();
@@ -5251,136 +5094,59 @@ public final class MainWindow {
         BooleanBinding result = searchPane.resultChosen();
         BooleanBinding article = rssPane.articleChosen();
         BooleanBinding feed = rssPane.feedChosen();
-        String files = tr("detail.tab.files");
-        String peers = tr("detail.tab.peers");
-        String search = tr("view.search");
-        String rssArea = tr("settings.rss.title");
-        String views = tr("sidebar.section.views");
-        String debug = tr("command.debugLog");
-        String messagesArea = tr("command.messageLog");
-        String events = tr("command.eventLog");
         return List.of(
-                in("files.open", files, tr("detail.files.openFile"), file, detail::openSelectedFile),
-                in(
-                        "files.openFolder",
-                        files,
-                        tr("detail.files.openContainingFolder"),
-                        file,
-                        detail::openSelectedFolder),
-                in("files.rename", files, tr("detail.files.rename"), file, detail::renameSelectedFile),
-                in("files.stream", files, tr("detail.files.stream"), file, detail::streamSelectedFile),
-                in("files.copyStreamUrl", files, tr("detail.files.copyStream"), file, detail::copySelectedStreamUrl),
-                in(
-                        "peers.ban",
-                        peers,
-                        tr("detail.peers.ban"),
-                        peer,
-                        () -> detail.banPeer(detail.selectedPeerAddress())),
-                in(
-                        "peers.copyAddress",
-                        peers,
-                        tr("detail.peers.copyAddress"),
-                        peer,
-                        () -> detail.copyPeerAddress(detail.selectedPeerAddress())),
-                in("search.addResult", search, tr("search.menu.add"), result, searchPane::addSelected),
-                in("search.copyLink", search, tr("search.menu.copyLink"), result, searchPane::copySelectedLink),
-                in("search.openDetail", search, tr("search.menu.openDetail"), result, searchPane::openSelectedDetail),
-                in(
-                        "search.onlyProvider",
-                        search,
-                        tr("command.searchOnlyProvider"),
-                        result,
-                        searchPane::onlySelectedProvider),
-                in(
-                        "search.hideProvider",
-                        search,
-                        tr("command.searchHideProvider"),
-                        result,
-                        searchPane::hideSelectedProvider),
-                in(
-                        "search.onlyCategory",
-                        search,
-                        tr("command.searchOnlyCategory"),
-                        result,
-                        searchPane::onlySelectedCategory),
-                in("rss.addArticle", rssArea, tr("rss.menu.add"), article, rssPane::addSelectedArticle),
-                in("rss.downloadArticle", rssArea, tr("rss.menu.download"), article, rssPane::downloadSelectedArticle),
-                in("rss.openLink", rssArea, tr("rss.menu.openLink"), article, rssPane::openSelectedLink),
-                in("rss.copyLink", rssArea, tr("rss.menu.copyLink"), article, rssPane::copySelectedLink),
-                in("rss.createRule", rssArea, tr("rss.menu.createRule"), article, rssPane::ruleFromSelected),
-                in("rss.toggleRead", rssArea, tr("command.rssToggleRead"), article, rssPane::toggleRead),
-                in("rss.markFeedRead", rssArea, tr("rss.menu.markFeedRead"), always, rssPane::markFeedRead),
-                in("rss.refreshFeed", rssArea, tr("rss.refresh"), always, rssPane::refreshSelected),
-                in("rss.editFeed", rssArea, tr("common.edit"), feed, rssPane::editFeed),
-                in("rss.removeFeed", rssArea, tr("rss.feedMenu.remove"), feed, rssPane::removeFeed),
-                in("rss.addFeed", rssArea, tr("rss.feedMenu.addFeed"), always, () -> rssPane.addFeed("")),
-                in(
-                        "filter.renameView",
-                        views,
-                        tr("sidebar.view.rename"),
-                        viewChosen,
-                        () -> chosenView().ifPresent(viewActions::rename)),
+                in("files.open", file, detail::openSelectedFile),
+                in("files.openFolder", file, detail::openSelectedFolder),
+                in("files.rename", file, detail::renameSelectedFile),
+                in("files.stream", file, detail::streamSelectedFile),
+                in("files.copyStreamUrl", file, detail::copySelectedStreamUrl),
+                in("peers.ban", peer, () -> detail.banPeer(detail.selectedPeerAddress())),
+                in("peers.copyAddress", peer, () -> detail.copyPeerAddress(detail.selectedPeerAddress())),
+                in("search.addResult", result, searchPane::addSelected),
+                in("search.copyLink", result, searchPane::copySelectedLink),
+                in("search.openDetail", result, searchPane::openSelectedDetail),
+                in("search.onlyProvider", result, searchPane::onlySelectedProvider),
+                in("search.hideProvider", result, searchPane::hideSelectedProvider),
+                in("search.onlyCategory", result, searchPane::onlySelectedCategory),
+                in("rss.addArticle", article, rssPane::addSelectedArticle),
+                in("rss.downloadArticle", article, rssPane::downloadSelectedArticle),
+                in("rss.openLink", article, rssPane::openSelectedLink),
+                in("rss.copyLink", article, rssPane::copySelectedLink),
+                in("rss.createRule", article, rssPane::ruleFromSelected),
+                in("rss.toggleRead", article, rssPane::toggleRead),
+                in("rss.markFeedRead", always, rssPane::markFeedRead),
+                in("rss.refreshFeed", always, rssPane::refreshSelected),
+                in("rss.editFeed", feed, rssPane::editFeed),
+                in("rss.removeFeed", feed, rssPane::removeFeed),
+                in("rss.addFeed", always, () -> rssPane.addFeed("")),
+                in("filter.renameView", viewChosen, () -> chosenView().ifPresent(viewActions::rename)),
                 in(
                         "filter.requeryView",
-                        views,
-                        tr("sidebar.view.useFilter"),
                         viewChosen.and(filterSaveable),
                         () -> chosenView().ifPresent(viewActions::useCurrentFilter)),
-                in(
-                        "filter.deleteView",
-                        views,
-                        tr("sidebar.view.delete"),
-                        viewChosen,
-                        () -> chosenView().ifPresent(viewActions::delete)),
-                in("debugLog.find", debug, tr("find.prompt"), always, () -> {
+                in("filter.deleteView", viewChosen, () -> chosenView().ifPresent(viewActions::delete)),
+                in("debugLog.find", always, () -> {
                     showDebugLog();
                     debugLogWindow().findBar().openOrNext();
                 }),
-                in(
-                        "debugLog.copy",
-                        debug,
-                        tr("debugLog.copyAll"),
-                        always,
-                        () -> debugLogWindow().copyAll()),
-                in(
-                        "debugLog.copySelection",
-                        debug,
-                        tr("common.copy"),
-                        always,
-                        () -> debugLogWindow().copySelection()),
-                in("debugLog.export", debug, tr("debugLog.export"), always, () -> {
+                in("debugLog.copy", always, () -> debugLogWindow().copyAll()),
+                in("debugLog.copySelection", always, () -> debugLogWindow().copySelection()),
+                in("debugLog.export", always, () -> {
                     showDebugLog();
                     debugLogWindow().export();
                 }),
-                in(
-                        "debugLog.clear",
-                        debug,
-                        tr("debugLog.clear"),
-                        always,
-                        () -> debugLogWindow().clearLog()),
-                in("messageLog.copy", messagesArea, tr("common.copy"), always, () -> messagePopup.copyLines()),
-                in("messageLog.clear", messagesArea, tr("messageLog.clear"), always, () -> messagePopup.clearLog()),
-                in(
-                        "eventLog.copy",
-                        events,
-                        tr("common.copy"),
-                        always,
-                        () -> logWindow().copyVisible()),
-                in(
-                        "eventLog.clear",
-                        events,
-                        tr("eventLog.clear"),
-                        always,
-                        () -> logWindow().clearLog()),
-                new Command(
-                        "help.downloadUpdate", tr("command.downloadUpdate"), null, updateOffered, this::downloadUpdate),
-                new Command("help.skipUpdate", tr("command.skipUpdate"), null, updateOffered, this::skipUpdate));
+                in("debugLog.clear", always, () -> debugLogWindow().clearLog()),
+                in("messageLog.copy", always, () -> messagePopup.copyLines()),
+                in("messageLog.clear", always, () -> messagePopup.clearLog()),
+                in("eventLog.copy", always, () -> logWindow().copyVisible()),
+                in("eventLog.clear", always, () -> logWindow().clearLog()),
+                new Command("help.downloadUpdate", null, updateOffered, this::downloadUpdate),
+                new Command("help.skipUpdate", null, updateOffered, this::skipUpdate));
     }
 
-    /** A command titled by its area and the row's own words: "Peers: Ban Peer". */
-    private static Command in(
-            String id, String area, String row, javafx.beans.value.ObservableBooleanValue enabled, Runnable run) {
-        return new Command(id, tr("command.inContext", area, row.replace("…", "")), null, enabled, run);
+    /** A menu's command: titled from the catalogue ("Peers: Ban Peer"), with no chord until one is given. */
+    private static Command in(String id, javafx.beans.value.ObservableBooleanValue enabled, Runnable run) {
+        return new Command(id, null, enabled, run);
     }
 
     /** The saved view chosen in the sidebar, if one is. */
@@ -5394,8 +5160,7 @@ public final class MainWindow {
     /** A command Simple mode leaves out, dead while the mode is on; a kept one as it is. */
     private Command simpleGate(Command c) {
         if (SimpleMode.COMMANDS.contains(c.id())) return c;
-        return new Command(
-                c.id(), c.label(), c.accelerator(), c.hint(), Bindings.and(c.enabled(), simpleOn.not()), c.run());
+        return new Command(c.id(), c.accelerator(), c.hint(), Bindings.and(c.enabled(), simpleOn.not()), c.run());
     }
 
     /** Whether a scene chord's action may run: anything but a command Simple mode leaves out. */
@@ -5486,14 +5251,27 @@ public final class MainWindow {
         return ids;
     }
 
+    /** The palette's line under the list, while it shows: the test's (PAL-02). */
+    String paletteDescription() {
+        return palette.descriptionLine();
+    }
+
+    /** Whether the palette lists {@code id}, enabled or grayed: the test's (PAL-02). */
+    boolean paletteLists(String id) {
+        return palette.listsForTest(id);
+    }
+
     /** Every registered command's id, in the registry's order: the test's. */
     List<String> commandIds() {
         return commands.stream().map(Command::id).toList();
     }
 
-    /** The palette's commands: the ones this engine can run and the mode offers. */
+    /**
+     * The palette's commands: the whole registry (PAL-02). One this engine cannot run, or Simple mode
+     * puts away, is disabled by its gate and listed grayed, its line saying it is not available now.
+     */
     private List<Command> offeredCommands() {
-        return SimpleMode.commands(CapabilityRules.commands(commands, capabilities), simpleOn.get());
+        return commands;
     }
 
     /**

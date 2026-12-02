@@ -71,6 +71,9 @@ anything user-visible.
 
 ### Changed
 
+- **The palette lists every command and says what each does.** A line under the list describes the
+  selected command; one that cannot run now (nothing selected, an engine without it, Simple mode)
+  stays listed, grayed, and its line says it is not available now. What can run comes first.
 - **The View menu's toggles are commands.** Toolbar, Sidebar, Details Pane, their sides, Simple Mode
   and the two row densities are commands the palette finds and Settings → Keyboard can bind, under
   the same words as the menu. Help's update rows read Download the Update and Skip This Version; the
@@ -178,6 +181,7 @@ anything user-visible.
 
 ### Fixed
 
+- An apostrophe showed doubled in a few texts ("Result''s", and Italian and French words).
 - **Typing a source in New Torrent no longer walks the disk at every key.** The folder is sized once
   typing pauses; a dropped or browsed one at once. The web API's failed-login memory is capped at
   ten thousand addresses, and a closed window lets go of the listeners it had left on the

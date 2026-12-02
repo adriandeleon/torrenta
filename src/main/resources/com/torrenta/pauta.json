@@ -169,14 +169,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "KBD-03",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-03",
-      "kind": "pending",
-      "reason": "Command titles and descriptions do not yet come from one pair of catalogue keys.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "KBD-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-04",
@@ -542,14 +534,6 @@
       "url": "https://pauta-project.dev/6.2.0/i18n/#intl-13",
       "kind": "pending",
       "reason": "A few chord names are translated.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PAL-02",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-02",
-      "kind": "pending",
-      "reason": "The palette does not yet list every command with its description.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
