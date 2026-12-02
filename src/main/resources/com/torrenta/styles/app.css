@@ -740,6 +740,12 @@
     -fx-padding: 7 10 2 10;
 }
 
+/* The selected command's one line (PAL-02); a row whose command cannot run now is dimmed in code. */
+.command-palette .palette-description {
+    -fx-text-fill: -color-fg-default;
+    -fx-padding: 8 10 0 10;
+}
+
 /* The event log. Rows take a tint by level; the badge in the status bar is the error count. */
 .event-table .table-row-cell.event-warning {
     -fx-background-color: -state-warning-muted;

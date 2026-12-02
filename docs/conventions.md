@@ -19,6 +19,11 @@ How code is written here, carried from Termina and Editora.
 - **A new setting is a key, two accessors, a row with keywords, a line in `reload()` and in
   `OWNED_KEYS`** (for Reset). Keywords are what the search box finds; the title leads them.
 - **Version comes from the pom** through `build-info.properties`; nothing else states it.
+- **A command is titled and described by its id** (KBD-03): `new Command("area.name", …)` reads
+  `command.area.name` and `command.area.name.desc` from the catalogue (a `{0}` is the app's name),
+  so a new command adds both keys to all six; `CommandCatalogueTest` fails on one missing, and on a
+  `command.*` key that names no command. A text with no placeholder is shown as written, so it never
+  doubles an apostrophe (`MessagesTest`).
 - **Every string a user reads goes through `tr()`**, including enum display names (`label()` /
   `toString()` read the catalogue at call time, never in a static field: the language is chosen
   after classes load). `UiStringSweepTest` fails on a literal in a text position, on a `tr` key the

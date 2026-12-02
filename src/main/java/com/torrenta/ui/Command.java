@@ -7,6 +7,8 @@ import javafx.scene.input.KeyCombination;
 
 import org.jspecify.annotations.Nullable;
 
+import static com.torrenta.i18n.Messages.tr;
+
 /**
  * One action, defined once and used three times: as a menu item, as a context-menu item, and as a
  * palette entry. A chord reaches the palette by being on the command, so the three cannot drift.
@@ -30,6 +32,36 @@ public record Command(
     public Command {
         // Code outside the null checking (the tests) may still pass none.
         if (hint == null) hint = accelerator == null ? "" : accelerator.getDisplayText();
+    }
+
+    /**
+     * A registered command, titled from the catalogue by its id (KBD-03): {@code command.<id>}, its
+     * palette line {@code command.<id>.desc}.
+     */
+    public Command(
+            String id,
+            @Nullable KeyCombination accelerator,
+            String hint,
+            ObservableBooleanValue enabled,
+            Runnable run) {
+        this(id, title(id), accelerator, hint, enabled, run);
+    }
+
+    /** As {@link #Command(String, KeyCombination, String, ObservableBooleanValue, Runnable)}, the chord its own hint. */
+    public Command(String id, @Nullable KeyCombination accelerator, ObservableBooleanValue enabled, Runnable run) {
+        this(id, title(id), accelerator, enabled, run);
+    }
+
+    /** {@code command.<id>} from the catalogue; the app's name where the text has a place for it. */
+    static String title(String id) {
+        String text = tr("command." + id);
+        return text.contains("{0}") ? tr("command." + id, com.torrenta.AppInfo.NAME) : text;
+    }
+
+    /** The one line the palette shows under the cursor: {@code command.<id>.desc} (KBD-03, PAL-02). */
+    public String description() {
+        String text = tr("command." + id + ".desc");
+        return text.contains("{0}") ? tr("command." + id + ".desc", com.torrenta.AppInfo.NAME) : text;
     }
 
     /** With the accelerator's own text as the hint, or none. */

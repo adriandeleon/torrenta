@@ -25,15 +25,15 @@ class HelpMenuTest {
                     .map(l -> l.replace(" [icon]", "").replaceAll("\\s{2,}.*$", ""))
                     .toList();
             List<String> expected = List.of(
-                    tr("menu.view.commandPalette").replace("…", ""),
-                    tr("command.documentation"),
-                    tr("command.keyboardShortcuts"),
-                    tr("command.checkUpdates"),
-                    tr("command.messageLog"),
-                    tr("command.debugLog"),
-                    tr("command.reportProblem"),
-                    tr("command.pauta"),
-                    tr("command.about", AppInfo.NAME));
+                    tr("command.palette.show"),
+                    tr("command.help.documentation"),
+                    tr("command.help.keyboardShortcuts"),
+                    tr("command.help.checkForUpdates"),
+                    tr("command.view.messageLog"),
+                    tr("command.view.debugLog"),
+                    tr("command.help.reportProblem"),
+                    tr("command.help.pauta"),
+                    tr("command.help.about", AppInfo.NAME));
             int at = -1;
             for (String row : expected) {
                 int found = rows.indexOf(row);
@@ -65,7 +65,8 @@ class HelpMenuTest {
             List<String> rows = Fx.call(f.window::menuLines);
             assertTrue(
                     rows.stream()
-                            .anyMatch(l -> l.startsWith(tr("command.create").replace("…", "")) && l.contains("[icon]")),
+                            .anyMatch(l ->
+                                    l.startsWith(tr("command.file.create").replace("…", "")) && l.contains("[icon]")),
                     rows.toString());
         }
     }

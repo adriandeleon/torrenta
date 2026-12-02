@@ -21,6 +21,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.TextFlow;
 
+import org.jspecify.annotations.Nullable;
+
 import static com.torrenta.i18n.Messages.tr;
 
 /**
@@ -45,6 +47,9 @@ final class CommandPalette {
     private final TextField query = new TextField();
     private final ListView<Command> results = new ListView<>();
     private final Label hint = new Label(tr("palette.legend"));
+    /** The selected command's one line (PAL-02): what it does, read from {@code command.<id>.desc}. */
+    private final Label description = new Label();
+
     private final VBox card = new VBox(6);
     private final Region backdrop = new Region();
     private List<Command> commands = List.of();
@@ -57,6 +62,9 @@ final class CommandPalette {
     void setResolver(Function<String, Optional<Command>> resolver) {
         this.resolver = resolver;
     }
+    /** A row whose command cannot run now: drawn grayed (PAL-02). */
+    private static final javafx.css.PseudoClass UNAVAILABLE = javafx.css.PseudoClass.getPseudoClass("unavailable");
+
     /** The query of the current filter pass, read by the cells to embolden the matched characters. */
     private String currentQuery = "";
 
@@ -95,9 +103,13 @@ final class CommandPalette {
                 .addListener((o, was, in) -> results.setPrefHeight(listHeight(in.getTop() + in.getBottom())));
 
         hint.getStyleClass().add("palette-hint");
+        description.getStyleClass().add("palette-description");
+        description.setWrapText(true);
+        description.setMinHeight(Region.USE_PREF_SIZE);
+        results.getSelectionModel().selectedItemProperty().addListener((o, was, now) -> describe(now));
 
         card.getStyleClass().add("command-palette");
-        card.getChildren().addAll(inputRow, results, hint);
+        card.getChildren().addAll(inputRow, results, description, hint);
         card.setPrefWidth(620);
         card.setMaxSize(620, Region.USE_PREF_SIZE); // hug the content; never stretch to fill the overlay
         StackPane.setAlignment(card, Pos.TOP_CENTER);
@@ -133,7 +145,7 @@ final class CommandPalette {
         return host.getChildren().contains(card);
     }
 
-    /** Opens over the commands that are live right now; disabled ones are not offered. */
+    /** Opens over every command; one that cannot run now is listed, grayed (PAL-02). */
     void show(List<Command> commands) {
         if (isShowing()) {
             hide();
@@ -144,7 +156,7 @@ final class CommandPalette {
 
     /** Opens with a query already in it: the omnibox hands over what was typed after its {@code >}. */
     void show(List<Command> commands, String initialQuery) {
-        this.commands = commands.stream().filter(c -> c.enabled().get()).toList();
+        this.commands = List.copyOf(commands);
         if (!isShowing()) host.getChildren().addAll(backdrop, card);
         query.setText(initialQuery == null ? "" : initialQuery);
         refilter(query.getText());
@@ -170,14 +182,19 @@ final class CommandPalette {
 
     /** The commands that match, best first; ties keep the given order, which is the menus' order. */
     static List<Command> rank(String query, List<Command> commands) {
-        record Scored(Command command, int score, int order) {}
+        // Ties go to what can run now, then to the menus' order: Enter on the first row does something.
+        record Scored(Command command, int score, boolean runs, int order) {}
         List<Scored> scored = new ArrayList<>();
         for (int i = 0; i < commands.size(); i++) {
             Command command = commands.get(i);
             int score = CommandMatcher.score(query, command.label());
-            if (score != CommandMatcher.NO_MATCH) scored.add(new Scored(command, score, i));
+            if (score != CommandMatcher.NO_MATCH)
+                scored.add(new Scored(command, score, command.enabled().get(), i));
         }
-        scored.sort(Comparator.comparingInt(Scored::score).reversed().thenComparingInt(Scored::order));
+        scored.sort(Comparator.comparingInt(Scored::score)
+                .reversed()
+                .thenComparing(Scored::runs, Comparator.reverseOrder())
+                .thenComparingInt(Scored::order));
         return scored.stream().map(Scored::command).toList();
     }
 
@@ -226,8 +243,30 @@ final class CommandPalette {
         results.scrollTo(next);
     }
 
+    /** The line under the list: the selected command's description, and why it is grayed when it is. */
+    private void describe(@Nullable Command command) {
+        if (command == null) {
+            description.setText("");
+            return;
+        }
+        String what = command.id().equals("omni") ? "" : command.description();
+        description.setText(command.enabled().get() ? what : tr("palette.unavailable", what));
+    }
+
+    /** Whether the rows list the command {@code id}: the test's. */
+    boolean listsForTest(String id) {
+        return results.getItems().stream().anyMatch(c -> c.id().equals(id));
+    }
+
+    /** The selected command's description, as the card shows it: the test's. */
+    String descriptionLine() {
+        return description.getText();
+    }
+
     private void runSelected() {
         Command command = results.getSelectionModel().getSelectedItem();
+        // A grayed command does nothing; the palette stays, and its line says why.
+        if (command != null && !command.enabled().get()) return;
         // Hidden first: the command may open a dialog, and the palette must not still be sitting
         // over it, or, worse, take the focus back afterwards.
         hide();
@@ -263,10 +302,13 @@ final class CommandPalette {
             super.updateItem(item, empty);
             if (empty || item == null) {
                 setGraphic(null);
+                pseudoClassStateChanged(UNAVAILABLE, false);
                 return;
             }
             title.getChildren().setAll(MatchText.runs(item.label(), currentQuery));
             key.setText(item.hint());
+            pseudoClassStateChanged(UNAVAILABLE, !item.enabled().get());
+            box.setOpacity(item.enabled().get() ? 1 : 0.45);
             // The row reads as its title and chord: it lays out its own nodes (ACC-01).
             setAccessibleText(item.hint().isEmpty() ? item.label() : item.label() + ", " + item.hint());
             setGraphic(box);
