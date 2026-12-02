@@ -224,8 +224,10 @@ public final class MainWindow {
     private Button paletteButton;
     private MenuItem paletteItem;
     private final EventLog log = new EventLog();
-    private final LogWindow logWindow;
-    private final StatisticsWindow statsWindow;
+    /** Built on first open (PERF-14): {@link #logWindow()}, {@link #statsWindow()}. */
+    private @Nullable LogWindow logWindowBuilt;
+
+    private @Nullable StatisticsWindow statsWindowBuilt;
     /** Whether the poll should read the engine's counters: only while the Statistics window shows. */
     private volatile boolean statsWanted;
     /** The window's bounds when last neither maximised nor minimised; what is saved. */
@@ -328,7 +330,9 @@ public final class MainWindow {
     private ViewStrip viewStrip;
 
     private final UpdateService updates = new UpdateService();
-    private final SettingsWindow settingsWindow;
+    /** Built on first open (PERF-14): {@link #settingsWindow()}; {@link #settingsShowing()} builds nothing. */
+    private @Nullable SettingsWindow settingsWindowBuilt;
+
     private final MenuItem downloadUpdateItem = new MenuItem();
     private MenuBar menuBar;
     private final MenuItem skipUpdateItem = new MenuItem();
@@ -581,47 +585,18 @@ public final class MainWindow {
         palette = new CommandPalette(
                 host, this::focusList, Chords.of("palette.show").getDisplayText());
         palette.setResolver(this::typedCommand);
-        logWindow = new LogWindow(stage, log);
-        statsWindow = new StatisticsWindow(stage, settings.statsWindowSeconds(), this::rememberStatsWindow);
-        statsWindow.showingProperty().addListener((o, was, now) -> statsWanted = now);
         detail.setSpeedWindow(settings.statsWindowSeconds());
         detail.setOnSpeedWindowChanged(this::rememberStatsWindow);
         messagePopup = new MessageLogPopup(host, statusBar, messages, this::focusList);
         leakCard = new LeakCard(
                 host, statusBar, this::focusList, () -> exitCheckWanted = true, () -> openSettingsPage("CONNECTION"));
-        settingsWindow = new SettingsWindow(settings);
-        settingsWindow.setOnShowDebugLog(this::showDebugLog);
-        settingsWindow.setOnEngineSettingsChanged(this::applyEngineSettings);
-        settingsWindow.setLabels(labels, new LabelsHost());
-        settingsWindow.setOnIpFilterChanged(this::refreshIpFilter, this::ipFilterStatusText);
-        settingsWindow.setOnAppearanceChanged(this::applyAppearance);
-        // The page's switch is the saved one; set there, it takes over from --simple as a toggle does.
-        settingsWindow.setOnSimpleChanged(() -> {
-            simpleForSession = false;
-            applySimple();
-        });
-        settingsWindow.setOnTrayChanged(this::applyTraySetting);
-        settingsWindow.setOnHandlerChanged(() -> applyHandlerSetting(true));
-        settingsWindow.setOnBadgeChanged(this::applyBadgeSetting);
-        settingsWindow.setOnAutostartChanged(this::sayAutostart);
-        settingsWindow.setProfiles(profiles, new ProfilesHost());
         applyAppearance();
-        settingsWindow.setWatchFolders(watchStore, new WatchHost());
-        settingsWindow.setSearchProviders(searchStore, () -> {
-            searchPane.reloadProviders();
-            // The servers and the definition files travel with the settings.
-            if (sync != null) sync.markDirty();
-        });
-        settingsWindow.setSearchDefinitions(
-                definitionStore,
-                () -> opener.accept(definitionStore.dir().toUri().toString()));
-        settingsWindow.setRss(rss);
         session.open();
-        settingsWindow.setOnTestNotification(session::testNotification);
         sync = new SettingsSync(settings, labels, searchStore, definitionStore, configDir, new SyncHost());
-        settingsWindow.setSync(sync);
-        settingsWindow.setRemoteAccess(webApi::status, this::applyRemoteAccess);
-        applyRemoteAccess(settingsWindow::showRemoteStatus);
+        applyRemoteAccess(status -> {
+            SettingsWindow shown = settingsWindowBuilt;
+            if (shown != null) shown.showRemoteStatus(status);
+        });
         sync.addListener(() -> {
             boolean problem = sync.state().phase() == SettingsSync.Phase.PROBLEM;
             syncBadge.setVisible(problem);
@@ -708,7 +683,6 @@ public final class MainWindow {
         stage.setScene(scene);
         // After the menus and the scene: the Keyboard page lists the commands under their menus,
         // and the first pass puts the scene's accelerators in.
-        settingsWindow.setKeyboard(keyboardCommands(), this::applyKeybindings);
         applyKeybindings();
         placeWindow(opening);
         // The live setting, not one captured at startup: the checkbox can change while the window
@@ -827,8 +801,9 @@ public final class MainWindow {
     }
 
     public String autostartDescription() {
-        return autostartOutcome + " · " + settingsWindow.autostartDescription() + " · minimized=" + startMinimized
-                + " hiddenToTray=" + hiddenToTray;
+        return autostartOutcome + " · "
+                + (settingsWindowBuilt == null ? "settings not opened" : settingsWindowBuilt.autostartDescription())
+                + " · minimized=" + startMinimized + " hiddenToTray=" + hiddenToTray;
     }
 
     // ---- the desktop: badge, handlers, a second instance ----------------------------------------
@@ -1216,9 +1191,110 @@ public final class MainWindow {
         sync.shutdown();
     }
 
+    /**
+     * The Settings window, built and wired the first time anything opens it (PERF-14): the first
+     * frame does not wait for its pages. FX thread.
+     */
+    private SettingsWindow settingsWindow() {
+        SettingsWindow built = settingsWindowBuilt;
+        if (built != null) return built;
+        SettingsWindow sw = new SettingsWindow(settings);
+        sw.setOnShowDebugLog(this::showDebugLog);
+        sw.setOnEngineSettingsChanged(this::applyEngineSettings);
+        sw.setLabels(labels, new LabelsHost());
+        sw.setOnIpFilterChanged(this::refreshIpFilter, this::ipFilterStatusText);
+        sw.setOnAppearanceChanged(this::applyAppearance);
+        // The page's switch is the saved one; set there, it takes over from --simple as a toggle does.
+        sw.setOnSimpleChanged(() -> {
+            simpleForSession = false;
+            applySimple();
+        });
+        sw.setOnTrayChanged(this::applyTraySetting);
+        sw.setOnHandlerChanged(() -> applyHandlerSetting(true));
+        sw.setOnBadgeChanged(this::applyBadgeSetting);
+        sw.setOnAutostartChanged(this::sayAutostart);
+        sw.setProfiles(profiles, new ProfilesHost());
+        sw.setWatchFolders(watchStore, new WatchHost());
+        sw.setSearchProviders(searchStore, () -> {
+            searchPane.reloadProviders();
+            // The servers and the definition files travel with the settings.
+            if (sync != null) sync.markDirty();
+        });
+        sw.setSearchDefinitions(
+                definitionStore,
+                () -> opener.accept(definitionStore.dir().toUri().toString()));
+        sw.setRss(rss);
+        sw.setOnTestNotification(session::testNotification);
+        sw.setSync(sync);
+        sw.setRemoteAccess(webApi::status, this::applyRemoteAccess);
+        sw.setKeyboard(keyboardCommands(), this::applyKeybindings);
+        Engine.Capabilities caps = capabilities;
+        if (caps != null) sw.applyCapabilities(caps);
+        sw.showRemoteStatus(webApi.status());
+        settingsWindowBuilt = sw;
+        return sw;
+    }
+
+    /** Which side windows exist yet, as "settings,log,stats" for those built: the test's. */
+    String sideWindowsBuilt() {
+        List<String> built = new ArrayList<>();
+        if (settingsWindowBuilt != null) built.add("settings");
+        if (logWindowBuilt != null) built.add("log");
+        if (statsWindowBuilt != null) built.add("stats");
+        return String.join(",", built);
+    }
+
+    /** Whether the Settings window is open; builds nothing. */
+    private boolean settingsShowing() {
+        SettingsWindow built = settingsWindowBuilt;
+        return built != null && built.isShowing();
+    }
+
+    /** Runs {@code then} on the Settings window if it has been built: a refresh of what is not there is nothing. */
+    private void ifSettingsBuilt(java.util.function.Consumer<SettingsWindow> then) {
+        SettingsWindow built = settingsWindowBuilt;
+        if (built != null) then.accept(built);
+    }
+
+    /** The Event Log window, built the first time it opens (PERF-14). */
+    private LogWindow logWindow() {
+        LogWindow built = logWindowBuilt;
+        if (built == null) {
+            built = new LogWindow(stage, log);
+            logWindowBuilt = built;
+        }
+        return built;
+    }
+
+    private boolean logShowing() {
+        LogWindow built = logWindowBuilt;
+        return built != null && built.isShowing();
+    }
+
+    /** The Statistics window, built the first time it opens (PERF-14). */
+    private StatisticsWindow statsWindow() {
+        StatisticsWindow built = statsWindowBuilt;
+        if (built == null) {
+            built = new StatisticsWindow(stage, settings.statsWindowSeconds(), this::rememberStatsWindow);
+            built.showingProperty().addListener((o, was, now) -> statsWanted = now);
+            statsWindowBuilt = built;
+        }
+        return built;
+    }
+
+    private void ifStatsBuilt(java.util.function.Consumer<StatisticsWindow> then) {
+        StatisticsWindow built = statsWindowBuilt;
+        if (built != null) then.accept(built);
+    }
+
+    private boolean statsShowing() {
+        StatisticsWindow built = statsWindowBuilt;
+        return built != null && built.isShowing();
+    }
+
     /** FX thread: a remote client changed the settings; an open Settings window shows them. */
     private void showRemoteSettings() {
-        if (settingsWindow.isShowing()) settingsWindow.reloadFromSettings();
+        if (settingsShowing()) settingsWindow().reloadFromSettings();
     }
 
     /**
@@ -1341,10 +1417,11 @@ public final class MainWindow {
         if (aboutDialog != null && aboutDialog.isShowing())
             return aboutDialog.getDialogPane().getScene();
         if (rssPane != null && rssPane.dialogScene() != null) return rssPane.dialogScene();
-        if (settingsWindow.dialogScene() != null) return settingsWindow.dialogScene();
-        if (settingsWindow.isShowing()) return settingsWindow.scene();
-        if (statsWindow.isShowing()) return statsWindow.scene();
-        if (logWindow.isShowing()) return logWindow.scene();
+        SettingsWindow built = settingsWindowBuilt;
+        if (built != null && built.dialogScene() != null) return built.dialogScene();
+        if (settingsShowing()) return settingsWindow().scene();
+        if (statsShowing()) return statsWindow().scene();
+        if (logShowing()) return logWindow().scene();
         javafx.stage.PopupWindow popup = shownPopup();
         if (popup != null) return popup.getScene();
         if (reportWindow != null && reportWindow.isShowing()) return reportWindow.scene();
@@ -1378,12 +1455,12 @@ public final class MainWindow {
      */
     /** The Settings window's rows, every page's, while it shows: the test's. */
     String settingsRowsForTest() {
-        return settingsWindow.isShowing() ? String.valueOf(settingsWindow.visibleRowsForCapture()) : "";
+        return settingsShowing() ? String.valueOf(settingsWindow().visibleRowsForCapture()) : "";
     }
 
     /** The Settings window's query and page while it shows, else empty: the test's. */
     String settingsStateForTest() {
-        return settingsWindow.isShowing() ? settingsWindow.searchStateForCapture() : "";
+        return settingsShowing() ? settingsWindow().searchStateForCapture() : "";
     }
 
     public List<String> menuLines() {
@@ -1431,7 +1508,7 @@ public final class MainWindow {
         if (promptDialog != null && promptDialog.isShowing()) promptDialog.close();
         if (aboutDialog != null && aboutDialog.isShowing()) aboutDialog.close();
         if (rssPane != null) rssPane.closeDialog();
-        settingsWindow.closeDialogsForCapture();
+        ifSettingsBuilt(SettingsWindow::closeDialogsForCapture);
         for (javafx.stage.Window w : List.copyOf(javafx.stage.Window.getWindows())) {
             if (w != stage && w.isShowing() && w instanceof Stage s && s.getModality() != javafx.stage.Modality.NONE)
                 s.hide();
@@ -1444,7 +1521,7 @@ public final class MainWindow {
      */
     public List<String> lateLinesForCapture() {
         List<String> out = new ArrayList<>();
-        if (settingsWindow.isShowing()) out.add("sync=" + settingsWindow.syncStateForCapture());
+        if (settingsShowing()) out.add("sync=" + settingsWindow().syncStateForCapture());
         out.add("statusbar-fit=" + statusBarFit());
         out.add("window=" + windowLine());
         // After the shot, so a drag's debounced save has had its moment.
@@ -1478,9 +1555,9 @@ public final class MainWindow {
             out.add("report=" + reportWindow.summaryForCapture());
             for (String line : reportWindow.textForCapture().lines().limit(60).toList()) out.add("report-line=" + line);
         }
-        if (statsWindow.isShowing()) {
-            out.add("stats=" + statsWindow.summaryForCapture());
-            out.add("stats-graph=" + statsWindow.graph().summaryForCapture());
+        if (statsShowing()) {
+            out.add("stats=" + statsWindow().summaryForCapture());
+            out.add("stats-graph=" + statsWindow().graph().summaryForCapture());
         }
         if (detailWanted && detail.activeTab().equals("speed")) out.add("speed-tab=" + detail.speedSummaryForCapture());
         if (detailWanted && detail.activeTab().equals("trackers"))
@@ -1493,14 +1570,15 @@ public final class MainWindow {
         out.add("simple=" + simpleForCapture());
         out.add("table=" + tableLineForCapture());
         out.add("columns=" + columnsForCapture());
-        if (!settingsWindow.profileDialogStatusForCapture().isEmpty()) {
-            out.add("dialog=" + settingsWindow.dialogTitle());
-            out.add("profile-test=" + settingsWindow.profileDialogStatusForCapture());
+        SettingsWindow sw = settingsWindowBuilt;
+        if (sw != null && !sw.profileDialogStatusForCapture().isEmpty()) {
+            out.add("dialog=" + sw.dialogTitle());
+            out.add("profile-test=" + sw.profileDialogStatusForCapture());
         }
-        if (!settingsWindow.ruleMatchesForCapture().isEmpty()) {
-            out.add("dialog=" + settingsWindow.dialogTitle());
-            out.add("rule-matches=" + settingsWindow.ruleMatchesForCapture());
-            out.add("rule-problem=" + settingsWindow.ruleProblemForCapture());
+        if (sw != null && !sw.ruleMatchesForCapture().isEmpty()) {
+            out.add("dialog=" + sw.dialogTitle());
+            out.add("rule-matches=" + sw.ruleMatchesForCapture());
+            out.add("rule-problem=" + sw.ruleProblemForCapture());
         }
         return out;
     }
@@ -1579,9 +1657,9 @@ public final class MainWindow {
         } else if (action.equals("select-all")) {
             table.getSelectionModel().selectAll();
         } else if (action.equals("event-log")) {
-            logWindow.show();
+            logWindow().show();
         } else if (action.equals("stats")) {
-            statsWindow.show();
+            statsWindow().show();
         } else if (action.equals("leak-card")) {
             leakCard.show();
         } else if (action.equals("leak-check")) {
@@ -1597,79 +1675,80 @@ public final class MainWindow {
             // The card as it would read with this on the clipboard, without touching the real one.
             welcome.showClipboard(action.substring("welcome-clipboard:".length()));
         } else if (action.equals("settings")) {
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
         } else if (action.startsWith("settings-page:")) {
-            settingsWindow.show(stage);
-            settingsWindow.selectPageForCapture(action.substring("settings-page:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().selectPageForCapture(action.substring("settings-page:".length()));
         } else if (action.startsWith("settings:")) {
-            settingsWindow.show(stage);
-            settingsWindow.searchForCapture(action.substring("settings:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().searchForCapture(action.substring("settings:".length()));
         } else if (action.startsWith("settings-keys:")) {
             // Chords pressed into the Keyboard page's rows: settings-keys:recheck:Shortcut+K|Shortcut+K;limits:BS.
-            settingsWindow.show(stage);
-            settingsWindow.selectPageForCapture("KEYBOARD");
+            settingsWindow().show(stage);
+            settingsWindow().selectPageForCapture("KEYBOARD");
             System.out.println("capture: keys-pressed="
-                    + settingsWindow.pressKeysForCapture(action.substring("settings-keys:".length())));
+                    + settingsWindow().pressKeysForCapture(action.substring("settings-keys:".length())));
         } else if (action.startsWith("settings-key:")) {
             // A key in the open Settings window, where its focus is (settings-key:ESCAPE).
-            settingsWindow.keyForCapture(KeyCode.valueOf(action.substring("settings-key:".length())));
+            settingsWindow().keyForCapture(KeyCode.valueOf(action.substring("settings-key:".length())));
         } else if (action.equals("settings-close")) {
-            settingsWindow.hideForCapture();
+            settingsWindow().hideForCapture();
         } else if (action.startsWith("settings-layout:")) {
             // settings-layout:<sidebar>/<detail>, e.g. right/hidden: the General page's two rows.
             String[] ids = action.substring("settings-layout:".length()).split("/", 2);
-            settingsWindow.show(stage);
-            settingsWindow.chooseLayoutForCapture(ids[0], ids.length > 1 ? ids[1] : "");
-            settingsWindow.hideForCapture();
+            settingsWindow().show(stage);
+            settingsWindow().chooseLayoutForCapture(ids[0], ids.length > 1 ? ids[1] : "");
+            settingsWindow().hideForCapture();
         } else if (action.startsWith("settings-profile-add")) {
             // settings-profile-add, settings-profile-add:<url>; the Add Profile dialog, URL filled in
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
             int colon = action.indexOf(':');
-            settingsWindow.openProfileDialogForCapture(colon < 0 ? "" : action.substring(colon + 1), false);
+            settingsWindow().openProfileDialogForCapture(colon < 0 ? "" : action.substring(colon + 1), false);
         } else if (action.startsWith("settings-profile-dialog-test:")) {
-            settingsWindow.show(stage);
-            settingsWindow.openProfileDialogForCapture(
-                    action.substring("settings-profile-dialog-test:".length()), true);
+            settingsWindow().show(stage);
+            settingsWindow()
+                    .openProfileDialogForCapture(action.substring("settings-profile-dialog-test:".length()), true);
         } else if (action.startsWith("switch-profile:")) {
             // The profile by id, switched in place, as the Settings page's Switch now does.
             profiles.byId(action.substring("switch-profile:".length())).ifPresent(this::switchProfile);
         } else if (action.equals("settings-watch-add")) {
-            settingsWindow.show(stage);
-            settingsWindow.openWatchDialogForCapture();
+            settingsWindow().show(stage);
+            settingsWindow().openWatchDialogForCapture();
         } else if (action.startsWith("settings-search-add")) {
             // settings-search-add, settings-search-add:<url>, settings-search-test:<url> (Test pressed)
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
             int colon = action.indexOf(':');
-            settingsWindow.openSearchDialogForCapture(colon < 0 ? "" : action.substring(colon + 1), false);
+            settingsWindow().openSearchDialogForCapture(colon < 0 ? "" : action.substring(colon + 1), false);
         } else if (action.startsWith("settings-search-dialog-test:")) {
-            settingsWindow.show(stage);
-            settingsWindow.openSearchDialogForCapture(action.substring("settings-search-dialog-test:".length()), true);
+            settingsWindow().show(stage);
+            settingsWindow()
+                    .openSearchDialogForCapture(action.substring("settings-search-dialog-test:".length()), true);
         } else if (action.equals("settings-search-test")) {
-            settingsWindow.show(stage);
-            settingsWindow.testSearchProviderForCapture();
+            settingsWindow().show(stage);
+            settingsWindow().testSearchProviderForCapture();
         } else if (action.startsWith("settings-sync-switch:")) {
             // settings-sync-switch:on|off: the Sync page's switch, as a click.
-            settingsWindow.show(stage);
-            settingsWindow.syncSwitchForCapture(action.endsWith(":on"));
+            settingsWindow().show(stage);
+            settingsWindow().syncSwitchForCapture(action.endsWith(":on"));
         } else if (action.startsWith("settings-autostart:")) {
             // settings-autostart:on|off|tray|window: General's start-at-login box, or its tray box, as a click.
-            settingsWindow.show(stage);
-            settingsWindow.autostartForCapture(action.substring("settings-autostart:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().autostartForCapture(action.substring("settings-autostart:".length()));
         } else if (action.startsWith("settings-sync-url:")) {
             // settings-sync-url:<url>: typed into the Sync page's field, then Enter.
-            settingsWindow.show(stage);
-            settingsWindow.syncUrlForCapture(action.substring("settings-sync-url:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().syncUrlForCapture(action.substring("settings-sync-url:".length()));
         } else if (action.startsWith("settings-sync-create:")) {
             // settings-sync-create:<name>: Create on GitHub pressed, the name typed, OK pressed.
-            settingsWindow.show(stage);
-            settingsWindow.createSyncRepositoryForCapture(action.substring("settings-sync-create:".length()));
+            settingsWindow().show(stage);
+            settingsWindow().createSyncRepositoryForCapture(action.substring("settings-sync-create:".length()));
         } else if (action.equals("settings-definitions-reload")) {
-            settingsWindow.show(stage);
-            settingsWindow.reloadDefinitionsForCapture();
+            settingsWindow().show(stage);
+            settingsWindow().reloadDefinitionsForCapture();
         } else if (action.startsWith("settings-definitions-export:")) {
             // The Search page's Export to zip, past its native chooser.
-            settingsWindow.show(stage);
-            settingsWindow.exportDefinitions(Path.of(action.substring("settings-definitions-export:".length())));
+            settingsWindow().show(stage);
+            settingsWindow().exportDefinitions(Path.of(action.substring("settings-definitions-export:".length())));
         } else if (action.startsWith("view:")) {
             ViewSwitch.parse(action.substring("view:".length()))
                     .ifPresentOrElse(this::show, () -> System.err.println("capture: no view " + action));
@@ -1700,9 +1779,9 @@ public final class MainWindow {
                     .toList());
         } else if (action.startsWith("settings-rss-rule-add")) {
             // settings-rss-rule-add, settings-rss-rule-add:<must contain>: the Add RSS Rule dialog from Settings → RSS.
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
             int colon = action.indexOf(':');
-            settingsWindow.openRuleDialogForCapture(colon < 0 ? "" : action.substring(colon + 1));
+            settingsWindow().openRuleDialogForCapture(colon < 0 ? "" : action.substring(colon + 1));
         } else if (action.equals("rss-rule-from-title")) {
             // The context menu's Create rule from title on the first article, once the feeds are fetched.
             showRss();
@@ -1711,9 +1790,9 @@ public final class MainWindow {
             showRss();
             rssPane.actOnArticleForCapture(true);
         } else if (action.startsWith("settings-rss-add")) {
-            settingsWindow.show(stage);
+            settingsWindow().show(stage);
             int colon = action.indexOf(':');
-            settingsWindow.openRssDialogForCapture(colon < 0 ? "" : action.substring(colon + 1));
+            settingsWindow().openRssDialogForCapture(colon < 0 ? "" : action.substring(colon + 1));
         } else if (action.equals("search")) {
             showSearch();
         } else if (action.startsWith("search:")) {
@@ -2019,7 +2098,7 @@ public final class MainWindow {
         System.out.println("capture: selected="
                 + table.getSelectionModel().getSelectedItems().size());
         if (palette.isShowing()) System.out.println("capture: palette=" + palette.visibleCommands());
-        if (logWindow.isShowing()) System.out.println("capture: log-window=showing");
+        if (logShowing()) System.out.println("capture: log-window=showing");
         if (messagePopup.isShowing()) System.out.println("capture: message-log=" + messagePopup.visibleLines());
         if (debugLogWindow != null && debugLogWindow.isShowing()) System.out.println("capture: debug-log=showing");
         if (reportWindow != null && reportWindow.isShowing()) System.out.println("capture: report=showing");
@@ -2053,19 +2132,20 @@ public final class MainWindow {
         System.out.println("capture: layout=sidebar:"
                 + SidebarPlace.of(sidebar.isVisible(), settings.sidebarSide()).id() + " detail:" + detailPlace.id());
         if (detailWanted) System.out.println("capture: detail=" + detail.summary());
-        if (settingsWindow.isShowing())
-            System.out.println("capture: settings=" + settingsWindow.visibleRowsForCapture());
-        if (settingsWindow.isShowing())
-            System.out.println("capture: settings-search=" + settingsWindow.searchStateForCapture());
-        if (!settingsWindow.dialogTitle().isEmpty())
-            System.out.println("capture: dialog=" + settingsWindow.dialogTitle());
-        if (!settingsWindow.searchStatus().isEmpty())
-            System.out.println("capture: search=" + settingsWindow.searchStatus());
-        if (settingsWindow.isShowing())
-            for (String row : settingsWindow.definitionsForCapture()) System.out.println("capture: definition=" + row);
-        if (settingsWindow.isShowing()
-                && !settingsWindow.definitionStatusForCapture().isEmpty())
-            System.out.println("capture: definitions-status=" + settingsWindow.definitionStatusForCapture());
+        if (settingsShowing())
+            System.out.println("capture: settings=" + settingsWindow().visibleRowsForCapture());
+        if (settingsShowing())
+            System.out.println("capture: settings-search=" + settingsWindow().searchStateForCapture());
+        SettingsWindow opened = settingsWindowBuilt;
+        if (opened != null && !opened.dialogTitle().isEmpty())
+            System.out.println("capture: dialog=" + opened.dialogTitle());
+        if (opened != null && !opened.searchStatus().isEmpty())
+            System.out.println("capture: search=" + opened.searchStatus());
+        if (settingsShowing())
+            for (String row : settingsWindow().definitionsForCapture())
+                System.out.println("capture: definition=" + row);
+        if (settingsShowing() && !settingsWindow().definitionStatusForCapture().isEmpty())
+            System.out.println("capture: definitions-status=" + settingsWindow().definitionStatusForCapture());
         if (session.watcher() != null) System.out.println("capture: watch=" + watchStatusText());
         System.out.println("capture: view=" + view.id() + " focus=" + focusForCapture());
         System.out.println("capture: view-strip=" + viewStrip.describe());
@@ -2080,10 +2160,10 @@ public final class MainWindow {
             if (!rssPane.dialogTitle().isEmpty())
                 System.out.println("capture: dialog=" + rssPane.dialogTitle() + " | " + rssPane.dialogStatus());
         }
-        if (!settingsWindow.rssStatus().isEmpty())
-            System.out.println("capture: rss-settings=" + settingsWindow.rssStatus());
-        if (settingsWindow.isShowing())
-            for (String row : settingsWindow.rulesForCapture()) System.out.println("capture: rss-rule=" + row);
+        if (opened != null && !opened.rssStatus().isEmpty())
+            System.out.println("capture: rss-settings=" + opened.rssStatus());
+        if (settingsShowing())
+            for (String row : settingsWindow().rulesForCapture()) System.out.println("capture: rss-rule=" + row);
     }
 
     /** The Search tab's lines: after every action, and again once a filter typed by one applies. */
@@ -2203,7 +2283,8 @@ public final class MainWindow {
 
         @Override
         public void watchStatusChanged() {
-            Platform.runLater(settingsWindow::refreshWatchStatus);
+            // On the FX thread, and only once the window exists: a status nobody can see is no work.
+            Platform.runLater(() -> ifSettingsBuilt(SettingsWindow::refreshWatchStatus));
         }
 
         @Override
@@ -2237,7 +2318,7 @@ public final class MainWindow {
             applyAppearance();
             applyKeybindings();
             refreshIpFilter(false);
-            if (settingsWindow.isShowing()) settingsWindow.reloadFromSettings();
+            if (settingsShowing()) settingsWindow().reloadFromSettings();
         }
 
         @Override
@@ -2246,14 +2327,14 @@ public final class MainWindow {
             for (String name : change.removedCategories()) labelsHost.categoryDeleted(name);
             for (String name : change.removedTags()) labelsHost.tagDeleted(name);
             labelsHost.labelsChanged();
-            settingsWindow.reloadLabels();
+            ifSettingsBuilt(sw -> sw.reloadLabels());
         }
 
         @Override
         public void searchApplied() {
             reportDefinitionProblems();
             searchPane.reloadProviders();
-            settingsWindow.reloadSearchPage();
+            ifSettingsBuilt(sw -> sw.reloadSearchPage());
         }
 
         @Override
@@ -2271,7 +2352,7 @@ public final class MainWindow {
     private void reportIpFilter(String text) {
         Platform.runLater(() -> {
             setStatus(text);
-            settingsWindow.refreshIpFilterStatus();
+            ifSettingsBuilt(sw -> sw.refreshIpFilterStatus());
         });
     }
 
@@ -2537,7 +2618,7 @@ public final class MainWindow {
     private void switchProfile(EngineProfile next) {
         settings.setEngineProfile(next.id());
         settings.saveLater();
-        settingsWindow.refreshProfiles();
+        ifSettingsBuilt(sw -> sw.refreshProfiles());
         if (next.id().equals(profile.id()) && engine != null) {
             setStatus(tr("status.profileInUse", next.displayName()));
             return;
@@ -3366,7 +3447,8 @@ public final class MainWindow {
             draw(engine, frame, stats, work.detail());
         } else {
             ticksSkipped.incrementAndGet();
-            if (stats != null) Platform.runLater(() -> statsWindow.update(stats, session.history(), nowSeconds));
+            if (stats != null && statsWindowBuilt != null)
+                Platform.runLater(() -> ifStatsBuilt(w -> w.update(stats, session.history(), nowSeconds)));
         }
     }
 
@@ -3399,7 +3481,7 @@ public final class MainWindow {
             showNetwork(f.port(), f.dht(), space);
             showLeak(f.leak(), f.checking());
             applyDetail(shown, nowSeconds);
-            if (stats != null) statsWindow.update(stats, session.history(), nowSeconds);
+            if (stats != null) ifStatsBuilt(w -> w.update(stats, session.history(), nowSeconds));
         });
     }
 
@@ -3490,7 +3572,7 @@ public final class MainWindow {
     private void rememberStatsWindow(int seconds) {
         settings.setStatsWindowSeconds(seconds);
         settings.saveLater();
-        statsWindow.graph().setWindow(seconds);
+        ifStatsBuilt(w -> w.graph().setWindow(seconds));
         detail.setSpeedWindow(seconds);
     }
 
@@ -4800,8 +4882,8 @@ public final class MainWindow {
                         selection,
                         this::editTags),
                 new Command("torrent.manageCategories", tr("command.manageCategories"), null, always, () -> {
-                    settingsWindow.show(stage);
-                    settingsWindow.selectPageForCapture("LABELS");
+                    settingsWindow().show(stage);
+                    settingsWindow().selectPageForCapture("LABELS");
                 }),
                 new Command(
                         "torrent.copyName",
@@ -4876,15 +4958,15 @@ public final class MainWindow {
                 // The keyboard reference is the keybinding editor: Settings' Keyboard page, searchable
                 // and grouped as the menus are (DOCS-08).
                 new Command("help.keyboardShortcuts", tr("command.keyboardShortcuts"), null, always, () -> {
-                    settingsWindow.show(stage);
-                    settingsWindow.selectPage("KEYBOARD");
+                    settingsWindow().show(stage);
+                    settingsWindow().selectPage("KEYBOARD");
                 }),
                 new Command(
                         "app.settings",
                         tr("command.settings"),
                         Chords.of("app.settings"),
                         always,
-                        () -> settingsWindow.show(stage)),
+                        () -> settingsWindow().show(stage)),
                 new Command("engine.switchProfile", tr("command.switchProfile"), null, always, this::chooseProfile),
                 new Command(
                         "file.importFromClient",
@@ -4966,14 +5048,14 @@ public final class MainWindow {
                         null,
                         Chords.of("view.eventLog").getDisplayText(),
                         always,
-                        () -> logWindow.show()),
+                        () -> logWindow().show()),
                 new Command(
                         "view.statistics",
                         tr("command.statistics"),
                         null,
                         Chords.of("view.statistics").getDisplayText(),
                         always,
-                        () -> statsWindow.show()),
+                        () -> statsWindow().show()),
                 new Command(
                         "view.messageLog",
                         tr("command.messageLog"),
@@ -5163,7 +5245,7 @@ public final class MainWindow {
         capabilityOn.forEach((c, on) -> on.set(caps.has(c)));
         applyCommandVisibility();
         detail.applyCapabilities(caps);
-        settingsWindow.applyCapabilities(caps);
+        ifSettingsBuilt(sw -> sw.applyCapabilities(caps));
         if (welcome != null) showDownloadFolder(welcome);
     }
 
@@ -5225,7 +5307,7 @@ public final class MainWindow {
         settings.setSimple(next);
         settings.saveLater();
         applySimple();
-        if (settingsWindow.isShowing()) settingsWindow.reloadFromSettings();
+        if (settingsShowing()) settingsWindow().reloadFromSettings();
         setStatus(tr(next ? "status.simple.on" : "status.simple.off"));
     }
 
@@ -5685,7 +5767,7 @@ public final class MainWindow {
 
         @Override
         public void openProviderSettings() {
-            settingsWindow.showSearchProviders(stage);
+            settingsWindow().showSearchProviders(stage);
         }
 
         @Override
@@ -5765,8 +5847,8 @@ public final class MainWindow {
 
         @Override
         public void createRule(Article article) {
-            settingsWindow.show(stage);
-            settingsWindow.createRuleFromTitle(article.displayTitle());
+            settingsWindow().show(stage);
+            settingsWindow().createRuleFromTitle(article.displayTitle());
         }
 
         @Override
@@ -6293,8 +6375,8 @@ public final class MainWindow {
         actions.put("palette.metaX", () -> palette.show(offeredCommands()));
         actions.put("filter.focus", this::focusFilter);
         actions.put("palette.show", () -> palette.show(offeredCommands()));
-        actions.put("view.eventLog", logWindow::show);
-        actions.put("view.statistics", statsWindow::show);
+        actions.put("view.eventLog", () -> logWindow().show());
+        actions.put("view.statistics", () -> statsWindow().show());
         actions.put("view.messageLog", messagePopup::toggle);
         actions.put("file.addFromClipboard", this::addFromClipboard);
         actions.put("torrent.setCategory", this::chooseCategoryByChord);
@@ -6836,8 +6918,8 @@ public final class MainWindow {
         syncBadge.setVisible(false);
         syncBadge.setManaged(false);
         syncBadge.setOnMouseClicked(e -> {
-            settingsWindow.show(stage);
-            settingsWindow.selectPageForCapture("Sync");
+            settingsWindow().show(stage);
+            settingsWindow().selectPageForCapture("Sync");
         });
         // The alternative-speed toggle: a click flips the manual switch; the schedule shows too.
         altSpeedToggle.getStyleClass().add("alt-speed");
@@ -6924,8 +7006,8 @@ public final class MainWindow {
     }
 
     private void openSettingsPage(String page) {
-        settingsWindow.show(stage);
-        settingsWindow.selectPageForCapture(page);
+        settingsWindow().show(stage);
+        settingsWindow().selectPageForCapture(page);
     }
 
     /** FX thread: the network entries as the poll found them; an absent one is hidden. */

@@ -58,6 +58,8 @@ anything user-visible.
   command's output reaches the window in batches a frame apart rather than one at a time; and the
   Edit Tags and RSS rule dialogs list tags and feeds in scrolling lists that build only the rows in
   view.
+- **Settings, the Event Log and Statistics are built when first opened**, not before the main
+  window appears, so the window comes up with less to do.
 - **Ctrl+Shift+P opens the Command Palette** (Cmd+Shift+P on a Mac), as in every adl app; Alt+X
   still does too, as a second shortcut you can rebind on its own.
 - **Settings text fields apply on Enter or when you leave them**, not on every keystroke, and a
