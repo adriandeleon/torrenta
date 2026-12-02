@@ -40,6 +40,7 @@ final class DebugLogWindow {
         text.setEditable(false);
         text.setWrapText(false);
         text.getStyleClass().add("debug-log-text");
+        Accessible.name(text, tr("command.debugLog"));
         VBox.setVgrow(text, Priority.ALWAYS);
 
         path.getStyleClass().add("debug-log-file");

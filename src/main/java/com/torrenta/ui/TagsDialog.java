@@ -85,8 +85,10 @@ final class TagsDialog {
         scroll.setPlaceholder(hint(tr("dialog.tags.noTags")));
         scroll.setPrefHeight(Math.min(260, 28 * Math.max(1, all.size()) + 16));
         scroll.getStyleClass().add("tags-list");
+        Accessible.name(scroll, tr("sidebar.section.tags"));
 
         newTags.setPromptText(tr("dialog.tags.newTags.prompt"));
+        Accessible.name(newTags, tr("dialog.tags.newTags.prompt"));
         HBox.setHgrow(newTags, Priority.ALWAYS);
         HBox newRow = new HBox(8, muted(tr("common.add")), newTags);
         newRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);

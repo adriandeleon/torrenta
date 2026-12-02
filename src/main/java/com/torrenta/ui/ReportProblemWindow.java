@@ -77,6 +77,7 @@ final class ReportProblemWindow {
 
         text.setWrapText(false);
         text.getStyleClass().add("debug-log-text");
+        Accessible.name(text, tr("command.reportProblem"));
         VBox.setVgrow(text, Priority.ALWAYS);
 
         status.getStyleClass().add("debug-log-file");

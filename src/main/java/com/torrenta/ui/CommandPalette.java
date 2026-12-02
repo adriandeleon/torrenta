@@ -77,6 +77,7 @@ final class CommandPalette {
         prefixChip.setManaged(prefixChip.isVisible());
         query.getStyleClass().add("palette-input");
         query.setPromptText(tr("palette.prompt"));
+        Accessible.name(query, tr("palette.prompt"));
         query.textProperty().addListener((o, was, now) -> refilter(now));
         HBox inputRow = new HBox(9, prefixChip, query);
         inputRow.setAlignment(Pos.CENTER_LEFT);
@@ -84,6 +85,7 @@ final class CommandPalette {
         HBox.setHgrow(query, Priority.ALWAYS);
 
         results.getStyleClass().add("palette-list");
+        Accessible.name(results, tr("a11y.commands"));
         results.setPlaceholder(new Label(tr("palette.noMatch")));
         results.setCellFactory(view -> new CommandCell());
         // A whole number of rows: a fixed height cut the last row in half.
@@ -265,6 +267,8 @@ final class CommandPalette {
             }
             title.getChildren().setAll(MatchText.runs(item.label(), currentQuery));
             key.setText(item.hint());
+            // The row reads as its title and chord: it lays out its own nodes (ACC-01).
+            setAccessibleText(item.hint().isEmpty() ? item.label() : item.label() + ", " + item.hint());
             setGraphic(box);
         }
     }

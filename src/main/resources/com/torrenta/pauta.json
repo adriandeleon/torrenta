@@ -249,14 +249,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "ACC-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-01",
-      "kind": "pending",
-      "reason": "A few controls have no name a screen reader can read.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "ACC-02",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-02",
@@ -398,14 +390,6 @@
       "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-07",
       "kind": "pending",
       "reason": "Some toolbar toggles do not look on while they are on.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-08",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-08",
-      "kind": "pending",
-      "reason": "A few actions are reached only from the toolbar.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

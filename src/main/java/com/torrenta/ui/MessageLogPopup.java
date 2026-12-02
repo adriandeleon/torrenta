@@ -82,9 +82,11 @@ final class MessageLogPopup {
 
         filter.getStyleClass().add("message-log-filter");
         filter.setPromptText(tr("messageLog.filter.prompt"));
+        Accessible.name(filter, tr("messageLog.filter.prompt"));
         filter.textProperty().addListener((o, was, now) -> applyFilter());
 
         list.getStyleClass().add("message-log-list");
+        Accessible.name(list, tr("command.messageLog"));
         list.setPrefSize(WIDTH, LIST_HEIGHT);
         list.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         Label empty = new Label(tr("messageLog.empty"));
@@ -247,6 +249,7 @@ final class MessageLogPopup {
             if (item.level() == EngineEvent.Level.ERROR) text.getStyleClass().add("message-log-error");
             else if (item.level() == EngineEvent.Level.WARNING)
                 text.getStyleClass().add("message-log-warning");
+            setAccessibleText(time.getText() + " " + item.text());
             setGraphic(box);
         }
     }

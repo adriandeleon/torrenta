@@ -11,6 +11,9 @@
   on a `FakeEngine`, whose `action(...)` runs any capture action below. How that harness came to be
   set up as it is (the properties surefire sets first, the loopback ports, macOS's `_exit`) is in
   [gotchas.md](gotchas.md).
+- **Accessible names** (ACC-01): `AccessibleNamesTest` opens the main window's views and tabs, the side
+  windows and the dialogs through capture actions and fails on any reachable control with no name, or
+  any row that reads as nothing. A new window or dialog belongs in its list of states.
 - **The engine's own tests** (`LibtorrentEngineTest`) start real libtorrent sessions on loopback;
   `engine-soak.yml` runs them in eight shards to find or rule out a flake.
 - **A UI change is checked by driving it**, with the capture hook, not by reasoning about it.

@@ -1300,12 +1300,14 @@ final class SettingsWindow {
         for (Category category : Category.values()) pages.put(category, buildPage(category));
 
         search.setPromptText(tr("settings.searchBox.prompt"));
+        Accessible.name(search, tr("settings.searchBox.prompt"));
         search.textProperty().addListener((o, old, value) -> filter(value));
         VBox.setMargin(search, new Insets(0, 0, 8, 0));
 
         sidebar.setPrefWidth(sidebarWidth());
         sidebar.setMinWidth(150);
         sidebar.getStyleClass().add("settings-sidebar");
+        Accessible.name(sidebar, tr("a11y.settingsPages"));
         sidebar.setCellFactory(list -> new SidebarCell());
         sidebar.getItems().setAll(sidebarItems());
         sidebar.getSelectionModel().selectedItemProperty().addListener((o, old, item) -> {
@@ -1764,6 +1766,7 @@ final class SettingsWindow {
         HBox line = new HBox(12, text, control);
         line.setAlignment(Pos.CENTER_LEFT);
         line.getStyleClass().add("settings-row");
+        Accessible.label(name, control); // the row's title names its control (ACC-01)
         section.getChildren().add(line);
         String hint = description == null ? "" : description;
         // The section's heading is a keyword of each of its rows: "proxy" finds the proxy's Host.
@@ -2512,6 +2515,7 @@ final class SettingsWindow {
     private void buildLabels(VBox page) {
         VBox categories = section(page, tr("settings.labels.categories"));
         categoryTable = new TableView<>();
+        Accessible.name(categoryTable, tr("settings.labels.categories"));
         categoryTable.setPrefHeight(170);
         categoryTable.setPlaceholder(new Label(tr("settings.labels.categories.empty")));
         categoryTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -2691,6 +2695,7 @@ final class SettingsWindow {
     private void buildWatch(VBox page) {
         VBox folders = section(page, tr("settings.watchFolders.folders"));
         watchTable = new TableView<>();
+        Accessible.name(watchTable, tr("settings.watchFolders.folders"));
         watchTable.setPrefHeight(190);
         watchTable.setPlaceholder(new Label(tr("settings.watchFolders.empty")));
         watchTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -2851,6 +2856,7 @@ final class SettingsWindow {
 
         VBox feeds = section(page, tr("settings.rss.feeds"));
         rssTable = new TableView<>();
+        Accessible.name(rssTable, tr("settings.rss.feeds"));
         rssTable.setPrefHeight(190);
         rssTable.setPlaceholder(new Label(tr("settings.rss.feeds.empty")));
         rssTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -2914,6 +2920,7 @@ final class SettingsWindow {
 
         VBox rulesSection = section(page, tr("settings.rss.rules"));
         rulesTable = new TableView<>();
+        Accessible.name(rulesTable, tr("settings.rss.rules"));
         rulesTable.setPrefHeight(170);
         rulesTable.setPlaceholder(new Label(tr("settings.rss.rules.empty")));
         rulesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -3162,6 +3169,7 @@ final class SettingsWindow {
     private void buildSearch(VBox page) {
         VBox providers = section(page, tr("settings.search.providers"));
         searchTable = new TableView<>();
+        Accessible.name(searchTable, tr("settings.search.providers"));
         searchTable.setPrefHeight(190);
         searchTable.setPlaceholder(new Label(tr("settings.search.providers.empty")));
         searchTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -3232,6 +3240,7 @@ final class SettingsWindow {
     private void buildDefinitions(VBox page) {
         VBox section = section(page, tr("settings.search.definitions"));
         definitionTable = new TableView<>();
+        Accessible.name(definitionTable, tr("settings.search.definitions"));
         definitionTable.setPrefHeight(160);
         definitionTable.setPlaceholder(new Label(tr("settings.search.definitions.empty")));
         definitionTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -3541,6 +3550,7 @@ final class SettingsWindow {
     private void buildEngine(VBox page) {
         VBox section = section(page, tr("settings.engine.profiles"));
         profileTable = new TableView<>();
+        Accessible.name(profileTable, tr("settings.engine.profiles"));
         profileTable.setPrefHeight(170);
         profileTable.setPlaceholder(new Label(tr("settings.engine.profiles.empty")));
         profileTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);

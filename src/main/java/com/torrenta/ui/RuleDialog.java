@@ -223,6 +223,7 @@ final class RuleDialog {
 
         matchesHeading.getStyleClass().add("rule-matches-heading");
         matches.getStyleClass().add("rule-matches");
+        Accessible.name(matches, tr("a11y.matches"));
         matches.setPlaceholder(new Label(tr("dialog.rule.matches.placeholder")));
         matches.setFocusTraversable(false);
         VBox.setVgrow(matches, Priority.ALWAYS);
