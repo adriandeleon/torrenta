@@ -69,10 +69,7 @@ final class StatisticsWindow {
         root.setPrefWidth(WIDTH);
         // As tall as the sections and the graph want: a fixed 560 cut the plot to its baseline.
         Scene scene = new Scene(root);
-        scene.getStylesheets()
-                .add(StatisticsWindow.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) stage.hide();

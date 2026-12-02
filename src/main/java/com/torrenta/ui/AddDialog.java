@@ -474,12 +474,8 @@ final class AddDialog {
         content.getStyleClass().add("add-dialog");
 
         Scene scene = new Scene(content, existing ? 560 : 860, 600);
-        scene.getStylesheets()
-                .add(AddDialog.class.getResource("/com/torrenta/styles/app.css").toExternalForm());
-        scene.getStylesheets()
-                .add(AddDialog.class
-                        .getResource("/com/torrenta/styles/add-dialog.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
+        scene.getStylesheets().add(UiZoom.sheet("add-dialog.css"));
         Fonts.installUiFont(scene);
         scene.getAccelerators().put(OTHER, () -> fire(addOther));
         scene.getAccelerators().put(WAIT, () -> fire(wait));

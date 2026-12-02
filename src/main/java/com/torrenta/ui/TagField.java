@@ -62,9 +62,7 @@ final class TagField {
         popup.getContent().add(list);
         popup.setAutoHide(true);
         Scene popupScene = popup.getScene();
-        popupScene
-                .getStylesheets()
-                .add(TagField.class.getResource("/com/torrenta/styles/app.css").toExternalForm());
+        popupScene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(popupScene);
 
         field.textProperty().addListener((o, was, now) -> {

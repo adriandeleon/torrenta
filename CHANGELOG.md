@@ -8,6 +8,9 @@ anything user-visible.
 
 ### Added
 
+- **Zoom the whole interface.** View → Zoom In, Zoom Out and Actual Size (Ctrl+=, Ctrl+- and Ctrl+0,
+  Cmd on a Mac), or Settings → General → Interface zoom, make every window's text, icons and spacing
+  larger or smaller at once, from 60 % to 200 %; the size is kept for the next start.
 - **Right-click menus everywhere there is a list.** The Trackers and web seed tables, a torrent's Log
   tab, the detail pane's tabs and the view strip, every table in Settings (watch folders, feeds, rules,
   search providers, definitions, engine profiles, categories and tags), the Add dialog's files, the

@@ -289,14 +289,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "WIN-12",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/window-shell/#win-12",
-      "kind": "pending",
-      "reason": "There is no zoom for the interface.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "ICON-05",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-05",
@@ -374,14 +366,6 @@
       "url": "https://pauta-project.dev/6.2.0/menus/#menu-15",
       "kind": "pending",
       "reason": "Some menus drawn by the app do not show a command's chord.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-16",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-16",
-      "kind": "pending",
-      "reason": "Menus are drawn in Inter at 14 and 11 pixels, but there is no interface zoom yet for them to follow.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

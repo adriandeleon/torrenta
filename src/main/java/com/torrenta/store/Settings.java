@@ -137,6 +137,13 @@ public final class Settings {
     public static final String WEBAPI_ROOT_FOLDER = "webapi.rootFolder";
     /** Whether the icon toolbar under the menu bar shows; View → Toolbar flips it. */
     public static final String UI_TOOLBAR = "ui.toolbar";
+    /** The interface zoom in percent (WIN-12): every window's chrome, from one root size. */
+    public static final String UI_ZOOM = "ui.zoom";
+    /** 100 %, the size the stylesheets are written at. */
+    public static final int DEFAULT_UI_ZOOM = 100;
+
+    public static final int MIN_UI_ZOOM = 60;
+    public static final int MAX_UI_ZOOM = 200;
     /** The status bar shows (WIN-01): on unless the person hid it. */
     public static final String UI_STATUS_BAR = "ui.statusBar";
     /** Simple mode: the window with the essentials only; View → Simple Mode flips it. */
@@ -865,6 +872,20 @@ public final class Settings {
 
     public void setToolbar(boolean shown) {
         properties.setProperty(UI_TOOLBAR, String.valueOf(shown));
+    }
+
+    /** The interface zoom in percent, {@link #MIN_UI_ZOOM} to {@link #MAX_UI_ZOOM}. */
+    public int uiZoom() {
+        return readInt(UI_ZOOM, DEFAULT_UI_ZOOM, MIN_UI_ZOOM, MAX_UI_ZOOM);
+    }
+
+    public void setUiZoom(int percent) {
+        properties.setProperty(UI_ZOOM, String.valueOf(clampUiZoom(percent)));
+    }
+
+    /** {@code percent} inside the zoom's range. Pure. */
+    public static int clampUiZoom(int percent) {
+        return Math.clamp(percent, MIN_UI_ZOOM, MAX_UI_ZOOM);
     }
 
     public boolean statusBar() {

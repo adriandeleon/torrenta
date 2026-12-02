@@ -36,6 +36,12 @@ final class Icons {
             super(path);
             this.path = path;
             this.box = box;
+            // At the interface zoom (WIN-12): a transform of the path's own, so the box the
+            // glyph takes in its button or row grows with it.
+            javafx.scene.transform.Scale zoom = new javafx.scene.transform.Scale();
+            zoom.xProperty().bind(UiZoom.factor());
+            zoom.yProperty().bind(UiZoom.factor());
+            path.getTransforms().add(zoom);
         }
 
         /** This glyph at {@code px} tall (its box scaled to it); returns itself for chaining. */

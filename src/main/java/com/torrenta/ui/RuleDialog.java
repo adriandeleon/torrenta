@@ -186,7 +186,7 @@ final class RuleDialog {
                         throw new UnsupportedOperationException();
                     }
                 }));
-        feedList.setFixedCellSize(26);
+        UiZoom.bind(feedList.fixedCellSizeProperty(), 26);
         feedList.getStyleClass().add("rule-feeds");
         // Its right-click menu (MENU-05): every feed ticked or none; the window's commands run it too.
         javafx.scene.control.MenuItem allFeeds = new javafx.scene.control.MenuItem(tr("dialog.rule.feeds.all"));
@@ -270,10 +270,7 @@ final class RuleDialog {
         VBox content = new VBox(12, split, buttons);
         content.setPadding(new Insets(14));
         Scene scene = new Scene(content, 960, 640);
-        scene.getStylesheets()
-                .add(RuleDialog.class
-                        .getResource("/com/torrenta/styles/app.css")
-                        .toExternalForm());
+        scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == KeyCode.ESCAPE) cancel();
