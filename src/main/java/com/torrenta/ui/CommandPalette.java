@@ -347,10 +347,24 @@ final class CommandPalette {
 
     /** The accessible text of the row showing {@code id}, as a cell sets it: the test's. */
     static String spoken(Command command) {
+        return spoken(command, tr("palette.unavailable", "").strip());
+    }
+
+    /** As {@link #spoken(Command)}, a grayed row saying {@code reason}. */
+    static String spoken(Command command, String reason) {
         String text = command.hint().isEmpty() ? command.label() : command.label() + ", " + command.hint();
-        return command.enabled().get()
-                ? text
-                : text + ", " + tr("palette.unavailable", "").strip();
+        return command.enabled().get() ? text : text + ", " + reason;
+    }
+
+    /**
+     * Why a grayed command cannot run (KBD-04): the window's reason for it, else the general one. The
+     * row's spoken text and the line under the list say it.
+     */
+    private java.util.function.Function<Command, String> reasons =
+            c -> tr("palette.unavailable", "").strip();
+
+    void setReasons(java.util.function.Function<Command, String> reasons) {
+        this.reasons = reasons;
     }
 
     /** The line under the list: the selected command's description, and why it is grayed when it is. */
@@ -360,7 +374,10 @@ final class CommandPalette {
             return;
         }
         String what = command.id().equals("omni") ? "" : command.description();
-        description.setText(command.enabled().get() ? what : tr("palette.unavailable", what));
+        description.setText(
+                command.enabled().get()
+                        ? what
+                        : what.isEmpty() ? reasons.apply(command) : reasons.apply(command) + " " + what);
     }
 
     /** Whether the rows list the command {@code id}: the test's. */
@@ -421,7 +438,7 @@ final class CommandPalette {
             box.setOpacity(item.enabled().get() ? 1 : 0.45);
             // The row reads as its title and chord, and says when it cannot run: it lays out its own
             // nodes (ACC-01, ACC-08).
-            setAccessibleText(spoken(item));
+            setAccessibleText(spoken(item, reasons.apply(item)));
             setGraphic(box);
         }
     }

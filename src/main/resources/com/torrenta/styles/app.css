@@ -1800,6 +1800,14 @@
     -fx-text-fill: -state-error;
 }
 
+/* A row that cannot run now (KBD-04): grayed as a disabled row is, but still a row, so it can carry
+   the reason as its tooltip and say it when pressed (MenuRow.showAvailability). */
+.menu-item.unavailable .menu-item-title,
+.menu-item.unavailable .menu-item-chord,
+.menu-item.unavailable .menu-item-icon {
+    -fx-opacity: 0.45;
+}
+
 /* A submenu laid out as a row (MenuRow.submenu): its graphic is the whole row, so the label that
    would draw the title twice is collapsed and the graphic takes its own width. */
 .context-menu .menu-item.menu-submenu > .graphic-container {
@@ -1828,6 +1836,38 @@
     -fx-effect: dropshadow(gaussian, -torrenta-shadow, 16, 0.16, 0, 16);
 }
 
+
+/* KBD-18: a setting's on/off row is a switch (ui.SettingSwitch, a CheckBox underneath): the box is
+   the track, the mark the thumb, which slides right when on. The focus ring is the check box's. */
+.setting-switch > .box {
+    -fx-background-color: -color-border-default;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-min-width: 34px;
+    -fx-pref-width: 34px;
+    -fx-min-height: 18px;
+    -fx-pref-height: 18px;
+    -fx-padding: 0;
+    -fx-alignment: center;
+}
+.setting-switch:selected > .box {
+    -fx-background-color: -color-accent-emphasis;
+}
+.setting-switch > .box > .mark,
+.setting-switch:selected > .box > .mark {
+    -fx-shape: "M 7 0 A 7 7 0 1 1 7 14 A 7 7 0 1 1 7 0 Z";
+    -fx-background-color: -color-bg-default;
+    -fx-background-insets: 0;
+    -fx-padding: 7px;
+    -fx-translate-x: -8px;
+}
+.setting-switch:selected > .box > .mark {
+    -fx-translate-x: 8px;
+}
+.setting-switch:disabled {
+    -fx-opacity: 0.45;
+}
 
 /* ---- Keyboard focus (one layer for every control; Editora's, Pauta KBD-16 and ICON-12) ----------
    AtlantaFX marks focus by recolouring a control's 1px border layer, which flat and transparent
@@ -1861,7 +1901,8 @@
     -fx-border-radius: 6;
 }
 .radio-button:focus-visible > .radio,
-.toggle-switch:focus-visible > .thumb-area {
+.toggle-switch:focus-visible > .thumb-area,
+.setting-switch:focus-visible > .box {
     -fx-border-radius: 999;
 }
 /* A text field already gets the theme's accent border on focus; from the keyboard it is thickened to
@@ -1870,4 +1911,3 @@
 .password-field:focus-visible {
     -fx-background-insets: 0, 2px;
 }
-

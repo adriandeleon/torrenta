@@ -92,33 +92,17 @@
       "rule": "KBD-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-04",
-      "kind": "pending",
-      "reason": "Some commands that cannot run are hidden rather than shown grayed with a reason.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-13",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-13",
-      "kind": "pending",
-      "reason": "A few translated sentences still have a chord written into them.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
+      "kind": "deviation",
+      "reason": "The menus hide what the engine in use cannot do and what Simple mode puts away; the palette lists them grayed with the reason.",
+      "link": "https://github.com/adriandeleon/torrenta/blob/master/docs/decisions/0005-menus-hide-what-the-engine-and-simple-mode-leave-out.md"
     },
     {
       "rule": "KBD-14",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-14",
-      "kind": "pending",
-      "reason": "There are no multi-key chords, so no hint lists the next key.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-18",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-18",
-      "kind": "pending",
-      "reason": "Some on-off settings are check boxes rather than switches.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
+      "kind": "not-applicable",
+      "reason": "No keymap binds a key sequence of more than one chord, so there is no prefix to list the next keys of.",
+      "link": null
     },
     {
       "rule": "ACC-07",

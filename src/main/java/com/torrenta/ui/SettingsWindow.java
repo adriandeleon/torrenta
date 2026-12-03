@@ -636,7 +636,7 @@ final class SettingsWindow {
     @Initializer // build() makes every page
     private void buildSync(VBox page) {
         VBox repository = section(page, tr("settings.sync.repository"));
-        syncEnabled = new CheckBox();
+        syncEnabled = new SettingSwitch();
         syncEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             if (now) connectSync();
@@ -889,7 +889,7 @@ final class SettingsWindow {
     @Initializer // build() makes every page
     private void buildRemote(VBox page) {
         VBox server = section(page, tr("settings.remote.server"));
-        remoteEnabled = new CheckBox();
+        remoteEnabled = new SettingSwitch();
         remoteEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setWebApiEnabled(now);
@@ -2466,7 +2466,7 @@ final class SettingsWindow {
 
         VBox appearance = section(page, tr("settings.general.appearance"));
         // First: it decides how much of the rest of the window there is.
-        simple = new CheckBox();
+        simple = new SettingSwitch();
         simple.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setSimple(now);
@@ -2583,7 +2583,7 @@ final class SettingsWindow {
                 tr("settings.general.detailPlace.desc"),
                 detailPlace,
                 tr("settings.general.detailPlace.keywords"));
-        stateColors = new CheckBox();
+        stateColors = new SettingSwitch();
         stateColors.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setStateColors(now);
@@ -2597,7 +2597,7 @@ final class SettingsWindow {
                 tr("settings.general.stateColors.desc"),
                 stateColors,
                 tr("settings.general.stateColors.keywords"));
-        extendedWindow = new CheckBox();
+        extendedWindow = new SettingSwitch();
         extendedWindow.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setExtendedWindow(now);
@@ -2617,7 +2617,7 @@ final class SettingsWindow {
                 tr("settings.general.extendedWindow.keywords"));
 
         VBox trayBox = section(page, tr("settings.general.systemTray"));
-        tray = new CheckBox();
+        tray = new SettingSwitch();
         tray.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setTray(now);
@@ -2631,7 +2631,7 @@ final class SettingsWindow {
                 tr("settings.general.trayIcon.desc"),
                 tray,
                 tr("settings.general.trayIcon.keywords"));
-        closeToTray = new CheckBox();
+        closeToTray = new SettingSwitch();
         closeToTray.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setCloseToTray(now);
@@ -2648,7 +2648,7 @@ final class SettingsWindow {
                 tr("settings.general.closeToTray.keywords"));
 
         VBox desktop = section(page, tr("settings.general.operatingSystem"));
-        osHandler = new CheckBox();
+        osHandler = new SettingSwitch();
         osHandler.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setOsHandler(now);
@@ -2662,7 +2662,7 @@ final class SettingsWindow {
                 tr("settings.general.osHandler.desc"),
                 osHandler,
                 tr("settings.general.osHandler.keywords"));
-        osBadge = new CheckBox();
+        osBadge = new SettingSwitch();
         osBadge.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setOsBadge(now);
@@ -2676,7 +2676,7 @@ final class SettingsWindow {
                 tr("settings.general.osBadge.desc"),
                 osBadge,
                 tr("settings.general.osBadge.keywords"));
-        autostart = new CheckBox();
+        autostart = new SettingSwitch();
         // Not a setting: the box shows the entry, read off the FX thread, and a click writes it.
         autostart.setDisable(true);
         autostart.selectedProperty().addListener((o, was, now) -> {
@@ -2690,7 +2690,7 @@ final class SettingsWindow {
                 tr("settings.general.autostart.desc"),
                 autostart,
                 tr("settings.general.autostart.keywords"));
-        autostartInTray = new CheckBox();
+        autostartInTray = new SettingSwitch();
         autostartInTray.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAutostartInTray(now);
@@ -2734,7 +2734,7 @@ final class SettingsWindow {
                 new HBox(6, downloadDir, browse),
                 tr("settings.general.downloadDir.keywords"),
                 Engine.Capability.LOCAL_FILES);
-        removeToTrash = new CheckBox();
+        removeToTrash = new SettingSwitch();
         removeToTrash.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setRemoveToTrash(now);
@@ -2749,7 +2749,7 @@ final class SettingsWindow {
                 tr("settings.general.removeToTrash.keywords"),
                 Engine.Capability.LOCAL_FILES);
 
-        incompleteEnabled = new CheckBox();
+        incompleteEnabled = new SettingSwitch();
         incompleteEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setIncompleteEnabled(now);
@@ -2786,7 +2786,7 @@ final class SettingsWindow {
                 incompleteRow,
                 tr("settings.general.incompleteDir.keywords"),
                 Engine.Capability.STORAGE_OPTIONS);
-        partSuffix = new CheckBox();
+        partSuffix = new SettingSwitch();
         partSuffix.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setPartSuffix(now);
@@ -2800,7 +2800,7 @@ final class SettingsWindow {
                 partSuffix,
                 tr("settings.general.partSuffix.keywords"),
                 Engine.Capability.STORAGE_OPTIONS);
-        preallocate = new CheckBox();
+        preallocate = new SettingSwitch();
         preallocate.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setPreallocate(now);
@@ -2816,7 +2816,7 @@ final class SettingsWindow {
                 Engine.Capability.STORAGE_OPTIONS);
 
         VBox updates = section(page, tr("settings.general.updates"));
-        updateCheck = new CheckBox();
+        updateCheck = new SettingSwitch();
         updateCheck.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setUpdateCheck(now);
@@ -3174,7 +3174,7 @@ final class SettingsWindow {
                 tr("settings.rss.refreshMinutes.desc"),
                 rssMinutes,
                 tr("settings.rss.refreshMinutes.keywords"));
-        rssAutoDownload = new CheckBox();
+        rssAutoDownload = new SettingSwitch();
         rssAutoDownload.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setRssAutoDownload(now);
@@ -4218,7 +4218,7 @@ final class SettingsWindow {
     }
 
     private CheckBox notifyBox(EngineEvent.Kind kind) {
-        CheckBox box = new CheckBox();
+        CheckBox box = new SettingSwitch();
         box.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setNotifies(kind, now);
@@ -4230,7 +4230,7 @@ final class SettingsWindow {
     @Initializer // build() makes every page
     private void buildAdding(VBox page) {
         VBox defaults = section(page, tr("settings.adding.defaults"));
-        addStartPaused = new CheckBox();
+        addStartPaused = new SettingSwitch();
         addStartPaused.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddStartPaused(now);
@@ -4243,7 +4243,7 @@ final class SettingsWindow {
                 tr("settings.adding.startPaused.desc"),
                 addStartPaused,
                 tr("settings.adding.startPaused.keywords"));
-        addSequential = new CheckBox();
+        addSequential = new SettingSwitch();
         addSequential.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddSequential(now);
@@ -4272,7 +4272,7 @@ final class SettingsWindow {
                 addLayout,
                 tr("settings.adding.layout.keywords"),
                 Engine.Capability.CONTENT_LAYOUT);
-        addWithoutAsking = new CheckBox();
+        addWithoutAsking = new SettingSwitch();
         addWithoutAsking.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddWithoutAsking(now);
@@ -4319,7 +4319,7 @@ final class SettingsWindow {
                 addDedup,
                 tr("settings.adding.dedup.keywords"),
                 Engine.Capability.DEDUP);
-        addProbePrivate = new CheckBox();
+        addProbePrivate = new SettingSwitch();
         addProbePrivate.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddProbePrivate(now);
@@ -4380,7 +4380,7 @@ final class SettingsWindow {
                 followHours,
                 tr("settings.adding.followHours.keywords"),
                 Engine.Capability.MUTABLE);
-        followRemoveOld = new CheckBox();
+        followRemoveOld = new SettingSwitch();
         followRemoveOld.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setFollowRemoveOld(now);
@@ -4683,7 +4683,7 @@ final class SettingsWindow {
     @Initializer // build() makes every page
     private void buildIpFilter(VBox page) {
         VBox list = section(page, tr("settings.ipFilter.blocklist"));
-        ipFilterEnabled = new CheckBox();
+        ipFilterEnabled = new SettingSwitch();
         ipFilterEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_ENABLED, String.valueOf(now));
@@ -5048,7 +5048,7 @@ final class SettingsWindow {
     }
 
     private CheckBox bool(String key) {
-        CheckBox box = new CheckBox();
+        CheckBox box = new SettingSwitch();
         box.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.set(key, String.valueOf(now));

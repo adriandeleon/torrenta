@@ -14,6 +14,12 @@ How code is written here, carried from Termina and Editora.
   through and saves with `savedHere()` (which records what the window shows, so the save does not
   reload it, SET-05); `reload()` sets `loading` so listeners stay quiet while the controls are
   populated. The engine reads the download folder through a `Supplier` for the same reason.
+- **A setting's on/off row is a `SettingSwitch`** (KBD-18): a `CheckBox` drawn as a switch, the
+  `TOGGLE_BUTTON` role, Space flips it. An option of a dialog that its button submits (the Add
+  dialog's Sequential, Create's Private) stays a check box, as does a list of choices (a schedule's days).
+- **A command's condition says why it is off** (KBD-04): wrap it in `because(condition, "unavailable.…")`
+  where it is made; `MainWindow.unavailableReason` reads it for the palette's line and the menu bar's
+  grayed rows. No catalogue text writes a chord (KBD-13, `CatalogueChordsTest`): name the menu row.
 - **An option that switches off a protection has no control that writes its weaker value**
   (SET-16): `ui.SecurityOptions` lists them (Add flagged content anyway, a `*` in remote access's
   domains); the row shows the value when the file holds it and never offers it. Such a value is a
