@@ -91,6 +91,18 @@ public final class StatsText {
     }
 
     /** The legend under a graph: the rate now and the window's peak. */
+    /**
+     * A rate as a screen reader says it (ACC-03): "Download: 1.2 MB/s now, at most 3.4 MB/s", where
+     * the graph draws it.
+     */
+    public static String spokenRate(boolean download, long now, long peak) {
+        return tr(
+                "a11y.rate",
+                tr(download ? "a11y.download" : "a11y.upload"),
+                Bytes.rate(Math.max(0, now)),
+                Bytes.rate(Math.max(0, peak)));
+    }
+
     public static String legend(String arrow, long now, long peak) {
         return tr("stats.legend", arrow, Bytes.rate(now), Bytes.rate(peak));
     }

@@ -995,13 +995,39 @@ final class DetailPane extends VBox {
         }
     }
 
+    /**
+     * The keyboard to the pane (ACC-06): the first control of the tab showing that takes it, else
+     * the tab strip itself.
+     */
+    void focus() {
+        javafx.scene.control.Tab tab = tabs.getSelectionModel().getSelectedItem();
+        javafx.scene.Node content = tab == null ? null : tab.getContent();
+        javafx.scene.Node target = content == null ? null : firstFocusable(content);
+        if (target != null) target.requestFocus();
+        else tabs.requestFocus();
+    }
+
+    private static javafx.scene.@Nullable Node firstFocusable(javafx.scene.Node node) {
+        if (!node.isVisible() || node.isDisabled()) return null;
+        if (node.isFocusTraversable()) return node;
+        if (node instanceof javafx.scene.Parent p) {
+            for (javafx.scene.Node child : p.getChildrenUnmodifiable()) {
+                javafx.scene.Node found = firstFocusable(child);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     /** One remedy: its words on the left, its chord on the right, the whole row a button. */
     private Node remedyRow(Diagnosis d, Diagnosis.Remedy remedy, boolean primary) {
         Label label = new Label(remedy.label());
         label.getStyleClass().add("remedy-label");
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox row = new HBox(8, label, spacer);
+        ActionBox row = new ActionBox(label, spacer);
+        row.setSpacing(8);
+        row.setAccessibleText(remedy.label());
         remedy.command()
                 .flatMap(commands)
                 .map(Command::hint)
@@ -1014,7 +1040,7 @@ final class DetailPane extends VBox {
         row.getStyleClass().add("remedy");
         if (primary) row.getStyleClass().add("primary");
         row.setAlignment(Pos.CENTER_LEFT);
-        row.setOnMouseClicked(e -> apply(d, remedy));
+        row.setAction(() -> apply(d, remedy));
         return row;
     }
 

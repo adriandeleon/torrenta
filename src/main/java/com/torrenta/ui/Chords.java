@@ -84,6 +84,9 @@ final class Chords {
                 "view.messageLog",
                 "tool.sidebar",
                 "view.focusSidebar",
+                // ACC-06: F6 and Shift+F6 walk the window's regions, as browsers and editors do.
+                "view.focusNextRegion",
+                "view.focusPreviousRegion",
                 "tool.detail",
                 // The interface zoom (WIN-12): Torrenta has no content of its own to zoom, so the keys are its.
                 "view.zoomIn",

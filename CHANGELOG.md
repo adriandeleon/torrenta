@@ -8,6 +8,12 @@ anything user-visible.
 
 ### Added
 
+- **Accessibility.** F6 and Shift+F6 move the keyboard between the sidebar, the list and the
+  details (View → Focus Next Region). A High Contrast theme, white on black at 7:1, which Windows'
+  high-contrast mode switches to while it is on. A screen reader now presses the status bar's
+  entries, the view strip, the welcome's keys, the filter chips and the diagnosis's remedies as
+  buttons, hears the alternative-speed switch's state, and hears the pieces map and the speed
+  graphs summed up.
 - **The toolbar.** Simple mode's switch and Settings sit apart from the icons, so a narrow window
   folds the icons into the overflow and never those two. The menu bar, the toolbar and the view strip
   are one band with no lines between them, and the toolbar's groups are parted by space. The palette's

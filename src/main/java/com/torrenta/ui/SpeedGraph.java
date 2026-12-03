@@ -233,6 +233,10 @@ final class SpeedGraph extends VBox {
     private void showLegend(long down, long peakDown, long up, long peakUp) {
         downLegend.setText(StatsText.legend("↓", down, peakDown));
         upLegend.setText(StatsText.legend("↑", up, peakUp));
+        // The painted graph, summed up for a screen reader (ACC-03).
+        canvas.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+        canvas.setAccessibleText(
+                StatsText.spokenRate(true, down, peakDown) + "; " + StatsText.spokenRate(false, up, peakUp));
     }
 
     /** A region of no size whose background the theme paints; see the class comment. */

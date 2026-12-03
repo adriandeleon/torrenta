@@ -120,8 +120,10 @@ class KeymapTest {
                     assertNull(
                             other, id + (mac ? ".mac" : "") + ": " + chord + " is both " + other + " and " + command);
                     KeyCodeCombination code = (KeyCodeCombination) Keybindings.normalize(chord, mac);
+                    // A function key types nothing, so it may stand alone (F6 for the regions, ACC-06).
                     assertTrue(
-                            code.getControl() == KeyCombination.ModifierValue.DOWN
+                            code.getCode().isFunctionKey()
+                                    || code.getControl() == KeyCombination.ModifierValue.DOWN
                                     || code.getAlt() == KeyCombination.ModifierValue.DOWN
                                     || code.getMeta() == KeyCombination.ModifierValue.DOWN,
                             id + ": " + command + " is a bare key");

@@ -81,7 +81,31 @@ final class Sparkline extends Region {
         this.samples = samples;
         this.window = windowSeconds;
         this.now = nowSeconds;
+        setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+        setAccessibleText(spoken(samples, windowSeconds, nowSeconds, series));
         redraw();
+    }
+
+    /**
+     * What the line says to a screen reader (ACC-03): each rate it draws, now and at its highest in
+     * the window. Pure.
+     */
+    static String spoken(List<SpeedHistory.Sample> samples, int windowSeconds, long nowSeconds, Series series) {
+        long down = 0, up = 0, peakDown = 0, peakUp = 0;
+        for (SpeedHistory.Sample s : samples) {
+            if (s.at() < nowSeconds - windowSeconds) continue;
+            peakDown = Math.max(peakDown, s.download());
+            peakUp = Math.max(peakUp, s.upload());
+        }
+        if (!samples.isEmpty()) {
+            down = samples.getLast().download();
+            up = samples.getLast().upload();
+        }
+        return switch (series) {
+            case DOWN -> StatsText.spokenRate(true, down, peakDown);
+            case UP -> StatsText.spokenRate(false, up, peakUp);
+            case BOTH -> StatsText.spokenRate(true, down, peakDown) + "; " + StatsText.spokenRate(false, up, peakUp);
+        };
     }
 
     void clear() {

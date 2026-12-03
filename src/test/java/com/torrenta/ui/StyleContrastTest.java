@@ -67,6 +67,34 @@ class StyleContrastTest {
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     }
 
+    /** ACC-09: the high-contrast theme reads at 7:1, every ink on every ground, and on a filled role. */
+    @Test
+    void theHighContrastThemeReadsAtSevenToOne() throws Exception {
+        Map<String, String> p = palette("high-contrast");
+        for (String ink : List.of(
+                "-color-fg-default",
+                "-color-fg-muted",
+                "-color-fg-subtle",
+                "-color-accent-fg",
+                "-color-warning-fg",
+                "-color-success-fg",
+                "-color-danger-fg")) {
+            for (String ground :
+                    List.of("-color-bg-default", "-color-bg-subtle", "-color-bg-overlay", "-color-bg-inset")) {
+                double ratio = contrast(color(p, ink), color(p, ground));
+                assertTrue(ratio >= 7, ink + " on " + ground + " is " + ratio);
+            }
+        }
+        for (String role : ROLES) {
+            double ratio = contrast(color(p, "-color-fg-emphasis"), color(p, "-color-" + role + "-emphasis"));
+            assertTrue(ratio >= 7, "fg-emphasis on " + role + " is " + ratio);
+        }
+        // Only the palette differs from the theme it is made from.
+        String hc = read("high-contrast.css");
+        String dark = read("editora-dark.css");
+        assertEquals(dark.substring(dark.indexOf("\n}")), hc.substring(hc.indexOf("\n}")));
+    }
+
     /** ICON-09: secondary text is muted, 4.5:1 on the grounds text sits on. */
     @Test
     void mutedInkIsReadableOnEveryGround() throws Exception {

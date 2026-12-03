@@ -66,7 +66,16 @@ changed.
      the top of `<releases>` in `packaging/linux/io.github.adriandeleon.Torrenta.metainfo.xml`.
      GNOME Software lists the newest one there as the latest, and says "No details for this
      release" for one without a description.
-2. Once CI is green on the merge commit, tag it and push the tag:
+2. Before tagging, a person makes a screen-reader pass of the release candidate's build (ACC-07,
+   Pauta 6.2.0), on Windows with **Narrator** and on macOS with **VoiceOver**: open the Command
+   Palette, run a command from it, and move through Settings, hearing each control's name and role
+   (a switch says it is one and whether it is on, a list says its row). CI's smoke test has nobody
+   listening, so this step is a person's. A control that reads as nothing, or as the wrong thing,
+   is a bug to fix before the tag. Once both passes are clean, record them in
+   `src/main/resources/com/torrenta/pauta.json`'s `checked` list, one entry for ACC-07 with the
+   `edition`, the `date` and this release's `version` (PAUTA-18), in the same pull request as step 1,
+   and remove ACC-07's exception if it is still there.
+3. Once CI is green on the merge commit, tag it and push the tag:
 
    ```bash
    git tag v0.X.0 && git push origin v0.X.0
@@ -74,13 +83,13 @@ changed.
 
    Only version-shaped tags start the workflow (`vX.Y.Z`, optionally `-rc1` or another suffix,
    which publishes a pre-release).
-3. The preflight stops the release in seconds when the tag and the pom disagree, when the pom is
+4. The preflight stops the release in seconds when the tag and the pom disagree, when the pom is
    still a snapshot, or when `CHANGELOG.md` has no `## [X.Y.Z]` section. It then requires CI to have
    passed on the tagged commit: it waits for a run in progress, and when there is none (or the
    newest was cancelled by a later push to `master`) it starts one on the tag and waits up to an
    hour. A failed run stops it; if the failure had nothing to do with the code, re-run CI and then
    the Release workflow.
-4. After the release, reopen `master`: the next commit sets `<version>` to the next `-SNAPSHOT`.
+5. After the release, reopen `master`: the next commit sets `<version>` to the next `-SNAPSHOT`.
    The same pull request records the release's torrent store for `UpgradeRestoreTest`:
    `scripts/upgrade-fixture.sh vX.Y.Z` (Linux, a few minutes) writes
    `src/test/resources/com/torrenta/engine/libtorrent/upgrade/X.Y.Z/`, and the version goes into
