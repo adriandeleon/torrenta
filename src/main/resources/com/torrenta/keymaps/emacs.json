@@ -55,6 +55,11 @@
     "tool.detail": "C-i",
     "view.zoomIn": "C-=",
     "view.zoomOut": "C--",
-    "view.zoomReset": "C-0"
+    "view.zoomReset": "C-0",
+    "nav.lineDown": "C-n",
+    "nav.lineUp": "C-p",
+    "nav.pageDown": "C-v",
+    "nav.pageUp": "M-v",
+    "edit.cancel": "C-g"
   }
 }

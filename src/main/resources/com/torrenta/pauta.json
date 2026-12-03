@@ -169,14 +169,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "KBD-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-06",
-      "kind": "pending",
-      "reason": "The palette does not yet match over a command's id or keywords.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "KBD-13",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-13",
@@ -230,14 +222,6 @@
       "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-07",
       "kind": "pending",
       "reason": "No screen-reader pass on Windows and macOS has been recorded before a release.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ACC-08",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-08",
-      "kind": "pending",
-      "reason": "The palette's chosen row is not yet announced to a screen reader.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -433,35 +417,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PAL-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-06",
-      "kind": "pending",
-      "reason": "The palette's selection does not yet move with every keymap's chords.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PAL-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-07",
-      "kind": "pending",
-      "reason": "Cancelling the palette does not always return focus where it was.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PAL-08",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-08",
       "kind": "pending",
       "reason": "The palette cannot yet open a command's page in the documentation.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PAL-09",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-09",
-      "kind": "pending",
-      "reason": "There is no keymap switch for the palette to follow.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

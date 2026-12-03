@@ -26,7 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class KeymapTest {
 
     /** Where macOS keeps Cmd for itself: the views' Ctrl+Tab stays Control there (KBD-21). */
-    private static final Set<String> CONTROL_ON_A_MAC = Set.of("view.next", "view.previous");
+    private static final Set<String> CONTROL_ON_A_MAC =
+            Set.of("view.next", "view.previous", "nav.lineDown", "nav.lineUp");
 
     /** KBD-09 and KBD-10: Emacs and CUA, CUA's Mac variant, and the three editors' with theirs. */
     @Test
@@ -112,6 +113,8 @@ class KeymapTest {
                 Map<KeyCombination, String> owner = new HashMap<>();
                 owner.put(Keybindings.normalize(Chords.of("edit.selectAll"), mac), "edit.selectAll");
                 keymap.bindings().forEach((command, chord) -> {
+                    // The palette's own keys work only while it shows, beside the window's (PAL-06).
+                    if (PaletteKeys.NAMES.contains(command)) return;
                     assertTrue(Chords.all().containsKey(command), id + ": " + command);
                     String other = owner.put(Keybindings.normalize(chord, mac), command);
                     assertNull(
