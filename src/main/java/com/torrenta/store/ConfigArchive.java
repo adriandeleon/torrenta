@@ -27,7 +27,7 @@ import java.util.zip.ZipOutputStream;
  *
  * <p>What travels is the settings and the lists (watch folders, feeds, search providers, categories,
  * tags, statistics) and the torrents' resume data. What does not: this run's lock and port, the
- * unpacked native library, the session logs, the sync clone, backups of broken files, and the
+ * unpacked native library, the session logs, the sync clone and its backups, backups of broken files, and the
  * publishing keys, which are secrets and stay on this machine as they stay out of sync.
  */
 public final class ConfigArchive {
@@ -54,7 +54,8 @@ public final class ConfigArchive {
             if (segment.isEmpty() || segment.equals(".") || segment.equals("..")) return false;
         }
         String top = relative.contains("/") ? relative.substring(0, relative.indexOf('/')) : "";
-        if (List.of("native", "sync", "keys", PENDING, PENDING + ".partial").contains(top)) return false;
+        if (List.of("native", "sync", "keys", "backups", PENDING, PENDING + ".partial")
+                .contains(top)) return false;
         String name = relative.substring(relative.lastIndexOf('/') + 1);
         if (name.startsWith("instance.")) return false;
         return !name.endsWith(".log") && !name.endsWith(".bak") && !name.endsWith(".tmp") && !name.endsWith(".part");

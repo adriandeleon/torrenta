@@ -297,7 +297,11 @@ code does about it. Read the entries for the part you are about to change before
 - **Settings sync never asks git to merge** (`sync/SyncEngine`, Editora's design): the clone under
   `<configDir>/sync/repo` is reset to the remote, the live settings are three-way merged per key
   against `refs/torrenta/base` (`SyncMerge`, this machine wins), written over the tree, committed
-  and pushed; the base moves only after the push, so an interrupted round is simply repeated. What
+  and pushed; the base moves only after the push, so an interrupted round is simply repeated.
+  Before a round changes anything here, `SyncBackup` copies the settings, the labels and the
+  search providers to `backups/sync-<time>/` (the last ten kept, never exported), with the
+  settings and stores flushed first; a backup that fails applies nothing (SET-20). Rounds run at
+  start, after a change and on File → Sync Settings Now (`app.syncNow`, SET-19). What
   travels is decided by `SyncKeys` (everything but `sync.*`, folders, the interface, clocks and the
   proxy password). Automatic rounds run git with no prompt of any kind (`QuietGit`); a `gh` account
   that can read an https repository is pinned in the clone's config (`SyncAccount`, adl has two).

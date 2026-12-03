@@ -642,7 +642,7 @@ final class SettingsWindow {
             if (now) connectSync();
             else {
                 settings.setSyncEnabled(false);
-                settings.saveLater();
+                savedHere();
                 if (sync != null) sync.settingsChanged();
             }
         });
@@ -664,7 +664,7 @@ final class SettingsWindow {
         // Installed after the Enter handler above, which it runs after writing the URL.
         TextCommit.onEnterOrBlur(syncUrl, () -> loading, now -> {
             settings.setSyncUrl(now);
-            settings.saveLater();
+            savedHere();
             if (sync != null) sync.settingsChanged();
         });
         // Everything on the page waits for the switch; Create also for an empty URL.
@@ -693,7 +693,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(syncBranch, () -> loading, now -> {
             if (loading) return;
             settings.setSyncBranch(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.SYNC,
@@ -710,7 +710,7 @@ final class SettingsWindow {
         syncInterval.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setSyncIntervalMinutes(now);
-            settings.saveLater();
+            savedHere();
             if (sync != null) sync.settingsChanged();
         });
         row(
@@ -769,13 +769,13 @@ final class SettingsWindow {
         }
         settings.setSyncUrl(url);
         settings.setSyncEnabled(true);
-        settings.saveLater();
+        savedHere();
         if (sync == null) return;
         syncStatus.setText(tr("settings.sync.looking"));
         sync.preview(url, settings.syncBranch(), report -> {
             if (!report.ok()) {
                 settings.setSyncEnabled(false);
-                settings.saveLater();
+                savedHere();
                 syncStatus.setText(report.summary());
                 return;
             }
@@ -793,7 +793,7 @@ final class SettingsWindow {
                 StockButtons.translate(ask);
                 if (!StockButtons.confirmed(ask.showAndWait())) {
                     settings.setSyncEnabled(false);
-                    settings.saveLater();
+                    savedHere();
                     syncStatus.setText(tr("settings.sync.notConnected"));
                     return;
                 }
@@ -893,7 +893,7 @@ final class SettingsWindow {
         remoteEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setWebApiEnabled(now);
-            settings.saveLater();
+            savedHere();
             applyRemote();
         });
         row(
@@ -909,7 +909,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(remoteAddress, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiAddress(now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -926,7 +926,7 @@ final class SettingsWindow {
         remotePort.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setWebApiPort(now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -938,10 +938,11 @@ final class SettingsWindow {
                 tr("settings.remote.port.keywords"));
         remoteDomains = new TextField();
         remoteDomains.setPrefColumnCount(14);
-        TextCommit.onEnterOrBlur(remoteDomains, () -> loading, now -> {
+        // A * would switch the Host check off: the file may hold one, this row never writes it (SET-16).
+        TextCommit.onEnterOrBlur(remoteDomains, () -> loading, SecurityOptions::domainsAllowed, now -> {
             if (loading) return;
             settings.setWebApiDomains(now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -958,7 +959,7 @@ final class SettingsWindow {
             if (loading) return;
             // Read at each add: nothing to restart.
             settings.setWebApiRoots(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.REMOTE,
@@ -973,7 +974,7 @@ final class SettingsWindow {
             if (loading) return;
             // Read at each request: nothing to restart.
             settings.setWebApiRootFolder(now);
-            settings.saveLater();
+            savedHere();
         });
         Button browseRoot = new Button(tr("common.browse"));
         browseRoot.setOnAction(e -> {
@@ -996,7 +997,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(remoteUsername, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiUsername(now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -1033,7 +1034,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(remoteHttpsFile, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiHttps(now, remoteHttpsPassword.getText());
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         Button browse = new Button(tr("common.browse"));
@@ -1058,7 +1059,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(remoteHttpsPassword, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiHttps(remoteHttpsFile.getText(), now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -1097,7 +1098,7 @@ final class SettingsWindow {
             java.util.Arrays.fill(typed, '\0');
             javafx.application.Platform.runLater(() -> {
                 settings.setWebApiPasswordHash(hash);
-                settings.saveLater();
+                savedHere();
                 refreshRemotePasswordState();
                 applyRemote();
             });
@@ -1253,6 +1254,41 @@ final class SettingsWindow {
         this.settings = settings;
         build();
         installTableMenus();
+        // A setting changed elsewhere (the main window's View menu, the palette, the web API, sync)
+        // reaches this window at once (SET-05).
+        settings.addSavedListener(() -> javafx.application.Platform.runLater(this::savedElsewhere));
+    }
+
+    /** The preferences as this window last showed them or wrote them. */
+    private Map<String, String> shown = Map.of();
+
+    /**
+     * FX thread, after a save: while this window shows, a preference that differs from what it last
+     * showed or wrote was changed elsewhere, and the controls are reloaded. A change made here moved
+     * the record first ({@link #savedHere}), so a row being edited is never redrawn under the person.
+     */
+    void savedElsewhere() {
+        if (!stage.isShowing() || loading) return;
+        if (showsNow().equals(shown)) return;
+        reload();
+    }
+
+    /**
+     * What this window's rows show: the keys Reset owns and the key bindings. A key the main window
+     * keeps on its own (a column layout written as the rows' density changes) is not one of them.
+     */
+    private Map<String, String> showsNow() {
+        Map<String, String> out = ownedValues();
+        settings.preferences().forEach((key, value) -> {
+            if (key.startsWith("keys.")) out.put(key, value);
+        });
+        return out;
+    }
+
+    /** Every write of this window's: the record of what it shows moved, then the save off the FX thread. */
+    private void savedHere() {
+        shown = showsNow();
+        settings.saveLater();
     }
 
     /**
@@ -1720,7 +1756,7 @@ final class SettingsWindow {
         Map<String, String> before = ownedValues();
         settings.reset(OWNED_KEYS);
         settings.replaceKeyBindings(Map.of());
-        settings.saveLater();
+        savedHere();
         Set<ResetHook> hooks = resetHooks(before, ownedValues());
         reload();
         if (hooks.contains(ResetHook.THEME)) {
@@ -2103,7 +2139,7 @@ final class SettingsWindow {
         keymap.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setKeymap(now);
-            settings.saveLater();
+            savedHere();
             refreshKeyDefaults();
             reloadKeys();
             onKeysChanged.run();
@@ -2284,7 +2320,7 @@ final class SettingsWindow {
     /** One write and one change: the rows reload, the window moves every chord. */
     private void writeKeys(Map<String, String> stored) {
         settings.replaceKeyBindings(stored);
-        settings.saveLater();
+        savedHere();
         reloadKeys();
         onKeysChanged.run();
     }
@@ -2418,7 +2454,7 @@ final class SettingsWindow {
         language.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setUiLanguage(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -2434,7 +2470,7 @@ final class SettingsWindow {
         simple.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setSimple(now);
-            settings.saveLater();
+            savedHere();
             onSimpleChanged.run();
         });
         row(
@@ -2460,7 +2496,7 @@ final class SettingsWindow {
         theme.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setTheme(now);
-            settings.saveLater();
+            savedHere();
             // Global: every open window restyles, this one included, its frame and buttons too.
             Theme.forSetting(now).apply();
             onAppearanceChanged.run();
@@ -2477,7 +2513,7 @@ final class SettingsWindow {
         density.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setDensity(now.id());
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         row(
@@ -2504,7 +2540,7 @@ final class SettingsWindow {
         zoom.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setUiZoom(now);
-            settings.saveLater();
+            savedHere();
             UiZoom.applySoon(now, p -> p == settings.uiZoom());
         });
         row(
@@ -2521,7 +2557,7 @@ final class SettingsWindow {
             if (loading || now == null) return;
             settings.setSidebar(now.shown());
             if (now.shown()) settings.setSidebarSide(now.id());
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         row(
@@ -2537,7 +2573,7 @@ final class SettingsWindow {
             if (loading || now == null) return;
             settings.setDetailVisible(now.shown());
             if (now.shown()) settings.setDetailSide(now.id());
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         row(
@@ -2551,7 +2587,7 @@ final class SettingsWindow {
         stateColors.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setStateColors(now);
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         row(
@@ -2565,7 +2601,7 @@ final class SettingsWindow {
         extendedWindow.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setExtendedWindow(now);
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         // Not offered on macOS: the menu belongs to the system menu bar there, so the setting could
@@ -2585,7 +2621,7 @@ final class SettingsWindow {
         tray.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setTray(now);
-            settings.saveLater();
+            savedHere();
             onTrayChanged.run();
         });
         row(
@@ -2599,7 +2635,7 @@ final class SettingsWindow {
         closeToTray.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setCloseToTray(now);
-            settings.saveLater();
+            savedHere();
         });
         // Bound, never set: setDisable on a bound property throws.
         closeToTray.disableProperty().bind(tray.selectedProperty().not());
@@ -2616,7 +2652,7 @@ final class SettingsWindow {
         osHandler.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setOsHandler(now);
-            settings.saveLater();
+            savedHere();
             onHandlerChanged.run();
         });
         row(
@@ -2630,7 +2666,7 @@ final class SettingsWindow {
         osBadge.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setOsBadge(now);
-            settings.saveLater();
+            savedHere();
             onBadgeChanged.run();
         });
         row(
@@ -2658,7 +2694,7 @@ final class SettingsWindow {
         autostartInTray.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAutostartInTray(now);
-            settings.saveLater();
+            savedHere();
             // The entry carries the argument, so one that runs is written again.
             if (autostart.isSelected()) writeAutostart(true);
         });
@@ -2680,7 +2716,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(downloadDir, () -> loading, now -> {
             if (loading || now.isBlank()) return;
             settings.downloadDir(Path.of(now.trim()));
-            settings.saveLater();
+            savedHere();
         });
         Button browse = new Button(tr("common.browse"));
         browse.setOnAction(e -> {
@@ -2702,7 +2738,7 @@ final class SettingsWindow {
         removeToTrash.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setRemoveToTrash(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -2717,14 +2753,14 @@ final class SettingsWindow {
         incompleteEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setIncompleteEnabled(now);
-            settings.saveLater();
+            savedHere();
         });
         incompleteDir = new TextField();
         incompleteDir.setPrefColumnCount(22);
         TextCommit.onEnterOrBlur(incompleteDir, () -> loading, now -> {
             if (loading || now.isBlank()) return;
             settings.setIncompleteDir(Path.of(now.trim()));
-            settings.saveLater();
+            savedHere();
         });
         incompleteDir
                 .disableProperty()
@@ -2754,7 +2790,7 @@ final class SettingsWindow {
         partSuffix.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setPartSuffix(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -2768,7 +2804,7 @@ final class SettingsWindow {
         preallocate.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setPreallocate(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -2784,7 +2820,7 @@ final class SettingsWindow {
         updateCheck.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setUpdateCheck(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -3129,7 +3165,7 @@ final class SettingsWindow {
         rssMinutes.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setRssRefreshMinutes(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.RSS,
@@ -3142,7 +3178,7 @@ final class SettingsWindow {
         rssAutoDownload.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setRssAutoDownload(now);
-            settings.saveLater();
+            savedHere();
             reloadRules();
         });
         row(
@@ -3622,7 +3658,7 @@ final class SettingsWindow {
         Set<String> off = new LinkedHashSet<>(settings.disabledSearchDefinitions());
         if (!off.remove(selected.id())) off.add(selected.id());
         settings.setDisabledSearchDefinitions(off);
-        settings.saveLater();
+        savedHere();
         reloadDefinitions();
         definitionTable.getSelectionModel().select(selected);
         onSearchProvidersChanged.run();
@@ -3970,7 +4006,7 @@ final class SettingsWindow {
         list.remove(selected);
         if (settings.engineProfile().equals(selected.id())) {
             settings.setEngineProfile(EngineProfile.LOCAL_ID);
-            settings.saveLater();
+            savedHere();
         }
         saveProfiles(list, null);
     }
@@ -3999,7 +4035,7 @@ final class SettingsWindow {
         EngineProfile selected = profileTable.getSelectionModel().getSelectedItem();
         if (selected == null) return;
         settings.setEngineProfile(selected.id());
-        settings.saveLater();
+        savedHere();
         reloadProfiles();
         profileTable.getSelectionModel().select(selected);
         profileStatusLabel.setText(tr("settings.engine.nextStart", selected.displayName()));
@@ -4176,7 +4212,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(field, () -> loading, now -> {
             if (loading) return;
             settings.setEventCommand(kind, now);
-            settings.saveLater();
+            savedHere();
         });
         return field;
     }
@@ -4186,7 +4222,7 @@ final class SettingsWindow {
         box.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setNotifies(kind, now);
-            settings.saveLater();
+            savedHere();
         });
         return box;
     }
@@ -4198,7 +4234,7 @@ final class SettingsWindow {
         addStartPaused.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddStartPaused(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4211,7 +4247,7 @@ final class SettingsWindow {
         addSequential.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddSequential(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4226,7 +4262,7 @@ final class SettingsWindow {
         addLayout.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setAddContentLayout(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4240,7 +4276,7 @@ final class SettingsWindow {
         addWithoutAsking.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddWithoutAsking(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4250,11 +4286,16 @@ final class SettingsWindow {
                 addWithoutAsking,
                 tr("settings.adding.withoutAsking.keywords"));
         addUnsafeContent = new ChoiceBox<>();
-        addUnsafeContent.getItems().addAll(UnsafeContent.values());
+        // Add anyway is never offered, only shown while the file holds it (SET-16).
+        addUnsafeContent.getItems().setAll(SecurityOptions.unsafeChoices(UnsafeContent.SKIP));
         addUnsafeContent.valueProperty().addListener((o, was, now) -> {
-            if (loading || now == null) return;
+            if (loading || now == null || now == UnsafeContent.ADD) return;
             settings.setAddUnsafeContent(now.name());
-            settings.saveLater();
+            savedHere();
+            // Once left, Add anyway is gone from the row.
+            if (addUnsafeContent.getItems().contains(UnsafeContent.ADD))
+                javafx.application.Platform.runLater(
+                        () -> addUnsafeContent.getItems().remove(UnsafeContent.ADD));
         });
         row(
                 Category.ADDING,
@@ -4268,7 +4309,7 @@ final class SettingsWindow {
         addDedup.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setAddDedup(now.name());
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4282,7 +4323,7 @@ final class SettingsWindow {
         addProbePrivate.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddProbePrivate(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4343,7 +4384,7 @@ final class SettingsWindow {
         followRemoveOld.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setFollowRemoveOld(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4646,7 +4687,7 @@ final class SettingsWindow {
         ipFilterEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_ENABLED, String.valueOf(now));
-            settings.saveLater();
+            savedHere();
             onIpFilterChanged.accept(false);
         });
         row(
@@ -4662,7 +4703,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(ipFilterUrl, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_URL, now.trim());
-            settings.saveLater();
+            savedHere();
         });
         Button refresh = new Button(tr("settings.ipFilter.downloadNow"));
         refresh.setOnAction(e -> onIpFilterChanged.accept(true));
@@ -4688,7 +4729,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(ipFilterFile, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_FILE, now.trim());
-            settings.saveLater();
+            savedHere();
             onIpFilterChanged.accept(false);
         });
         Button browseFile = new Button(tr("common.browse"));
@@ -4718,7 +4759,7 @@ final class SettingsWindow {
                     .filter(t -> !t.isEmpty())
                     .distinct()
                     .toList());
-            settings.saveLater();
+            savedHere();
             onIpFilterChanged.accept(false);
         });
         row(
@@ -5027,13 +5068,22 @@ final class SettingsWindow {
     }
 
     private void changed() {
-        settings.saveLater();
+        savedHere();
         onEngineSettingsChanged.run();
     }
 
     /** Puts the stored values into the controls, with the listeners held off. */
+    /** How many times the controls were reloaded: the test's. */
+    private int reloads;
+
+    int reloadsForTest() {
+        return reloads;
+    }
+
     private void reload() {
+        reloads++;
         readAutostart();
+        shown = showsNow();
         loading = true;
         try {
             keymap.setValue(Keymap.resolve(settings.keymap()));
@@ -5093,7 +5143,9 @@ final class SettingsWindow {
             addSequential.setSelected(settings.addSequential());
             addLayout.setValue(settings.addContentLayout());
             addWithoutAsking.setSelected(settings.addWithoutAsking());
-            addUnsafeContent.setValue(UnsafeContent.byName(settings.addUnsafeContent()));
+            UnsafeContent unsafe = UnsafeContent.byName(settings.addUnsafeContent());
+            addUnsafeContent.getItems().setAll(SecurityOptions.unsafeChoices(unsafe));
+            addUnsafeContent.setValue(unsafe);
             addDedup.setValue(com.torrenta.engine.DedupMode.byName(settings.addDedup()));
             addProbePrivate.setSelected(settings.addProbePrivate());
             directCurl.setText(settings.directOptions().curl());

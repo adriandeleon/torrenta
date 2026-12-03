@@ -108,7 +108,7 @@ A second Torrenta started on the same config folder hands its torrents to the ru
 ## Config folder
 
 Everything lives in `~/.torrenta`, the same place on every system: the settings
-(`settings.properties`), each torrent's resume data (`torrents/`), the categories, tags, feeds and
+(`settings.properties`, and the window's size and layout in `session.properties`), each torrent's resume data (`torrents/`), the categories, tags, feeds and
 search providers. `--config-dir DIR` moves it, `--dev` uses `~/.torrenta-dev`, and so does
 `TORRENTA_CONFIG_DIR`, in that order. Passwords and API keys are never in it: they go to the
 system's keychain.

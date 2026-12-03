@@ -11,8 +11,13 @@ How code is written here, carried from Termina and Editora.
 - **Chords are `Shortcut+key`** (Ctrl off macOS, Cmd on it), declared once on the menu item so the
   menu and the accelerator cannot disagree.
 - **A settings change applies live**, with no OK button: every control in `SettingsWindow` writes
-  through and `saveQuietly()`s; `reload()` sets `loading` so listeners stay quiet while the controls
-  are populated. The engine reads the download folder through a `Supplier` for the same reason.
+  through and saves with `savedHere()` (which records what the window shows, so the save does not
+  reload it, SET-05); `reload()` sets `loading` so listeners stay quiet while the controls are
+  populated. The engine reads the download folder through a `Supplier` for the same reason.
+- **An option that switches off a protection has no control that writes its weaker value**
+  (SET-16): `ui.SecurityOptions` lists them (Add flagged content anyway, a `*` in remote access's
+  domains); the row shows the value when the file holds it and never offers it. Such a value is a
+  line in `settings.properties`, nothing else. A feature (remote access, a proxy) is not one.
 - **Every removal asks, through `RemoveConfirm`** (a `Kind` with its `confirm.remove.*` header and
   question, or the free form the torrent list uses), and its button says Remove. **Every editable
   `Spinner` gets `Spinners.commitOnBlur`**, or a number typed before Tab is dropped.

@@ -99,6 +99,40 @@ class SyncEngineTest {
         assertEquals(Map.of("connection.port", "7000", "add.sequential", "true"), b.live);
     }
 
+    /** SET-20: a round that changes something here backs up first; one that changes nothing takes none. */
+    @Test
+    void aRoundBacksUpBeforeItChangesAnythingHere(@TempDir Path dir) throws Exception {
+        String url = bare(dir);
+        MapTarget a = new MapTarget(Map.of("ui.theme", "nord-dark"));
+        MapTarget b = new MapTarget(Map.of("connection.port", "7000"));
+        assertTrue(engine(dir, "a", url, a).run().ok());
+
+        java.util.List<Map<String, String>> backedUp = new java.util.ArrayList<>();
+        SyncEngine eb = engine(dir, "b", url, b).backingUp(() -> backedUp.add(Map.copyOf(b.live)));
+        assertTrue(eb.run().ok());
+        assertEquals(List.of(Map.of("connection.port", "7000")), backedUp, "taken before A's theme arrived");
+
+        assertTrue(eb.run().ok());
+        assertEquals(1, backedUp.size(), "nothing to change, no backup");
+    }
+
+    /** SET-20: a backup that fails applies nothing. */
+    @Test
+    void aFailedBackupAppliesNothing(@TempDir Path dir) throws Exception {
+        String url = bare(dir);
+        assertTrue(engine(dir, "a", url, new MapTarget(Map.of("ui.theme", "nord-dark")))
+                .run()
+                .ok());
+        MapTarget b = new MapTarget(Map.of("connection.port", "7000"));
+        SyncReport report = engine(dir, "b", url, b)
+                .backingUp(() -> {
+                    throw new java.io.IOException("disk full");
+                })
+                .run();
+        assertFalse(report.ok(), report.summary());
+        assertEquals(Map.of("connection.port", "7000"), b.live, "untouched");
+    }
+
     private static SyncEngine engine(Path dir, String name, String url, SyncTarget target, SyncTarget labels) {
         return new SyncEngine(
                 new QuietGit(dir.resolve(name).resolve("sync").resolve("repo"), false),

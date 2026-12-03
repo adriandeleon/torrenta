@@ -1214,6 +1214,11 @@ public final class MainWindow {
      * The Settings window, built and wired the first time anything opens it (PERF-14): the first
      * frame does not wait for its pages. FX thread.
      */
+    /** The Settings window, built if it was not: the test's. */
+    SettingsWindow settingsWindowForTest() {
+        return settingsWindow();
+    }
+
     private SettingsWindow settingsWindow() {
         SettingsWindow built = settingsWindowBuilt;
         if (built != null) return built;
@@ -5074,6 +5079,8 @@ public final class MainWindow {
                         "file.importFromClient", null, gate("file.importFromClient", always), this::importFromClient),
                 new Command("app.exportConfiguration", null, always, this::exportConfiguration),
                 new Command("app.importConfiguration", null, always, this::importConfiguration),
+                // SET-19: a sync round on demand, besides the rounds at start and after a change.
+                new Command("app.syncNow", null, always, () -> sync.syncNow()),
                 new Command("engine.retry", null, engineDown, () -> startEngine(profile)),
                 new Command("view.search", Chords.of("view.search"), always, this::showSearch),
                 new Command(
@@ -5762,6 +5769,7 @@ public final class MainWindow {
                         new SeparatorMenuItem(),
                         barItem("app.exportConfiguration"),
                         barItem("app.importConfiguration"),
+                        barItem("app.syncNow"),
                         new SeparatorMenuItem(),
                         barItem("rss.runRules"),
                         barItem("app.settings"),

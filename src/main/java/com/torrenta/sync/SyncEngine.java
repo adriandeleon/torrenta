@@ -120,6 +120,20 @@ public final class SyncEngine {
         this.machine = machine == null || machine.isBlank() ? "this computer" : machine.strip();
     }
 
+    /** What a round runs before it changes anything here (SET-20): a backup of the files it writes. */
+    @FunctionalInterface
+    public interface Backup {
+        void take() throws IOException;
+    }
+
+    private Backup backup = () -> {};
+
+    /** Has every round that changes something here run {@code backup} first; a failed backup applies nothing. */
+    public SyncEngine backingUp(Backup backup) {
+        this.backup = backup;
+        return this;
+    }
+
     /** Whether {@code url} can be handed to git as a remote: not blank, not something git reads as an option. */
     public static boolean isUsableUrl(String url) {
         return url != null && !url.isBlank() && !url.strip().startsWith("-") && !url.contains("\n");
@@ -233,6 +247,9 @@ public final class SyncEngine {
         List<SyncMerge.Result> results = new ArrayList<>(List.of(merged));
         for (Round round : rounds) results.add(round.merged());
         if (previewOnly) return ok(results);
+        boolean changesHere = !merged.merged().equals(mine)
+                || rounds.stream().anyMatch(r -> !r.merged().merged().equals(r.mine()));
+        if (changesHere) backup.take();
         if (!merged.merged().equals(mine) && !target.apply(mine, merged.merged())) {
             return SyncReport.failure(SyncReport.Status.LOCAL_BUSY, "");
         }
