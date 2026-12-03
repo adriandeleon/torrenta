@@ -110,6 +110,17 @@ anything user-visible.
 
 ### Changed
 
+- **Settings.** A setting changed from the main window (View → row density, the sidebar's side, the
+  palette) shows at once in an open Settings window. File → Sync Settings Now runs a sync round
+  whenever you ask, and every round that would change something here first copies your settings,
+  labels and search providers to `backups/sync-<time>/` in the config folder (the last ten are
+  kept). The window's size and layout are kept in `session.properties`, apart from your
+  preferences; an existing file is split the next time it is saved.
+- **Two options that switch off a protection are no longer in Settings.** Adding flagged content
+  anyway (Settings → Adding) and a `*` in Remote access → Domains, which let any site's name reach
+  remote access, can now be set only by editing `settings.properties`
+  (`add.unsafeContent=ADD`, `webapi.domains=*`). A file that already has either keeps it.
+
 - **Starting is quicker.** The settings and the rest of the configuration are read while the window's
   toolkit starts, and the packaged app carries its stylesheets precompiled. `--help` and `--version`
   no longer start the toolkit. For finding slowness, `-Dtorrenta.fxSampler=<ms>` logs what kept the

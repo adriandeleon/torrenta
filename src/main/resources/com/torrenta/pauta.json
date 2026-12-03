@@ -169,46 +169,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "SET-05",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-05",
-      "kind": "pending",
-      "reason": "A setting changed in one window does not always reach the others at once.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-08",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-08",
-      "kind": "pending",
-      "reason": "Preferences and session state share one file.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-16",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-16",
-      "kind": "pending",
-      "reason": "Some options that weaken security are offered in Settings.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-19",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-19",
-      "kind": "pending",
-      "reason": "Settings Sync does not yet run on every change.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-20",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-20",
-      "kind": "pending",
-      "reason": "Settings Sync takes no backup before it overwrites a value changed on both sides.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DIAG-07",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/diagnostics/#diag-07",

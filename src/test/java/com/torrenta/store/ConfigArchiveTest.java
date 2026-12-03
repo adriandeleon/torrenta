@@ -39,6 +39,7 @@ class ConfigArchiveTest {
                 "instance.token",
                 "native/2.1/libtorrent4j.so",
                 "sync/repo/settings.properties",
+                "backups/sync-2026-12-03-081530-123/settings.properties",
                 "keys/mine.key",
                 "torrenta-session.log",
                 "settings.properties.corrupt.bak",

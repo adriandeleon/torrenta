@@ -141,6 +141,7 @@ final class Icons {
             case "file.importFromClient" -> importInto();
             case "app.exportConfiguration" -> exportFile();
             case "app.importConfiguration" -> importInto();
+            case "app.syncNow" -> sync();
             case "torrent.openFolder" -> open();
             case "torrent.remove" -> trash();
             case "torrent.removeWithData" -> trashData();

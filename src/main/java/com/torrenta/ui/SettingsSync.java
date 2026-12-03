@@ -332,6 +332,7 @@ final class SettingsSync {
                                 new LiveLabels(),
                                 new LiveSearch(),
                                 machine)
+                        .backingUp(this::backUp)
                         .run();
             } catch (RuntimeException e) {
                 report = new SyncReport(SyncReport.Status.FAILED, List.of(), List.of(), List.of(), String.valueOf(e));
@@ -383,6 +384,16 @@ final class SettingsSync {
         account = login;
         if (login.isEmpty()) return git;
         return git.with(SyncAccount.credentialConfig(GitHubCli.COMMAND, SyncAccount.httpsHost(url), login));
+    }
+
+    /**
+     * Before a round writes anything here (SET-20): the settings and the stores flushed, so the
+     * files hold what is live, then copied to {@code backups/}. The sync worker's thread.
+     */
+    private void backUp() throws java.io.IOException {
+        settings.flush();
+        com.torrenta.store.StoreWrites.flush();
+        com.torrenta.sync.SyncBackup.take(configDir, java.time.LocalDateTime.now());
     }
 
     /** A save of the service's own keys: not a reason to sync. */
