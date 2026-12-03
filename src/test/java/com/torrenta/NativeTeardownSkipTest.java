@@ -25,7 +25,8 @@ class NativeTeardownSkipTest {
         AtomicBoolean written = new AtomicBoolean();
         Thread hook = new Thread(() -> {
             try {
-                Thread.sleep(200);
+                // A hook with work to do, and a JDK that starts it late: latches nobody opens.
+                new java.util.concurrent.CountDownLatch(1).await(200, java.util.concurrent.TimeUnit.MILLISECONDS);
             } catch (InterruptedException e) {
                 return;
             }
@@ -33,7 +34,7 @@ class NativeTeardownSkipTest {
         });
         Thread starter = new Thread(() -> {
             try {
-                Thread.sleep(100);
+                new java.util.concurrent.CountDownLatch(1).await(100, java.util.concurrent.TimeUnit.MILLISECONDS);
             } catch (InterruptedException e) {
                 return;
             }

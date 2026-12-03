@@ -229,7 +229,7 @@ class UpgradeRestoreTest {
         long deadline = System.currentTimeMillis() + 30_000;
         while (!condition.test()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("timed out waiting for: " + what);
-            Thread.sleep(25);
+            com.torrenta.Await.look(25);
         }
     }
 }

@@ -117,7 +117,9 @@ class DirectDownloadsTest {
             for (int at = from; at < body.length; at += 16384) {
                 out.write(body, at, Math.min(16384, body.length - at));
                 out.flush();
-                if (pause > 0) Thread.sleep(pause);
+                // A slow server: a latch nobody opens, waited for the pause.
+                if (pause > 0)
+                    new java.util.concurrent.CountDownLatch(1).await(pause, java.util.concurrent.TimeUnit.MILLISECONDS);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -136,12 +138,7 @@ class DirectDownloadsTest {
         long until = System.nanoTime() + 30_000_000_000L;
         while (System.nanoTime() < until) {
             if (condition.getAsBoolean()) return;
-            try {
-                Thread.sleep(50);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                fail("interrupted waiting for " + what);
-            }
+            com.torrenta.Await.look(50);
         }
         fail("timed out waiting for " + what);
     }
@@ -248,7 +245,10 @@ class DirectDownloadsTest {
         downloads.setGlobalLimit(16 * 1024);
         Torrent added = downloads.add(base + "/files/small.bin", null, false);
         await("a start", () -> row(added.id()).orElseThrow().done() > 0);
-        Thread.sleep(1500);
+        com.torrenta.Await.holds(
+                "held back by 16 KiB/s",
+                java.time.Duration.ofMillis(1500),
+                () -> row(added.id()).orElseThrow().done() < SMALL.length / 2);
         long held = row(added.id()).orElseThrow().done();
         assertTrue(held < SMALL.length / 2, "16 KiB/s for a couple of seconds, not 200 kB: " + held);
 

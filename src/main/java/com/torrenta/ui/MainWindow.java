@@ -6299,6 +6299,11 @@ public final class MainWindow {
         return PaletteKeys.of(Keymap.load(settings.keymap(), Keybindings.MAC), Keybindings.MAC);
     }
 
+    /** Every registered command, as the palette lists them: the command sweep's (QUAL-11). */
+    List<Command> commandsForTest() {
+        return offeredCommands();
+    }
+
     /** The palette, for a test that drives it. */
     CommandPalette paletteForTest() {
         return palette;

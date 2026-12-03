@@ -186,7 +186,7 @@ class StreamServerTest {
                     throw new RuntimeException(e);
                 }
             });
-            Thread.sleep(500);
+            com.torrenta.Await.holds("waiting for its piece", Duration.ofMillis(500), () -> !asked.isDone());
             assertFalse(asked.isDone(), "waiting for its piece");
             ready.countDown();
             HttpResponse<byte[]> answer = asked.get(10, TimeUnit.SECONDS);
@@ -205,7 +205,7 @@ class StreamServerTest {
                 throw new RuntimeException(e);
             }
         });
-        Thread.sleep(500);
+        com.torrenta.Await.holds("the request waits for its piece", Duration.ofMillis(500), () -> !stuck.isDone());
         long closing = System.nanoTime();
         server.close();
         assertTrue(
@@ -234,7 +234,7 @@ class StreamServerTest {
                 }
             });
             long until = System.currentTimeMillis() + 5000;
-            while (server.window(ID).isEmpty() && System.currentTimeMillis() < until) Thread.sleep(20);
+            while (server.window(ID).isEmpty() && System.currentTimeMillis() < until) com.torrenta.Await.look(20);
             assertEquals(java.util.Optional.of(new PieceMath.Span(0, 29)), server.window(ID));
             assertTrue(calls.getFirst().startsWith("deadlines [0, 1, 2"), calls.toString());
             assertTrue(calls.getFirst().endsWith("29]"), "the last piece too, at the start: " + calls);
@@ -242,7 +242,7 @@ class StreamServerTest {
             ready.countDown();
             assertEquals(206, asked.get(10, TimeUnit.SECONDS).statusCode());
             until = System.currentTimeMillis() + 5000;
-            while (!calls.contains("clear 0-29") && System.currentTimeMillis() < until) Thread.sleep(20);
+            while (!calls.contains("clear 0-29") && System.currentTimeMillis() < until) com.torrenta.Await.look(20);
             assertTrue(calls.contains("clear 0-29"), calls.toString());
             assertTrue(server.window(ID).isEmpty(), "the player has gone");
         }
