@@ -89,54 +89,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PERF-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-04",
-      "kind": "pending",
-      "reason": "Not every background thread is named and a daemon.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-09",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-09",
-      "kind": "pending",
-      "reason": "Some hot paths still allocate more than they need.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-16",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-16",
-      "kind": "pending",
-      "reason": "The settings are not yet read in parallel with the toolkit's start.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-17",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-17",
-      "kind": "pending",
-      "reason": "The stylesheets are not yet shipped precompiled.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-19",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-19",
-      "kind": "pending",
-      "reason": "Start-up time is not yet measured by a script.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-20",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-20",
-      "kind": "pending",
-      "reason": "The app cannot yet sample its interface thread when it stalls.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "KBD-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-04",

@@ -162,12 +162,9 @@ final class DevCapture {
     private static void probeDebugLog(MainWindow window) {
         java.util.logging.Logger.getLogger("com.torrenta.probe.Fake")
                 .log(java.util.logging.Level.WARNING, "probe warning", new IllegalStateException("probe cause"));
-        Thread thread = new Thread(
-                () -> {
-                    throw new IllegalArgumentException("probe uncaught");
-                },
-                "probe-thread");
-        thread.start();
+        Thread thread = Thread.ofPlatform().daemon().name("probe-thread").start(() -> {
+            throw new IllegalArgumentException("probe uncaught");
+        });
         try {
             thread.join(1000);
         } catch (InterruptedException e) {

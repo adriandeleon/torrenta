@@ -92,12 +92,20 @@ public record SpeedPlot(
     private double[][] line(boolean download) {
         double[] xs = new double[samples.size()];
         double[] ys = new double[samples.size()];
+        fill(download, xs, ys);
+        return new double[][] {xs, ys};
+    }
+
+    /**
+     * Writes a line's points into {@code xs} and {@code ys}, which hold at least one per sample: the
+     * graph's paint reuses its arrays from one paint to the next (PERF-09).
+     */
+    void fill(boolean download, double[] xs, double[] ys) {
         for (int i = 0; i < samples.size(); i++) {
             SpeedHistory.Sample s = samples.get(i);
             xs[i] = x(s.at());
             ys[i] = y(download ? s.download() : s.upload());
         }
-        return new double[][] {xs, ys};
     }
 
     /** The window's name for a chip: {@code 1 min}, {@code 10 min}, {@code 1 h}, {@code 24 h}. */

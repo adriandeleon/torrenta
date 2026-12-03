@@ -92,6 +92,9 @@ public enum Theme {
     }
 
     private String resolve(Class<?> owner, String path) {
+        // The precompiled form where the release build made one (PERF-17): it loads without a parse.
+        var bss = StyleCompiler.precompiled(owner, path);
+        if (bss != null) return bss.toExternalForm();
         var url = owner.getResource(path);
         if (url == null) throw new IllegalStateException("missing stylesheet for theme " + id + ": " + path);
         return url.toExternalForm();

@@ -110,6 +110,11 @@ anything user-visible.
 
 ### Changed
 
+- **Starting is quicker.** The settings and the rest of the configuration are read while the window's
+  toolkit starts, and the packaged app carries its stylesheets precompiled. `--help` and `--version`
+  no longer start the toolkit. For finding slowness, `-Dtorrenta.fxSampler=<ms>` logs what kept the
+  window busy, and `scripts/measure-startup.sh` times cold starts.
+
 - **Menus line their shortcuts up in one column.** Every row of the menu bar shows its icon, its name
   and, at the right in the keyboard colour, the shortcut your key bindings give it now, rewritten the
   moment you change one; right-click menus show theirs too. Rows that remove, delete or clear are in red,
