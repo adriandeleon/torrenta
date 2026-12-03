@@ -598,6 +598,7 @@ public final class MainWindow {
         palette = new CommandPalette(
                 host, this::focusList, Chords.of("palette.show").getDisplayText());
         palette.setResolver(this::typedCommand);
+        palette.rebind(Chords.of("palette.show").getDisplayText(), paletteKeys(), List.of());
         detail.setSpeedWindow(settings.statsWindowSeconds());
         detail.setOnSpeedWindowChanged(this::rememberStatsWindow);
         messagePopup = new MessageLogPopup(host, statusBar, messages, this::focusList);
@@ -6289,6 +6290,16 @@ public final class MainWindow {
         };
     }
 
+    /** The keys the active keymap gives the palette: its line, page and cancel chords (PAL-06, PAL-07). */
+    private PaletteKeys paletteKeys() {
+        return PaletteKeys.of(Keymap.load(settings.keymap(), Keybindings.MAC), Keybindings.MAC);
+    }
+
+    /** The palette, for a test that drives it. */
+    CommandPalette paletteForTest() {
+        return palette;
+    }
+
     /** The view that is showing takes the focus back: after a dialog, after the palette. */
     private void focusList() {
         switch (view) {
@@ -6853,7 +6864,8 @@ public final class MainWindow {
 
         commandButtons.forEach((id, button) -> Icons.name(button, toolName(command(id))));
         if (paletteButton != null) Icons.name(paletteButton, paletteButtonName());
-        palette.setOpenerChord(chordText("palette.show"));
+        // A keymap switch reaches the palette's chip, legend, keys and rows (PAL-09).
+        palette.rebind(chordText("palette.show"), paletteKeys(), offeredCommands());
         // Every right-click row shows its command's chord as its menu opens (MENU-15).
         ContextMenus.setChords(id -> commands.stream()
                 .filter(c -> c.id().equals(id))

@@ -8,6 +8,11 @@ anything user-visible.
 
 ### Added
 
+- **The palette follows the keymap.** Its legend and opener show the active keymap's keys; in
+  Emacs, C-n and C-p move a line, C-v and M-v a page and C-g cancels, and Page Up/Down work in every
+  keymap. Closing it returns the focus to where it was. A word of a command's id finds it too
+  (`torrent` lists every torrent command), and a title typed whole comes first. A screen reader hears
+  the row the arrows reach, and whether it can run.
 - **Keymaps.** Settings → Keyboard → Keymap starts every shortcut from CUA (Torrenta's own, as
   before), Emacs (M-x opens the palette, C-s filters, M-w copies, C-y adds from the clipboard),
   IntelliJ IDEA, VS Code (Ctrl+P to the filter, Ctrl+B for the sidebar, Ctrl+J for the details) or

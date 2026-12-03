@@ -3,15 +3,20 @@ package com.torrenta.ui;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
@@ -46,7 +51,11 @@ final class CommandPalette {
     private final Label prefixChip = new Label();
     private final TextField query = new TextField();
     private final ListView<Command> results = new ListView<>();
-    private final Label hint = new Label(tr("palette.legend"));
+    private final Label hint = new Label();
+    /** The keys the active keymap gives the palette (PAL-06, PAL-07). */
+    private PaletteKeys keys = PaletteKeys.FIXED;
+    /** What had the focus when the palette opened: it gets it back as the palette closes (PAL-07). */
+    private @Nullable Node previousFocus;
     /** The selected command's one line (PAL-02): what it does, read from {@code command.<id>.desc}. */
     private final Label description = new Label();
 
@@ -103,6 +112,7 @@ final class CommandPalette {
                 .addListener((o, was, in) -> results.setPrefHeight(listHeight(in.getTop() + in.getBottom())));
 
         hint.getStyleClass().add("palette-hint");
+        hint.setText(legend(keys));
         description.getStyleClass().add("palette-description");
         description.setWrapText(true);
         description.setMinHeight(Region.USE_PREF_SIZE);
@@ -120,11 +130,39 @@ final class CommandPalette {
         card.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
     }
 
-    /** A new opener chord for the chip, when the setting changes while the window is up. */
-    void setOpenerChord(String openerChord) {
+    /**
+     * A keymap applied live (PAL-09): the opener chip, the legend, the keys that move and cancel, and,
+     * while the palette shows, its rows with the commands' new chords.
+     */
+    void rebind(String openerChord, PaletteKeys keys, List<Command> commands) {
         prefixChip.setText(openerChord == null ? "" : openerChord);
         prefixChip.setVisible(!prefixChip.getText().isEmpty());
         prefixChip.setManaged(prefixChip.isVisible());
+        this.keys = keys;
+        hint.setText(legend(keys));
+        if (isShowing()) {
+            this.commands = List.copyOf(commands);
+            refilter(query.getText());
+        }
+    }
+
+    /** The legend under the list: the arrows and the keymap's line keys, Esc and its cancel chord. */
+    static String legend(PaletteKeys keys) {
+        StringBuilder move = new StringBuilder("↑↓");
+        for (KeyCombination chord : keys.moveChords()) move.append(' ').append(chord.getDisplayText());
+        KeyCombination cancel = keys.cancelChord();
+        String close = cancel == null ? "Esc" : "Esc " + cancel.getDisplayText();
+        return tr("palette.legend", move.toString(), close);
+    }
+
+    /** The legend as the card shows it: the test's. */
+    String legendForTest() {
+        return hint.getText();
+    }
+
+    /** The opener chip's text: the test's. */
+    String openerForTest() {
+        return prefixChip.getText();
     }
 
     /** The list height for {@link #VISIBLE_ROWS} rows, or fewer when there are fewer, inside {@code insets}. */
@@ -159,17 +197,28 @@ final class CommandPalette {
     /** Opens with a query already in it: the omnibox hands over what was typed after its {@code >}. */
     void show(List<Command> commands, String initialQuery) {
         this.commands = List.copyOf(commands);
-        if (!isShowing()) host.getChildren().addAll(backdrop, card);
+        if (!isShowing()) {
+            Scene scene = host.getScene();
+            previousFocus = scene == null ? null : scene.getFocusOwner();
+            host.getChildren().addAll(backdrop, card);
+        }
         query.setText(initialQuery == null ? "" : initialQuery);
         refilter(query.getText());
         query.requestFocus();
         query.positionCaret(query.getText().length());
     }
 
+    /** Closes the card; the focus goes back to what had it, else to the window's list (PAL-07). */
     void hide() {
         if (!isShowing()) return;
         host.getChildren().removeAll(backdrop, card);
-        onHidden.run();
+        Node back = previousFocus;
+        previousFocus = null;
+        if (back != null && back.getScene() == host.getScene() && back.isVisible() && !back.isDisabled()) {
+            back.requestFocus();
+        } else {
+            onHidden.run();
+        }
     }
 
     private void refilter(String text) {
@@ -177,72 +226,121 @@ final class CommandPalette {
         List<Command> rows = new ArrayList<>(rank(text, commands));
         resolver.apply(currentQuery).ifPresent(typed -> rows.addFirst(typed));
         results.getItems().setAll(rows);
-        if (!results.getItems().isEmpty()) results.getSelectionModel().selectFirst();
+        if (!results.getItems().isEmpty()) select(0);
         Insets in = results.getInsets();
         results.setPrefHeight(listHeight(in == null ? 0 : in.getTop() + in.getBottom()));
     }
 
-    /** The commands that match, best first; ties keep the given order, which is the menus' order. */
+    /**
+     * The commands that match, best first (KBD-06): a title the query spells whole leads, then the
+     * fuzzy matches of the title by their score, then the commands found only by a word of their id
+     * ({@code torrent} finds Force Recheck, {@code torrent.recheck}). The description is shown, never
+     * matched. Ties go to what can run now, then to the given order, which is the menus' order.
+     */
     static List<Command> rank(String query, List<Command> commands) {
-        // Ties go to what can run now, then to the menus' order: Enter on the first row does something.
-        record Scored(Command command, int score, boolean runs, int order) {}
+        record Scored(Command command, int tier, int score, boolean runs, int order) {}
+        String spelled = plain(query);
         List<Scored> scored = new ArrayList<>();
         for (int i = 0; i < commands.size(); i++) {
             Command command = commands.get(i);
+            boolean runs = command.enabled().get();
             int score = CommandMatcher.score(query, command.label());
-            if (score != CommandMatcher.NO_MATCH)
-                scored.add(new Scored(command, score, command.enabled().get(), i));
+            if (score != CommandMatcher.NO_MATCH) {
+                int tier = !spelled.isEmpty() && plain(command.label()).equals(spelled) ? 2 : 1;
+                scored.add(new Scored(command, tier, score, runs, i));
+            } else if (byIdWords(query, command.id())) {
+                scored.add(new Scored(command, 0, 0, runs, i));
+            }
         }
-        scored.sort(Comparator.comparingInt(Scored::score)
+        scored.sort(Comparator.comparingInt(Scored::tier)
+                .thenComparingInt(Scored::score)
                 .reversed()
                 .thenComparing(Scored::runs, Comparator.reverseOrder())
                 .thenComparingInt(Scored::order));
         return scored.stream().map(Scored::command).toList();
     }
 
-    private void onKey(KeyEvent e) {
-        switch (e.getCode()) {
-            case ESCAPE -> {
-                hide();
-                e.consume();
-            }
-            case ENTER -> {
-                runSelected();
-                e.consume();
-            }
-            case UP -> {
-                move(-1);
-                e.consume();
-            }
-            case DOWN -> {
-                move(1);
-                e.consume();
-            }
-            case N -> {
-                if (e.isControlDown()) {
-                    move(1);
-                    e.consume();
-                }
-            }
-            case P -> {
-                if (e.isControlDown()) {
-                    move(-1);
-                    e.consume();
-                }
-            }
-            default -> {
-                // typing: let it reach the field
-            }
-        }
+    /** A title or a query as compared whole: lower case, without an ellipsis or the spaces at its ends. */
+    private static String plain(@Nullable String text) {
+        return text == null ? "" : text.replace("…", "").strip().toLowerCase(Locale.ROOT);
     }
 
+    /** The words of a command's id: {@code torrent.removeWithData} is torrent, remove, with, data. Pure. */
+    static List<String> idWords(String id) {
+        List<String> words = new ArrayList<>();
+        for (String part : id.split("[.\\-_]")) {
+            for (String word : part.split("(?<=[a-z0-9])(?=[A-Z])"))
+                if (!word.isEmpty()) words.add(word.toLowerCase(Locale.ROOT));
+        }
+        return words;
+    }
+
+    /** Whether every word of the query begins a word of the id. Pure. */
+    static boolean byIdWords(@Nullable String query, String id) {
+        if (query == null || query.isBlank()) return false;
+        List<String> words = idWords(id);
+        for (String q : query.strip().toLowerCase(Locale.ROOT).split("\\s+")) {
+            if (words.stream().noneMatch(w -> w.startsWith(q))) return false;
+        }
+        return true;
+    }
+
+    /** Every press on the card: the keymap's and the fixed keys (PAL-06, PAL-07), the rest to the field. */
+    private void onKey(KeyEvent e) {
+        PaletteKeys.Action action =
+                keys.resolve(e.getCode(), e.isShiftDown(), e.isControlDown(), e.isAltDown(), e.isMetaDown());
+        switch (action) {
+            case RUN -> runSelected();
+            case CANCEL -> hide();
+            case LINE_DOWN -> move(1);
+            case LINE_UP -> move(-1);
+            case PAGE_DOWN -> page(VISIBLE_ROWS);
+            case PAGE_UP -> page(-VISIBLE_ROWS);
+            case NONE -> {
+                return;
+            }
+        }
+        e.consume();
+    }
+
+    /** A line: wraps at either end. */
     private void move(int delta) {
         int count = results.getItems().size();
         if (count == 0) return;
         int index = results.getSelectionModel().getSelectedIndex();
-        int next = Math.floorMod(index + delta, count);
-        results.getSelectionModel().select(next);
-        results.scrollTo(next);
+        select(Math.floorMod(index + delta, count));
+    }
+
+    /** A page: stops at either end. */
+    private void page(int delta) {
+        int count = results.getItems().size();
+        if (count == 0) return;
+        int index = results.getSelectionModel().getSelectedIndex();
+        select(Math.max(0, Math.min(count - 1, index + delta)));
+    }
+
+    /**
+     * Selects row {@code index} and says so to a screen reader (ACC-08): the focus stays in the field,
+     * so the list's focused item moves and the list announces it.
+     */
+    private void select(int index) {
+        results.getSelectionModel().select(index);
+        results.getFocusModel().focus(index);
+        results.scrollTo(index);
+        results.notifyAccessibleAttributeChanged(AccessibleAttribute.FOCUS_ITEM);
+    }
+
+    /** The selected row's index: the test's. */
+    int selectedIndexForTest() {
+        return results.getSelectionModel().getSelectedIndex();
+    }
+
+    /** The accessible text of the row showing {@code id}, as a cell sets it: the test's. */
+    static String spoken(Command command) {
+        String text = command.hint().isEmpty() ? command.label() : command.label() + ", " + command.hint();
+        return command.enabled().get()
+                ? text
+                : text + ", " + tr("palette.unavailable", "").strip();
     }
 
     /** The line under the list: the selected command's description, and why it is grayed when it is. */
@@ -311,8 +409,9 @@ final class CommandPalette {
             key.setText(item.hint());
             pseudoClassStateChanged(UNAVAILABLE, !item.enabled().get());
             box.setOpacity(item.enabled().get() ? 1 : 0.45);
-            // The row reads as its title and chord: it lays out its own nodes (ACC-01).
-            setAccessibleText(item.hint().isEmpty() ? item.label() : item.label() + ", " + item.hint());
+            // The row reads as its title and chord, and says when it cannot run: it lays out its own
+            // nodes (ACC-01, ACC-08).
+            setAccessibleText(spoken(item));
             setGraphic(box);
         }
     }
