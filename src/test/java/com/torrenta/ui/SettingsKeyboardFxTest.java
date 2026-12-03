@@ -33,7 +33,7 @@ class SettingsKeyboardFxTest {
 
     private static SettingsFixture open(Path dir, AtomicInteger changed) {
         SettingsFixture f = SettingsFixture.open(dir);
-        Fx.run(() -> f.window.setKeyboard(COMMANDS, changed::incrementAndGet));
+        Fx.run(() -> f.window.setKeyboard(() -> COMMANDS, changed::incrementAndGet));
         f.page(SettingsWindow.Category.KEYBOARD);
         return f;
     }

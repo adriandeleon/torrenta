@@ -83,6 +83,12 @@ public final class Settings {
      * on restart. A preference, so it syncs.
      */
     public static final String UI_LANGUAGE = "ui.language";
+    /**
+     * The keymap the user's key bindings are laid over (KBD-09, KBD-11): {@code cua} (the default),
+     * {@code emacs}, {@code intellij}, {@code vscode} or {@code sublime}; the UI falls back to CUA on
+     * any other. Applied live; a preference, so it syncs.
+     */
+    public static final String UI_KEYMAP = "ui.keymap";
     /** The Search tab's results columns, the same shape. */
     public static final String SEARCH_COLUMNS = "search.columns";
     /** The declarative search providers switched off, by id, space-separated; syncs. */
@@ -921,6 +927,16 @@ public final class Settings {
 
     public void setUiLanguage(String code) {
         properties.setProperty(UI_LANGUAGE, code == null || code.isBlank() ? "system" : code.trim());
+    }
+
+    /** The keymap as written, trimmed; {@code cua} when unset. */
+    public String keymap() {
+        String value = properties.getProperty(UI_KEYMAP, "cua").trim();
+        return value.isEmpty() ? "cua" : value;
+    }
+
+    public void setKeymap(String id) {
+        properties.setProperty(UI_KEYMAP, id == null || id.isBlank() ? "cua" : id.trim());
     }
 
     public boolean stateColors() {
