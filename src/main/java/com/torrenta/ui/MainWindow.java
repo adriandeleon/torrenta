@@ -603,6 +603,7 @@ public final class MainWindow {
         pickFilesMarks.addListener(o -> table.refresh());
         palette = new CommandPalette(
                 host, this::focusList, Chords.of("palette.show").getDisplayText());
+        palette.setReasons(c -> unavailableReason(c.id()));
         palette.setResolver(this::typedCommand);
         // The palette's button looks on while the palette is up (TBAR-07), as Simple mode's does.
         palette.showingProperty().addListener((o, was, now) -> paletteButton.pseudoClassStateChanged(ON, now));
@@ -4925,28 +4926,74 @@ public final class MainWindow {
     private static final List<String> QUEUE_COMMANDS =
             List.of("torrent.queue.top", "torrent.queue.up", "torrent.queue.down", "torrent.queue.bottom");
 
+    /**
+     * Why a command cannot run now (KBD-04), by the condition its enabled state is: the selection, a
+     * file chosen, an update offered. Filled as the conditions are made; {@link #gate} carries a
+     * condition's reason to the gated binding.
+     */
+    private final Map<javafx.beans.value.ObservableBooleanValue, String> reasonOf = new java.util.IdentityHashMap<>();
+
+    /** The reason key of each command whose condition has one. */
+    private final Map<String, String> reasonKeyById = new java.util.HashMap<>();
+
+    /** {@code condition}, remembered with the catalogue key of the reason it is off. */
+    private <T extends javafx.beans.value.ObservableBooleanValue> T because(T condition, String reasonKey) {
+        reasonOf.put(condition, reasonKey);
+        return condition;
+    }
+
+    /**
+     * Why command {@code id} cannot run now, in the catalogue's words (KBD-04): an engine that cannot
+     * do it, Simple mode, else its condition's reason, else the general one. FX thread.
+     */
+    String unavailableReason(String id) {
+        if (!CapabilityRules.commandShown(id, capabilities)) return tr("unavailable.engine");
+        if (!SimpleMode.keeps(id, simpleOn.get())) return tr("unavailable.simple");
+        String key = reasonKeyById.get(id);
+        if (key == null) return tr("unavailable.now");
+        // What needs a particular kind of torrent asks first for any, while none is selected.
+        if (SELECTION_KINDS.contains(key) && table.getSelectionModel().isEmpty()) return tr("unavailable.selection");
+        return tr(key);
+    }
+
+    /** The reasons of conditions on what kind of torrent is selected, each of which needs one first. */
+    private static final java.util.Set<String> SELECTION_KINDS =
+            java.util.Set.of("unavailable.torrents", "unavailable.filesToChoose", "unavailable.published");
+
     private List<Command> buildCommands() {
-        BooleanBinding selection = Bindings.isNotEmpty(table.getSelectionModel().getSelectedItems());
+        BooleanBinding selection =
+                because(Bindings.isNotEmpty(table.getSelectionModel().getSelectedItems()), "unavailable.selection");
+        because(canUndo, "unavailable.undo");
+        because(engineDown, "unavailable.engineUp");
+        because(filterSaveable, "unavailable.filter");
+        because(updateOffered, "unavailable.update");
+        because(viewChosen, "unavailable.view");
         BooleanBinding always = Bindings.createBooleanBinding(() -> true);
         // What only a torrent understands is off for a selection of downloads from links alone, and
         // skips the downloads in a mixed one (torrentsSelected).
-        BooleanBinding torrents = Bindings.createBooleanBinding(
-                () -> Actions.anyTorrent(selectedTorrents()),
-                table.getSelectionModel().getSelectedItems());
+        BooleanBinding torrents = because(
+                Bindings.createBooleanBinding(
+                        () -> Actions.anyTorrent(selectedTorrents()),
+                        table.getSelectionModel().getSelectedItems()),
+                "unavailable.torrents");
         // A torrent added with "Add now, pick files when ready" until its files have been chosen;
         // the settings are not observable, so a change of mark bumps pickFilesMarks.
-        BooleanBinding filesToChoose = Bindings.createBooleanBinding(
-                () -> Actions.canChooseFiles(
-                        table.getSelectionModel().getSelectedItems().stream()
-                                .map(TorrentRow::id)
-                                .toList(),
-                        settings::filesToPick),
-                table.getSelectionModel().getSelectedItems(),
-                pickFilesMarks);
-        BooleanBinding published = Bindings.createBooleanBinding(
-                () -> selectedPublication().isPresent(),
-                table.getSelectionModel().getSelectedItems(),
-                publicationMarks);
+        BooleanBinding filesToChoose = because(
+                Bindings.createBooleanBinding(
+                        () -> Actions.canChooseFiles(
+                                table.getSelectionModel().getSelectedItems().stream()
+                                        .map(TorrentRow::id)
+                                        .toList(),
+                                settings::filesToPick),
+                        table.getSelectionModel().getSelectedItems(),
+                        pickFilesMarks),
+                "unavailable.filesToChoose");
+        BooleanBinding published = because(
+                Bindings.createBooleanBinding(
+                        () -> selectedPublication().isPresent(),
+                        table.getSelectionModel().getSelectedItems(),
+                        publicationMarks),
+                "unavailable.published");
         List<Command> all = new ArrayList<>(List.of(
                 new Command("torrent.newVersion", null, gate("torrent.newVersion", published), this::newVersion),
                 new Command(
@@ -5188,6 +5235,10 @@ public final class MainWindow {
                 openSettingsPage(row.getValue().name());
                 settingsWindow().revealRow(row.getKey(), row.getValue());
             }));
+        for (Command c : all) {
+            String key = reasonOf.get(c.enabled());
+            if (key != null) reasonKeyById.put(c.id(), key);
+        }
         return all.stream().map(this::simpleGate).toList();
     }
 
@@ -5197,11 +5248,11 @@ public final class MainWindow {
      * and a key reach every one. Titled from the catalogue as "Area: Row" where the row's words need their place.
      */
     private List<Command> menuCommands(BooleanBinding always) {
-        BooleanBinding file = detail.fileChosen();
-        BooleanBinding peer = detail.peerChosen();
-        BooleanBinding result = searchPane.resultChosen();
-        BooleanBinding article = rssPane.articleChosen();
-        BooleanBinding feed = rssPane.feedChosen();
+        BooleanBinding file = because(detail.fileChosen(), "unavailable.file");
+        BooleanBinding peer = because(detail.peerChosen(), "unavailable.peer");
+        BooleanBinding result = because(searchPane.resultChosen(), "unavailable.result");
+        BooleanBinding article = because(rssPane.articleChosen(), "unavailable.article");
+        BooleanBinding feed = because(rssPane.feedChosen(), "unavailable.feed");
         return List.of(
                 in("files.open", file, detail::openSelectedFile),
                 in("files.openFolder", file, detail::openSelectedFolder),
@@ -5571,8 +5622,20 @@ public final class MainWindow {
         row.setTitle(c.label());
         row.setChord(c.hint());
         MenuItem item = row.item();
-        item.disableProperty().bind(Bindings.not(c.enabled()));
-        item.setOnAction(e -> command(id).run().run());
+        if (systemMenu || !(item instanceof javafx.scene.control.CustomMenuItem custom)) {
+            item.disableProperty().bind(Bindings.not(c.enabled()));
+            item.setOnAction(e -> command(id).run().run());
+        } else {
+            // KBD-04: a row that cannot run stays, grayed, with the reason as its tooltip; pressed, it
+            // says why in the status bar rather than doing nothing.
+            Runnable show = () -> MenuRow.showAvailability(custom, c.enabled().get() ? null : unavailableReason(id));
+            c.enabled().addListener((o, was, now) -> show.run());
+            show.run();
+            item.setOnAction(e -> {
+                if (command(id).enabled().get()) command(id).run().run();
+                else setStatus(tr("status.unavailable", command(id).label(), unavailableReason(id)));
+            });
+        }
         if (MenuRow.destructive(id)) item.getStyleClass().add(MenuRow.DANGER);
         commandItems.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
         barRows.computeIfAbsent(id, k -> new ArrayList<>()).add(row);
@@ -5588,6 +5651,11 @@ public final class MainWindow {
         item.setGraphic(menuIcon(Icons.forCommand(id)));
         commandItems.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
         return item;
+    }
+
+    /** The menu bar's first row for command {@code id}: the test's. */
+    MenuItem barItemForTest(String id) {
+        return java.util.Objects.requireNonNull(barRows.get(id), id).getFirst().item();
     }
 
     /** The menu bar's rows by command id: their chords are written in on a keymap change. */
@@ -5606,9 +5674,12 @@ public final class MainWindow {
      * lacks it, so the menu item, the toolbar button, the chord and the palette entry are all dead.
      */
     private ObservableBooleanValue gate(String id, ObservableBooleanValue enabled) {
-        return CapabilityRules.forCommand(id)
+        ObservableBooleanValue gated = CapabilityRules.forCommand(id)
                 .<ObservableBooleanValue>map(c -> Bindings.and(enabled, capabilityOn.get(c)))
                 .orElse(enabled);
+        String reason = reasonOf.get(enabled);
+        if (reason != null) reasonOf.put(gated, reason);
+        return gated;
     }
 
     /**

@@ -63,11 +63,11 @@ class CommandCatalogueTest {
     @Test
     void thePaletteListsAGrayedCommandAndDescribesTheSelectedOne(@TempDir Path dir) {
         try (WindowFixture f = WindowFixture.open(dir, new FakeEngine())) {
-            // Nothing is selected, so Copy Info-Hash cannot run: still listed, its line says so.
+            // Nothing is selected, so Copy Info-Hash cannot run: still listed, its line says why (KBD-04).
             f.action("palette:Info-Hash");
             assertTrue(Fx.call(() -> f.window.paletteLists("torrent.copyHash")));
             String line = Fx.call(f.window::paletteDescription);
-            assertEquals(tr("palette.unavailable", tr("command.torrent.copyHash.desc")), line);
+            assertEquals(tr("unavailable.selection") + " " + tr("command.torrent.copyHash.desc"), line);
             f.action("palette:Statistics");
             assertEquals(tr("command.view.statistics.desc"), Fx.call(f.window::paletteDescription));
         }

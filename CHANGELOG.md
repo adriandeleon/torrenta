@@ -110,6 +110,12 @@ anything user-visible.
 
 ### Changed
 
+- **Menus say why.** A menu bar row that cannot run now (nothing selected, no file chosen, nothing
+  to undo) stays in the menu, grayed, with the reason as its tooltip, and pressing it says the
+  reason in the status bar; the palette's line under a grayed command gives the same reason.
+- **Settings' on/off rows are switches.** They take the keyboard's focus and Space flips them, as
+  before, and a screen reader hears a toggle button.
+
 - **Settings.** A setting changed from the main window (View → row density, the sidebar's side, the
   palette) shows at once in an open Settings window. File → Sync Settings Now runs a sync round
   whenever you ask, and every round that would change something here first copies your settings,

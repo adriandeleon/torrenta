@@ -556,7 +556,8 @@ code does about it. Read the entries for the part you are about to change before
   capability, page → capabilities); Settings rows carry theirs in `row(…, capability)`, dialogs get
   `applyCapabilities(caps)` before showing. Add a capability by adding the enum value, its
   `capability.*` key in six catalogues, and the places that need it; never grey out, never imitate,
-  in the menus. The palette is the exception Pauta asks for (PAL-02): it lists the whole registry,
+  in the menus (decision 0005: a row that cannot run *now* is grayed with its reason, an engine's
+  missing capability and Simple mode hide it). The palette is the exception Pauta asks for (PAL-02): it lists the whole registry,
   and a command the engine or Simple mode leaves out is a grayed row whose line says it is not
   available now.
 - **The Transmission engine owns no store and pushes no settings at start.** The daemon keeps its

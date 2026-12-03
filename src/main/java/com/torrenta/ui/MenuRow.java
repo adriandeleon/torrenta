@@ -291,4 +291,31 @@ final class MenuRow {
         MEASURE.setText(text);
         return MEASURE.getLayoutBounds().getWidth();
     }
+
+    /** The style class of a row that cannot run now (KBD-04): drawn grayed, still hovered and pressed. */
+    static final String UNAVAILABLE = "unavailable";
+
+    private static final String REASON_TIP = MenuRow.class.getName() + ".reason";
+
+    /**
+     * Shows a row as available, or as unavailable with {@code reason}: grayed, the reason its tooltip
+     * and its accessible help, never disabled, since a disabled node shows no tooltip (KBD-04).
+     */
+    static void showAvailability(CustomMenuItem item, @Nullable String reason) {
+        item.getStyleClass().remove(UNAVAILABLE);
+        javafx.scene.Node content = item.getContent();
+        Object old = content.getProperties().remove(REASON_TIP);
+        if (old instanceof javafx.scene.control.Tooltip tip) javafx.scene.control.Tooltip.uninstall(content, tip);
+        content.setAccessibleHelp(reason);
+        if (reason == null) return;
+        item.getStyleClass().add(UNAVAILABLE);
+        javafx.scene.control.Tooltip tip = Tooltips.of(reason);
+        javafx.scene.control.Tooltip.install(content, tip);
+        content.getProperties().put(REASON_TIP, tip);
+    }
+
+    /** The reason a row shows, or null when it can run: the test's. */
+    static @Nullable String reasonOf(CustomMenuItem item) {
+        return item.getStyleClass().contains(UNAVAILABLE) ? item.getContent().getAccessibleHelp() : null;
+    }
 }
