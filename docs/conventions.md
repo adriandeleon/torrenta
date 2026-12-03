@@ -17,6 +17,10 @@ How code is written here, carried from Termina and Editora.
 - **A setting's on/off row is a `SettingSwitch`** (KBD-18): a `CheckBox` drawn as a switch, the
   `TOGGLE_BUTTON` role, Space flips it. An option of a dialog that its button submits (the Add
   dialog's Sequential, Create's Private) stays a check box, as does a list of choices (a schedule's days).
+- **A status message's key names its severity** (MLOG-05): the window posts a catalogue message with
+  `say(key, args…)`, and `StatusSeverity.ofKey` makes a `status.*` key whose last segment says `fail`
+  or `error` red and `cannot` or `invalid` amber. Name a new key to fit; `StatusSeverityTest` keeps
+  every `status.*` message going through `say`.
 - **A command's condition says why it is off** (KBD-04): wrap it in `because(condition, "unavailable.…")`
   where it is made; `MainWindow.unavailableReason` reads it for the palette's line and the menu bar's
   grayed rows. No catalogue text writes a chord (KBD-13, `CatalogueChordsTest`): name the menu row.

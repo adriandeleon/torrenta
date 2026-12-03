@@ -527,7 +527,7 @@ public final class MainWindow {
         this.rssStore = stores.rss();
         // A store's file written off the FX thread that failed is said here, as an error (PERF-01).
         com.torrenta.store.StoreWrites.setOnFailure(
-                why -> Platform.runLater(() -> setStatus(tr("status.storeWriteFailed", why), EngineEvent.Level.ERROR)));
+                why -> Platform.runLater(() -> say("status.storeWriteFailed", why)));
         this.session =
                 new Session(settings, configDir, labels, watchStore, rssStore, Platform::runLater, new SessionHost());
         session.addListener(this::polled);
@@ -640,13 +640,13 @@ public final class MainWindow {
             ClipboardContent content = new ClipboardContent();
             content.putString(address);
             Clipboard.getSystemClipboard().setContent(content);
-            setStatus(tr("status.copied.address", address));
+            say("status.copied.address", address);
         });
         detail.setOnCopyCommand(command -> {
             ClipboardContent content = new ClipboardContent();
             content.putString(command);
             Clipboard.getSystemClipboard().setContent(content);
-            setStatus(tr("status.copied.command"));
+            say("status.copied.command");
         });
         log.installLogBridge(streamed::add);
         reportDefinitionProblems();
@@ -734,15 +734,14 @@ public final class MainWindow {
         javafx.beans.InvalidationListener onScreen = o -> onScreenChanged();
         stage.showingProperty().addListener(onScreen);
         stage.iconifiedProperty().addListener(onScreen);
-        setStatus(tr("status.starting"));
+        say("status.starting");
         showRates(Engine.Rates.ZERO, 0);
     }
 
     public void show() {
         // An exception nobody caught is said in the status bar, in red, and kept in the message log
         // (DIAG-04); the trace is the Debug Log's.
-        DebugLog.onUncaught(error -> Platform.runLater(
-                () -> setStatus(tr("status.uncaught", DebugLog.summary(error)), EngineEvent.Level.ERROR)));
+        DebugLog.onUncaught(error -> Platform.runLater(() -> say("status.uncaughtError", DebugLog.summary(error))));
         if (startMinimized && settings.tray()) {
             // Never shown until the icon is up: installTray shows the window if none comes, so a
             // start at login can never leave a program with no way back to it.
@@ -813,10 +812,10 @@ public final class MainWindow {
     /** FX thread, from the Settings page: what turning start at login on or off came to. */
     private void sayAutostart(Autostart.Result result) {
         switch (result) {
-            case ON -> setStatus(tr("status.autostart.on", Autostart.here().where()));
-            case OFF -> setStatus(tr("status.autostart.off"));
-            case NOT_INSTALLED -> setStatus(tr("status.autostart.notInstalled"), EngineEvent.Level.WARNING);
-            case FAILED -> setStatus(tr("status.autostart.failed"), EngineEvent.Level.WARNING);
+            case ON -> say("status.autostart.on", Autostart.here().where());
+            case OFF -> say("status.autostart.off");
+            case NOT_INSTALLED -> say("status.autostart.cannotFromSource");
+            case FAILED -> say("status.autostart.failed");
         }
     }
 
@@ -995,7 +994,7 @@ public final class MainWindow {
                     if (hiddenToTray) comeUpMinimized();
                     // Silence here is the bug a person actually hits: the setting is on, the box
                     // says so, and closing still quits, because no tray ever appeared.
-                    setStatus(tr("status.noTray", attempt.reason(), AppInfo.NAME));
+                    say("status.noTray", attempt.reason(), AppInfo.NAME);
                     return;
                 }
                 TorrentaTray created = attempt.tray().get();
@@ -2464,7 +2463,7 @@ public final class MainWindow {
         settings.setIpFilterBans(bans);
         settings.set(Settings.IPFILTER_ENABLED, "true");
         settings.saveLater();
-        setStatus(tr("status.banned", ip));
+        say("status.banned", ip);
         refreshIpFilter(false);
     }
 
@@ -2551,16 +2550,16 @@ public final class MainWindow {
 
     /** The user asked: ignores the interval, the setting and the skipped version, and always reports. */
     private void checkForUpdatesNow() {
-        setStatus(tr("status.checkingUpdates"));
+        say("status.checkingUpdates");
         settings.setLastUpdateCheck(System.currentTimeMillis());
         settings.saveLater();
         startUpdateCheck(outcome -> {
             onUpdateOutcome(outcome, true);
-            if (outcome.error() != null) setStatus(tr("status.updateFailed", outcome.error()), EngineEvent.Level.ERROR);
+            if (outcome.error() != null) say("status.updateFailed", outcome.error());
             else if (outcome.latest() != null)
                 setStatus(tr(
                         "status.updateAvailable", AppInfo.NAME, outcome.latest().version()));
-            else setStatus(tr("status.upToDate", AppInfo.NAME, AppInfo.VERSION));
+            else say("status.upToDate", AppInfo.NAME, AppInfo.VERSION);
         });
     }
 
@@ -2576,7 +2575,7 @@ public final class MainWindow {
         updateBadge.setText(tr("status.updateBadge", availableUpdate.version()));
         updateBadge.setVisible(true);
         updateBadge.setManaged(true);
-        if (!manual) setStatus(tr("status.updateAvailable", AppInfo.NAME, availableUpdate.version()));
+        if (!manual) say("status.updateAvailable", AppInfo.NAME, availableUpdate.version());
     }
 
     /** Help → About: one panel at a time, brought back if it is already open. */
@@ -2611,7 +2610,7 @@ public final class MainWindow {
         if (availableUpdate == null) return;
         settings.setDismissedUpdate(availableUpdate.version());
         settings.saveLater();
-        setStatus(tr("status.updateSkipped", AppInfo.NAME, availableUpdate.version()));
+        say("status.updateSkipped", AppInfo.NAME, availableUpdate.version());
         availableUpdate = null;
         downloadUpdateItem.setVisible(false);
         skipUpdateItem.setVisible(false);
@@ -2707,7 +2706,7 @@ public final class MainWindow {
         settings.saveLater();
         ifSettingsBuilt(sw -> sw.refreshProfiles());
         if (next.id().equals(profile.id()) && engine != null) {
-            setStatus(tr("status.profileInUse", next.displayName()));
+            say("status.profileInUse", next.displayName());
             return;
         }
         engine = null;
@@ -2807,7 +2806,7 @@ public final class MainWindow {
                     // under what name, unless the setting says to add without asking.
                     if (withoutAsking) {
                         Torrent added = e.addLink(LinkRequest.of(text));
-                        Platform.runLater(() -> setStatus(tr("status.directAdded", added.name())));
+                        Platform.runLater(() -> say("status.directAdded", added.name()));
                     } else {
                         Platform.runLater(() -> openLinkDialog(text));
                     }
@@ -2854,10 +2853,10 @@ public final class MainWindow {
             com.torrenta.store.StoreWrites.flush();
             try {
                 int files = com.torrenta.store.ConfigArchive.export(configDir, zip);
-                Platform.runLater(() -> setStatus(tr("status.configExported", files, zip)));
+                Platform.runLater(() -> say("status.configExported", files, zip));
             } catch (IOException | RuntimeException e) {
                 String why = String.valueOf(e.getMessage());
-                Platform.runLater(() -> setStatus(tr("status.configExportFailed", zip, why), EngineEvent.Level.ERROR));
+                Platform.runLater(() -> say("status.configExportFailed", zip, why));
             }
         });
     }
@@ -2877,10 +2876,10 @@ public final class MainWindow {
         Thread.ofVirtual().name("config-import").start(() -> {
             try {
                 int files = com.torrenta.store.ConfigArchive.stage(zip, configDir);
-                Platform.runLater(() -> setStatus(tr("status.configImported", files, zip, AppInfo.NAME)));
+                Platform.runLater(() -> say("status.configImported", files, zip, AppInfo.NAME));
             } catch (IOException | RuntimeException e) {
                 String why = String.valueOf(e.getMessage());
-                Platform.runLater(() -> setStatus(tr("status.configImportFailed", zip, why), EngineEvent.Level.ERROR));
+                Platform.runLater(() -> say("status.configImportFailed", zip, why));
             }
         });
     }
@@ -2916,7 +2915,7 @@ public final class MainWindow {
         importDialog = null;
         table.requestFocus();
         if (chosen.isEmpty()) return;
-        setStatus(tr("status.importing", chosen.get().size()));
+        say("status.importing", chosen.get().size());
         Thread.ofVirtual().name("engine-import").start(() -> {
             try {
                 session.importTorrents(chosen.get());
@@ -2998,7 +2997,7 @@ public final class MainWindow {
         Thread.ofVirtual().name("engine-link").start(() -> {
             try {
                 Torrent added = e.addLink(request.get());
-                Platform.runLater(() -> setStatus(tr("status.directAdded", added.name())));
+                Platform.runLater(() -> say("status.directAdded", added.name()));
             } catch (EngineException ex) {
                 Platform.runLater(() -> setStatus(ex.getMessage()));
             }
@@ -3015,7 +3014,7 @@ public final class MainWindow {
         if (withoutAsking) {
             try {
                 Torrent added = session.add(e, defaults.withoutAsking(source));
-                Platform.runLater(() -> setStatus(tr("status.added", added.name())));
+                Platform.runLater(() -> say("status.added", added.name()));
             } catch (UnsafeContent.Refused refused) {
                 reportFromWorker(EngineEvent.session(EngineEvent.Level.WARNING, refused.line()));
             }
@@ -3032,7 +3031,7 @@ public final class MainWindow {
     private void addFromSearch(SearchResult result) {
         Engine e = engine;
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         String fetching = SearchAdd.fetchingText(result);
@@ -3042,7 +3041,7 @@ public final class MainWindow {
         Thread.ofVirtual().name("search-add").start(() -> {
             try {
                 AddRequest.Source source = session.resolve(SearchAdd.sourceOf(result, new TorrentFetch()::fetch));
-                if (!fetching.isEmpty()) Platform.runLater(() -> setStatus(tr("status.fetched", result.name())));
+                if (!fetching.isEmpty()) Platform.runLater(() -> say("status.fetched", result.name()));
                 addSource(e, source, AddDialog.Via.SEARCH, withoutAsking, defaults);
             } catch (EngineException | IOException | RuntimeException ex) {
                 String message = ex.getMessage() == null ? ex.toString() : ex.getMessage();
@@ -3058,7 +3057,7 @@ public final class MainWindow {
     private void addFromArticle(Article article) {
         Engine e = engine;
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         String fetching = RssAdd.fetchingText(article);
@@ -3068,8 +3067,7 @@ public final class MainWindow {
         Thread.ofVirtual().name("rss-add").start(() -> {
             try {
                 AddRequest.Source source = session.resolve(RuleAdd.sourceOf(article, new TorrentFetch()::fetch));
-                if (!fetching.isEmpty())
-                    Platform.runLater(() -> setStatus(tr("status.fetched", article.displayTitle())));
+                if (!fetching.isEmpty()) Platform.runLater(() -> say("status.fetched", article.displayTitle()));
                 addSource(e, source, AddDialog.Via.RSS, withoutAsking, defaults);
             } catch (EngineException | IOException | RuntimeException ex) {
                 String message = ex.getMessage() == null ? ex.toString() : ex.getMessage();
@@ -3303,7 +3301,7 @@ public final class MainWindow {
             try {
                 TorrentDetail d = e.detail(id);
                 if (d.files().isEmpty()) {
-                    Platform.runLater(() -> setStatus(tr("status.noFileList")));
+                    Platform.runLater(() -> say("status.noFileList"));
                     return;
                 }
                 Torrent t = e.torrents().stream()
@@ -3376,7 +3374,7 @@ public final class MainWindow {
     private void createTorrent() {
         Engine e = engine;
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         if (createDialog == null || !createDialog.isShowing())
@@ -3466,7 +3464,7 @@ public final class MainWindow {
             ClipboardContent content = new ClipboardContent();
             content.putString(p.uri());
             Clipboard.getSystemClipboard().setContent(content);
-            setStatus(tr("status.copied.updatableLink"));
+            say("status.copied.updatableLink");
         });
     }
 
@@ -3522,8 +3520,7 @@ public final class MainWindow {
     private void addFromClipboard() {
         if (currentDialog != null) return;
         clipboardCandidate()
-                .ifPresentOrElse(
-                        text -> addInput(text, AddDialog.Via.CLIPBOARD), () -> setStatus(tr("status.clipboardEmpty")));
+                .ifPresentOrElse(text -> addInput(text, AddDialog.Via.CLIPBOARD), () -> say("status.clipboardEmpty"));
     }
 
     private void onDragOver(DragEvent e) {
@@ -4056,21 +4053,20 @@ public final class MainWindow {
         canUndo.set(undoStack.newest(System.currentTimeMillis()).isPresent());
         undoOffer.setVisible(false);
         if (entry.isEmpty()) {
-            setStatus(tr("status.undo.nothing"));
+            say("status.undo.nothing");
             return;
         }
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         String label = entry.get().label();
         Thread.ofVirtual().name("engine-undo").start(() -> {
             try {
                 entry.get().undo().run(e);
-                Platform.runLater(() -> setStatus(tr("status.undo.done", label)));
+                Platform.runLater(() -> say("status.undo.done", label));
             } catch (EngineException ex) {
-                Platform.runLater(
-                        () -> setStatus(tr("status.undo.failed", label, ex.getMessage()), EngineEvent.Level.ERROR));
+                Platform.runLater(() -> say("status.undo.failed", label, ex.getMessage()));
             }
         });
     }
@@ -4138,7 +4134,7 @@ public final class MainWindow {
     private void toggleSuperSeeding() {
         List<Torrent> seeds = Actions.superSeedTargets(torrentsSelected());
         if (seeds.isEmpty()) {
-            setStatus(tr("status.superSeed.none"));
+            say("status.superSeed.none");
             return;
         }
         boolean on = Actions.shouldEnableSuperSeeding(seeds);
@@ -4333,7 +4329,7 @@ public final class MainWindow {
                 labels.putCategory(new Category(l.category()));
             labels.addTags(l.tags());
         } catch (IOException e) {
-            setStatus(tr("status.labelsWriteFailed", labels.dir(), e.getMessage()));
+            say("status.labelsWriteFailed", labels.dir(), e.getMessage());
         }
         refreshSidebar(rows.list().stream().map(TorrentRow::torrent).toList());
     }
@@ -4567,7 +4563,7 @@ public final class MainWindow {
                         setOmnibox(Omnibox.EMPTY);
                         refreshSidebar(lastSnapshot);
                         chooseFilter(SidebarFilter.view(views.getLast().slug()));
-                        setStatus(tr("status.viewSaved", name));
+                        say("status.viewSaved", name);
                     });
         });
     }
@@ -4794,7 +4790,7 @@ public final class MainWindow {
                 ClipboardContent content = new ClipboardContent();
                 content.putString(String.join("\n", links));
                 Clipboard.getSystemClipboard().setContent(content);
-                setStatus(tr("status.copied.magnet", links.size()));
+                say("status.copied.magnet", links.size());
             });
         });
     }
@@ -4808,7 +4804,7 @@ public final class MainWindow {
         List<Torrent> selected = selectedTorrents();
         if (selected.isEmpty() || engine == null || (promptDialog != null && promptDialog.isShowing())) return;
         if (selected.size() > 1) {
-            setStatus(tr("status.rename.one"));
+            say("status.rename.one");
             return;
         }
         Torrent t = selected.get(0);
@@ -5363,7 +5359,7 @@ public final class MainWindow {
         // The sheets scaled off the FX thread, then swapped in, unless another zoom came first.
         UiZoom.applySoon(percent, p -> p == settings.uiZoom());
         ifSettingsBuilt(SettingsWindow::reloadFromSettings);
-        setStatus(tr("status.zoom", settings.uiZoom()));
+        say("status.zoom", settings.uiZoom());
     }
 
     /** A menu's command: titled from the catalogue ("Peers: Ban Peer"), with no chord until one is given. */
@@ -5633,7 +5629,7 @@ public final class MainWindow {
             show.run();
             item.setOnAction(e -> {
                 if (command(id).enabled().get()) command(id).run().run();
-                else setStatus(tr("status.unavailable", command(id).label(), unavailableReason(id)));
+                else say("status.unavailable", command(id).label(), unavailableReason(id));
             });
         }
         if (MenuRow.destructive(id)) item.getStyleClass().add(MenuRow.DANGER);
@@ -5722,8 +5718,26 @@ public final class MainWindow {
      * sidebar and its filter, the view strip, the status bar's port and DHT, the detail pane's
      * tabs. It hides and never saves, so turning it off puts each back as the settings have it.
      */
+    /** The mode the menus and the window were last laid out for; null before the first pass (MENU-04). */
+    private @Nullable Boolean simpleApplied;
+
+    /** How many times the menus were laid out for a mode: the test's. */
+    private int simplePasses;
+
+    int simplePassesForTest() {
+        return simplePasses;
+    }
+
+    /**
+     * Lays the menus, the toolbar and the window out for Simple mode or not (MENU-04, Pauta 6.2.0):
+     * only when the mode differs from the one last applied, so an Appearance change that leaves it
+     * alone does not rebuild the menus.
+     */
     private void applySimple() {
         boolean simple = SimpleMode.active(settings.simple(), simpleForSession);
+        if (java.util.Objects.equals(simpleApplied, simple)) return;
+        simpleApplied = simple;
+        simplePasses++;
         simpleOn.set(simple);
         applyCommandVisibility();
         applyRows();
@@ -5756,7 +5770,7 @@ public final class MainWindow {
         settings.saveLater();
         applySimple();
         if (settingsShowing()) settingsWindow().reloadFromSettings();
-        setStatus(tr(next ? "status.simple.on" : "status.simple.off"));
+        say(next ? "status.simple.on" : "status.simple.off");
     }
 
     /** Simple mode, one line for the capture hook: in force, why, and what it left. */
@@ -6292,7 +6306,7 @@ public final class MainWindow {
     private void downloadArticle(Article article) {
         Engine e = engine;
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         String fetching = RssAdd.fetchingText(article);
@@ -6303,7 +6317,7 @@ public final class MainWindow {
                 AddRequest.Source source = session.resolve(RuleAdd.sourceOf(article, new TorrentFetch()::fetch));
                 Torrent added = session.add(e, defaults.withoutAsking(source));
                 rss.markDownloaded(article.feedId(), article.identity());
-                Platform.runLater(() -> setStatus(tr("status.added", added.name())));
+                Platform.runLater(() -> say("status.added", added.name()));
             } catch (UnsafeContent.Refused refused) {
                 reportFromWorker(EngineEvent.session(EngineEvent.Level.WARNING, refused.line()));
             } catch (EngineException | IOException | RuntimeException ex) {
@@ -6831,6 +6845,13 @@ public final class MainWindow {
         applyDetailPlace();
         applyWindowStyle();
         applySimple();
+        // The rows' density and columns follow an Appearance change whether or not the mode moved.
+        applyRows();
+    }
+
+    /** Settings → General's Appearance rows as they apply: the test's. */
+    void applyAppearanceForTest() {
+        applyAppearance();
     }
 
     /**
@@ -6841,7 +6862,7 @@ public final class MainWindow {
     private void applyWindowStyle() {
         boolean wanted = ExtendedWindow.enabled(settings.extendedWindow(), com.torrenta.Os.name());
         if (ExtendedWindow.restartNeeded(wanted, stage.getStyle() == StageStyle.EXTENDED)) {
-            setStatus(tr("status.restartWindowStyle"));
+            say("status.restartWindowStyle");
         }
     }
 
@@ -7773,24 +7794,31 @@ public final class MainWindow {
                     javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
                     content.putString(url);
                     javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
-                    setStatus(tr("status.streamCopied", name));
+                    say("status.streamCopied", name);
                 });
                 return;
             }
             Optional<Path> player = com.torrenta.stream.Player.forThisMachine(chosen);
             if (player.isEmpty()) {
-                Platform.runLater(() -> setStatus(tr("status.noPlayer"), EngineEvent.Level.WARNING));
+                Platform.runLater(() -> say("status.player.cannotFind"));
                 return;
             }
             try {
                 com.torrenta.stream.Player.launch(player.get(), url);
                 String which = com.torrenta.stream.Player.nameOf(player.get());
-                Platform.runLater(() -> setStatus(tr("status.streaming", name, which)));
+                Platform.runLater(() -> say("status.streaming", name, which));
             } catch (java.io.IOException e) {
-                Platform.runLater(
-                        () -> setStatus(tr("status.playerFailed", e.getMessage()), EngineEvent.Level.WARNING));
+                Platform.runLater(() -> say("status.playerFailed", e.getMessage()));
             }
         });
+    }
+
+    /**
+     * The status bar says catalogue message {@code key}, its severity read off the key (MLOG-05):
+     * {@code status.*Failed} red, {@code status.*Cannot…} amber, anything else plain.
+     */
+    private void say(String key, @Nullable Object... args) {
+        setStatus(tr(key, args), StatusSeverity.ofKey(key));
     }
 
     private void setStatus(String text) {
