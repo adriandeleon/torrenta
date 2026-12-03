@@ -185,6 +185,14 @@ final class CommandPalette {
         return host.getChildren().contains(card);
     }
 
+    /** Whether the card is up: what lights the toolbar's palette button (TBAR-07). */
+    private final javafx.beans.property.ReadOnlyBooleanWrapper showing =
+            new javafx.beans.property.ReadOnlyBooleanWrapper();
+
+    javafx.beans.property.ReadOnlyBooleanProperty showingProperty() {
+        return showing.getReadOnlyProperty();
+    }
+
     /** Opens over every command; one that cannot run now is listed, grayed (PAL-02). */
     void show(List<Command> commands) {
         if (isShowing()) {
@@ -201,6 +209,7 @@ final class CommandPalette {
             Scene scene = host.getScene();
             previousFocus = scene == null ? null : scene.getFocusOwner();
             host.getChildren().addAll(backdrop, card);
+            showing.set(true);
         }
         query.setText(initialQuery == null ? "" : initialQuery);
         refilter(query.getText());
@@ -212,6 +221,7 @@ final class CommandPalette {
     void hide() {
         if (!isShowing()) return;
         host.getChildren().removeAll(backdrop, card);
+        showing.set(false);
         Node back = previousFocus;
         previousFocus = null;
         if (back != null && back.getScene() == host.getScene() && back.isVisible() && !back.isDisabled()) {

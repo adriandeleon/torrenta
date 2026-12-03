@@ -24,7 +24,7 @@ final class TruncatedTips {
 
     private static final String INSTALLED = "torrenta.truncatedTips";
 
-    private final Tooltip tip = new Tooltip();
+    private final Tooltip tip = Tooltips.of();
     private @Nullable Labeled lent;
 
     private TruncatedTips() {

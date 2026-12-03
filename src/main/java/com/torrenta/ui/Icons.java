@@ -4,7 +4,6 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Control;
-import javafx.scene.control.Tooltip;
 import javafx.scene.shape.SVGPath;
 
 import com.torrenta.content.FileKind;
@@ -87,7 +86,7 @@ final class Icons {
     /** Sets a control's tooltip and accessible name together. */
     static void name(Control control, String name) {
         control.setAccessibleText(name);
-        control.setTooltip(new Tooltip(name));
+        control.setTooltip(Tooltips.of(name));
     }
 
     /** A UI Kit line glyph (16-unit box, stroked not filled); see {@code .icon-line} in app.css. */

@@ -533,7 +533,7 @@ final class Sidebar extends VBox {
                     entry.filter.kind() == SidebarFilter.Kind.VIEW && actions != null
                             ? ContextMenus.register(viewMenu(actions, entry.filter.value()))
                             : null);
-            setTooltip(entry.problem.isEmpty() ? null : new javafx.scene.control.Tooltip(entry.problem));
+            setTooltip(entry.problem.isEmpty() ? null : Tooltips.of(entry.problem));
             boolean section = entry.isHeading();
             title.setText(section ? entry.title.toUpperCase(java.util.Locale.ROOT) : entry.title);
             pseudoClassStateChanged(SECTION, section);

@@ -41,6 +41,26 @@ final class MenuSeparators {
         return out;
     }
 
+    /**
+     * FX thread. The rule applied to a toolbar's items (TBAR-05, Pauta 6.2.0): a separator a hidden
+     * group leaves leading, trailing or doubled is hidden and takes no room; all come back when
+     * nothing is hidden.
+     */
+    static void tidyBar(List<javafx.scene.Node> items) {
+        List<Boolean> separator = new ArrayList<>(items.size());
+        List<Boolean> visible = new ArrayList<>(items.size());
+        for (javafx.scene.Node item : items) {
+            separator.add(item instanceof javafx.scene.control.Separator);
+            visible.add(item.isVisible());
+        }
+        List<Boolean> shown = shown(separator, visible);
+        for (int i = 0; i < items.size(); i++) {
+            if (!separator.get(i)) continue;
+            items.get(i).setVisible(shown.get(i));
+            items.get(i).setManaged(shown.get(i));
+        }
+    }
+
     /** FX thread. The rule applied to {@code items}, and to every submenu's within them. */
     static void tidy(List<MenuItem> items) {
         List<Boolean> separator = new ArrayList<>(items.size());

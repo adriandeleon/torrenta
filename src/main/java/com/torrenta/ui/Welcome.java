@@ -165,7 +165,7 @@ final class Welcome extends ScrollPane {
         path.getStyleClass().addAll("mono", "welcome-path");
         path.setMinWidth(0);
         path.setTextOverrun(javafx.scene.control.OverrunStyle.LEADING_ELLIPSIS);
-        path.setTooltip(new javafx.scene.control.Tooltip(text));
+        path.setTooltip(Tooltips.of(text));
         return path;
     }
 
