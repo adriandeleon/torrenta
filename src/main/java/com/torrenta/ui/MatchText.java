@@ -3,6 +3,8 @@ package com.torrenta.ui;
 import java.util.ArrayList;
 import java.util.List;
 
+import javafx.collections.ObservableList;
+import javafx.scene.Node;
 import javafx.scene.text.Text;
 
 /**
@@ -17,11 +19,14 @@ final class MatchText {
 
     private MatchText() {}
 
-    /** Nothing is highlighted for a blank query, which is exactly the "no filter typed yet" state. */
-    static List<Text> runs(String text, String query) {
+    /** A stretch of the title, matched or not. */
+    record Segment(String text, boolean matched) {}
+
+    /** Nothing is highlighted for a blank query, which is exactly the "no filter typed yet" state. Pure. */
+    static List<Segment> segments(String text, String query) {
         String s = text == null ? "" : text;
         List<Integer> hits = CommandMatcher.positions(query, s);
-        List<Text> parts = new ArrayList<>();
+        List<Segment> parts = new ArrayList<>();
         int pos = 0;
         int i = 0;
         while (i < hits.size()) {
@@ -31,18 +36,52 @@ final class MatchText {
                 end++;
                 i++;
             }
-            if (start > pos) parts.add(run(s.substring(pos, start), PLAIN));
-            parts.add(run(s.substring(start, end), MATCHED));
+            if (start > pos) parts.add(new Segment(s.substring(pos, start), false));
+            parts.add(new Segment(s.substring(start, end), true));
             pos = end;
             i++;
         }
-        if (pos < s.length() || parts.isEmpty()) parts.add(run(s.substring(pos), PLAIN));
+        if (pos < s.length() || parts.isEmpty()) parts.add(new Segment(s.substring(pos), false));
         return parts;
     }
 
-    private static Text run(String text, String styleClass) {
-        Text t = new Text(text);
-        t.getStyleClass().add(styleClass);
-        return t;
+    /** The title as new runs. */
+    static List<Text> runs(String text, String query) {
+        List<Text> out = new ArrayList<>();
+        for (Segment segment : segments(text, query)) {
+            Text t = new Text();
+            relabel(t, segment);
+            out.add(t);
+        }
+        return out;
+    }
+
+    /**
+     * Lays the title over the runs a row already has (PERF-09): each keystroke relabels a visible
+     * row's {@link Text}s and makes a new one only when the title needs more runs than the row had,
+     * rather than building every row's runs again.
+     */
+    static void relabel(ObservableList<Node> runs, String text, String query) {
+        List<Segment> segments = segments(text, query);
+        for (int i = 0; i < segments.size(); i++) {
+            if (i < runs.size() && runs.get(i) instanceof Text t) relabel(t, segments.get(i));
+            else {
+                Text t = new Text();
+                relabel(t, segments.get(i));
+                if (i < runs.size()) runs.set(i, t);
+                else runs.add(t);
+            }
+        }
+        if (runs.size() > segments.size()) runs.remove(segments.size(), runs.size());
+    }
+
+    private static void relabel(Text t, Segment segment) {
+        t.setText(segment.text());
+        String want = segment.matched() ? MATCHED : PLAIN;
+        String other = segment.matched() ? PLAIN : MATCHED;
+        if (!t.getStyleClass().contains(want)) {
+            t.getStyleClass().remove(other);
+            t.getStyleClass().add(want);
+        }
     }
 }

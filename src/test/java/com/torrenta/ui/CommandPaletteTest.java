@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The ranking, on plain commands; the matcher's own scoring has its own test. */
@@ -67,6 +68,28 @@ class CommandPaletteTest {
         assertEquals("Remove…", plain.get(0).getText());
         assertTrue(plain.get(0).getStyleClass().contains(MatchText.PLAIN));
         assertEquals(1, MatchText.runs("", "x").size(), "never an empty flow");
+    }
+
+    /** PERF-09: a keystroke relabels the runs a row has; a new one only when the title needs more. */
+    @Test
+    void aRowRelabelsItsRunsRatherThanMakingNewOnes() {
+        javafx.collections.ObservableList<javafx.scene.Node> runs =
+                javafx.collections.FXCollections.observableArrayList();
+        MatchText.relabel(runs, "Force Recheck", "frec");
+        assertEquals(4, runs.size());
+        List<javafx.scene.Node> before = List.copyOf(runs);
+        MatchText.relabel(runs, "Force Recheck", "for");
+        assertEquals(2, runs.size());
+        assertSame(before.get(0), runs.get(0), "the first run kept");
+        assertSame(before.get(1), runs.get(1), "the second run kept");
+        assertEquals("For", ((javafx.scene.text.Text) runs.get(0)).getText());
+        assertTrue(runs.get(0).getStyleClass().contains(MatchText.MATCHED));
+        assertEquals("ce Recheck", ((javafx.scene.text.Text) runs.get(1)).getText());
+        assertEquals(List.of(MatchText.PLAIN), runs.get(1).getStyleClass(), "one style class, swapped");
+        MatchText.relabel(runs, "Force Recheck", "");
+        assertEquals(1, runs.size());
+        assertSame(before.get(0), runs.get(0));
+        assertEquals(List.of(MatchText.PLAIN), runs.get(0).getStyleClass());
     }
 
     /** KBD-06: a title spelled whole leads the fuzzy hits; a word of the id finds what the title lacks. */

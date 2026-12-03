@@ -54,8 +54,13 @@ How code is written here, carried from Termina and Editora.
   tests set `OffFx.inline`, so their presses read their outcome at once); a store's file is written
   by `store.StoreWrites.later` on the `store-write` thread (`flush()` before reading it back: the
   quit, the headless hook, an export, a store test); a folder picker opens through `FolderChooser.pick`,
-  a dialog's free space through a `DiskProbe`. The window's stores are read in `App.main`
-  (`ui.Stores.load`) while the toolkit starts, and `start()` waits for them once.
+  a dialog's free space through a `DiskProbe`. The settings and the window's stores are read by
+  `ConfigRead` on its own thread while the toolkit starts (PERF-16), and `start()` waits for them once.
+- **Every thread is named, and a platform thread is a daemon** (PERF-04): `Thread.ofPlatform().daemon().name(…)`,
+  `Thread.ofVirtual().name(…)`, an executor with a factory; `ThreadsTest` reads the sources. The `quit`
+  thread is the one platform thread that is not, since it must outlive the toolkit to its `System.exit`.
+- **A paint or a keystroke reuses what it made last time** (PERF-09): the Speed graph's point arrays
+  grow only when a window holds more samples, the palette's rows relabel their runs (`MatchText.relabel`).
 
 ## Null annotations (JSpecify, checked by NullAway; Editora's)
 

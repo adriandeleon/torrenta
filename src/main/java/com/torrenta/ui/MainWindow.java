@@ -7486,7 +7486,7 @@ public final class MainWindow {
             free = readFree(dir);
         } else if (!freeReading) {
             freeReading = true;
-            Thread.startVirtualThread(() -> {
+            Thread.ofVirtual().name("free-space").start(() -> {
                 try {
                     free = readFree(dir);
                 } finally {
@@ -7613,7 +7613,7 @@ public final class MainWindow {
         } else {
             if (!nicsReading) {
                 nicsReading = true;
-                Thread.startVirtualThread(() -> {
+                Thread.ofVirtual().name("interface-watch").start(() -> {
                     try {
                         nicsRead = InterfaceWatch.system();
                     } finally {

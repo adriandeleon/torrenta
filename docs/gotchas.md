@@ -744,7 +744,7 @@ code does about it. Read the entries for the part you are about to change before
   HTML parser treats a `<link>` with no attributes as RSS's (content) and one with attributes as
   HTML's void element; `<x/>` is childless on every tag. Ancestor matching stops at the element a
   selector was asked of (jsoup's rule), so `row.select("table td")` finds nothing inside a row.
-- **The tray decides `java.awt.headless` in `App.main`, from the settings file, before launch.**
+- **The tray decides `java.awt.headless` in `App.init`, from the settings `ConfigRead` got, before any AWT class loads.**
   AWT stays headless (the macOS AppKit run-loop contention Termina and Editora met) except where
   the tray is AWT's and wanted (`Trays.usesAwt`: Windows, macOS); Linux's tray is pure D-Bus plus
   Java2D and runs headless, with no XEmbed fallback on purpose. So the switch applies on restart
@@ -791,7 +791,7 @@ code does about it. Read the entries for the part you are about to change before
   `continue-at`. Upload limits mean nothing to curl. `DirectDownloadsTest` runs the real curl against a loopback server and is
   `@EnabledIf` curl is on the PATH.
 - **The config folder is locked by the first instance, and the port file is not the arbiter.**
-  `SingleInstance.claim` runs in `App.main` before the toolkit: `tryLock` on `instance.lock`
+  `SingleInstance.claim` runs in `App.run` before the toolkit: `tryLock` on `instance.lock`
   (an `OverlappingFileLockException` means this JVM holds it already, which is the test's second
   object), and only the loser reads `instance.port`/`instance.token` and connects, retrying for
   up to 900 ms because the winner may still be binding (two processes launched by one
@@ -803,7 +803,7 @@ code does about it. Read the entries for the part you are about to change before
   first with a 15 s capture delay and `dialog-add`, the second with a magnet: the first's
   `event=` lines show "Received 1 item from another Torrenta" and the magnet added.
 - **`java.awt.headless` is one rule, `AwtUse.headful`**, which replaced `Trays.usesAwt` in
-  `App.main`: Linux never (D-Bus tray and badge, desktop-entry handlers); macOS when the tray,
+  `App.init` (after the toolkit's start, which loads no AWT class; Linux sets it before the launch): Linux never (D-Bus tray and badge, desktop-entry handlers); macOS when the tray,
   the badge or the handler is wanted (`Taskbar` and `Desktop` both throw headless); Windows for
   the tray alone (the badge is skipped there: `Taskbar.setWindowIconImage` wants an AWT window,
   which the stage is not). Every AWT initialisation runs on a daemon thread (`tray-init`,

@@ -40,6 +40,15 @@ What the image carries, and why it is laid out so:
   and a resource in a named module is encapsulated, so `-Pdist` unpacks `lib/<arch>/libtorrent4j.*`
   as app content and the launcher points `-Dlibtorrent4j.jni.path` at it
   ([gotchas.md](gotchas.md)).
+- **Precompiled stylesheets** (PERF-17): `-Pdist` runs `ui.StyleCompiler` at `process-classes`, which
+  writes a `.bss` beside each `.css` under `com/torrenta/styles/` before jlink takes the classes; the
+  app loads the `.bss` at 100 % zoom and scales the `.css` at any other. A plain `./mvnw verify` makes
+  none, so the tests run on the `.css`.
+- **Start-up time** (PERF-19): `scripts/measure-startup.sh [launcher] [runs]` starts the image
+  several times on fresh config folders and prints the median of each phase mark (`main`,
+  `prepared`, `window`, `first-paint`). A change to the start-up path quotes it in its pull request.
+  Not `dev-run.sh`: it execs the JVM after its Maven compile, so the process the marks count from
+  began with the build.
 - **`NOTICE` and `LICENSE`** ride in the application jar's `META-INF` (REPO-04).
 - **macOS:** `scripts/add-mac-types.sh` adds the document and `magnet:` types to `Info.plist`, which
   jpackage cannot declare for an app image, and `scripts/fix-mac-bundle-version.sh` the bundle

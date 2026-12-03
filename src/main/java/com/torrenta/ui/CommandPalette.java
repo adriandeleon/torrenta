@@ -415,7 +415,7 @@ final class CommandPalette {
                 pseudoClassStateChanged(UNAVAILABLE, false);
                 return;
             }
-            title.getChildren().setAll(MatchText.runs(item.label(), currentQuery));
+            MatchText.relabel(title.getChildren(), item.label(), currentQuery);
             key.setText(item.hint());
             pseudoClassStateChanged(UNAVAILABLE, !item.enabled().get());
             box.setOpacity(item.enabled().get() ? 1 : 0.45);
