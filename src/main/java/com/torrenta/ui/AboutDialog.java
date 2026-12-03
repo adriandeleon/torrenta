@@ -62,7 +62,8 @@ public final class AboutDialog {
             boolean checking,
             @Nullable ReleaseInfo update,
             @Nullable String error,
-            long lastCheck) {}
+            long lastCheck,
+            boolean answered) {}
 
     /** Which sentence the update block leads with. */
     enum UpdateState {
@@ -74,14 +75,16 @@ public final class AboutDialog {
     }
 
     /**
-     * The rule: a running check first, then a newer release, then a failure; "up to date" only
-     * once some check has run, so a fresh install with the check off claims nothing.
+     * The rule: a running check first, then a newer release, then a failure; "up to date" only once
+     * a check has answered in this run (ABOUT-04, Pauta 6.2.0). The time of the last check is
+     * written as a check starts and kept across starts, so it alone claims nothing: a check that
+     * never answered, or the check switched off, reads as not checked.
      */
     static UpdateState state(UpdateStatus status) {
         if (status.checking()) return UpdateState.CHECKING;
         if (status.update() != null) return UpdateState.AVAILABLE;
         if (status.error() != null) return UpdateState.FAILED;
-        if (status.lastCheck() <= 0) return UpdateState.NOT_CHECKED;
+        if (!status.answered() || status.lastCheck() <= 0) return UpdateState.NOT_CHECKED;
         return UpdateState.UP_TO_DATE;
     }
 
@@ -261,13 +264,7 @@ public final class AboutDialog {
                     case NOT_CHECKED -> tr("dialog.about.notChecked");
                 });
         headline.setWrapText(true);
-        headline.getStyleClass()
-                .add(
-                        switch (state) {
-                            case AVAILABLE -> "about-update";
-                            case UP_TO_DATE -> "about-uptodate";
-                            default -> "about-update-muted";
-                        });
+        headline.getStyleClass().add(styleOf(state));
         block.getChildren().add(headline);
         if (state == UpdateState.AVAILABLE && update != null) {
             String url = update.url() == null || update.url().isBlank() ? AppInfo.RELEASES_PAGE : update.url();
@@ -288,6 +285,20 @@ public final class AboutDialog {
         }
         if (state != UpdateState.CHECKING) when.getChildren().add(link(tr("dialog.about.checkNow"), checkNow));
         if (!when.getChildren().isEmpty()) block.getChildren().add(when);
+    }
+
+    /**
+     * The update line's style (ABOUT-10, Pauta 6.2.0): an available update bold in amber, a colour
+     * nothing else in About wears, so it never reads as one more link; up to date green, a failed
+     * check red, the rest muted. Pure.
+     */
+    static String styleOf(UpdateState state) {
+        return switch (state) {
+            case AVAILABLE -> "about-update-available";
+            case UP_TO_DATE -> "about-uptodate";
+            case FAILED -> "about-update-failed";
+            case CHECKING, NOT_CHECKED -> "about-update-muted";
+        };
     }
 
     /**

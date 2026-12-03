@@ -350,6 +350,8 @@ public final class MainWindow {
     private final ViewActions viewActions = new ViewActions();
     /** A check is running; and the last one's failure this session, null when it answered. */
     private boolean updateChecking;
+    /** Whether a check has answered in this run, without an error: what "up to date" needs (ABOUT-04). */
+    private boolean updateAnswered;
 
     private @Nullable String updateError;
     private SettingsSync sync;
@@ -2519,13 +2521,15 @@ public final class MainWindow {
         updates.check(AppInfo.VERSION, outcome -> {
             updateChecking = false;
             updateError = outcome.error();
+            updateAnswered = outcome.error() == null;
             then.accept(outcome);
             refreshAboutUpdate();
         });
     }
 
     private AboutDialog.UpdateStatus updateStatus() {
-        return new AboutDialog.UpdateStatus(updateChecking, availableUpdate, updateError, settings.lastUpdateCheck());
+        return new AboutDialog.UpdateStatus(
+                updateChecking, availableUpdate, updateError, settings.lastUpdateCheck(), updateAnswered);
     }
 
     private void refreshAboutUpdate() {

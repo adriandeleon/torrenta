@@ -433,22 +433,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "ABOUT-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/about/#about-04",
-      "kind": "pending",
-      "reason": "About may say Torrenta is up to date before a check has answered.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ABOUT-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/about/#about-10",
-      "kind": "pending",
-      "reason": "An available update in About is not shown in amber.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PWIN-07",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/templates/pauta-window/#pwin-07",

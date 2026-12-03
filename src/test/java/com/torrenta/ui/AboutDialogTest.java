@@ -64,15 +64,44 @@ class AboutDialogTest {
 
     @Test
     void aRunningCheckComesFirstThenANewerReleaseThenAFailure() {
-        assertEquals(UpdateState.CHECKING, AboutDialog.state(new UpdateStatus(true, NEWER, "x", 5)));
-        assertEquals(UpdateState.AVAILABLE, AboutDialog.state(new UpdateStatus(false, NEWER, "x", 5)));
-        assertEquals(UpdateState.FAILED, AboutDialog.state(new UpdateStatus(false, null, "HTTP 500", 5)));
+        assertEquals(UpdateState.CHECKING, AboutDialog.state(new UpdateStatus(true, NEWER, "x", 5, false)));
+        assertEquals(UpdateState.AVAILABLE, AboutDialog.state(new UpdateStatus(false, NEWER, "x", 5, true)));
+        assertEquals(UpdateState.FAILED, AboutDialog.state(new UpdateStatus(false, null, "HTTP 500", 5, false)));
     }
 
     @Test
-    void upToDateOnlyOnceACheckHasRun() {
-        assertEquals(UpdateState.UP_TO_DATE, AboutDialog.state(new UpdateStatus(false, null, null, 5)));
-        assertEquals(UpdateState.NOT_CHECKED, AboutDialog.state(new UpdateStatus(false, null, null, 0)));
+    void upToDateOnlyOnceACheckHasAnswered() {
+        assertEquals(UpdateState.UP_TO_DATE, AboutDialog.state(new UpdateStatus(false, null, null, 5, true)));
+        assertEquals(UpdateState.NOT_CHECKED, AboutDialog.state(new UpdateStatus(false, null, null, 0, false)));
+        // ABOUT-04: a time kept from an earlier run, or a check that never answered, claims nothing.
+        assertEquals(UpdateState.NOT_CHECKED, AboutDialog.state(new UpdateStatus(false, null, null, 5, false)));
+    }
+
+    /** ABOUT-10: available bold in amber, a token no other About style uses; up to date green, failed red. */
+    @Test
+    void anAvailableUpdateStandsOutInAmber() throws java.io.IOException {
+        assertEquals("about-update-available", AboutDialog.styleOf(UpdateState.AVAILABLE));
+        assertEquals("about-uptodate", AboutDialog.styleOf(UpdateState.UP_TO_DATE));
+        assertEquals("about-update-failed", AboutDialog.styleOf(UpdateState.FAILED));
+        assertEquals("about-update-muted", AboutDialog.styleOf(UpdateState.NOT_CHECKED));
+        assertEquals("about-update-muted", AboutDialog.styleOf(UpdateState.CHECKING));
+        String css;
+        try (java.io.InputStream in = AboutDialog.class.getResourceAsStream("/com/torrenta/styles/app.css")) {
+            css = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        java.util.Map<String, String> about = new java.util.HashMap<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^\\.(about-[\\w-]+) \\{([^}]*)\\}")
+                .matcher(css);
+        while (m.find()) about.put(m.group(1), m.group(2));
+        assertTrue(about.get("about-update-available").contains("-state-warning"), "amber");
+        assertTrue(about.get("about-update-available").contains("bold"), "bold");
+        assertTrue(about.get("about-uptodate").contains("-state-success"), "green");
+        assertTrue(about.get("about-update-failed").contains("-state-error"), "red");
+        assertTrue(about.get("about-update-muted").contains("-color-fg-muted"), "muted");
+        about.forEach((name, body) -> {
+            if (!name.equals("about-update-available"))
+                assertFalse(body.contains("-state-warning"), name + " wears the amber");
+        });
     }
 
     @Test
