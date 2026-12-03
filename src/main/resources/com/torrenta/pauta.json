@@ -145,14 +145,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "MENU-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-04",
-      "kind": "pending",
-      "reason": "Simple mode does not yet rebuild a shorter menu.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DIAG-07",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/diagnostics/#diag-07",
@@ -246,22 +238,6 @@
       "url": "https://pauta-project.dev/6.2.0/templates/confirm-dialog/#conf-12",
       "kind": "pending",
       "reason": "Some confirmation questions cannot yet be tested without a screen.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MLOG-08",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/message-log/#mlog-08",
-      "kind": "pending",
-      "reason": "The message history card is not yet anchored as the family's.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MLOG-05",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/message-log/#mlog-05",
-      "kind": "pending",
-      "reason": "A message's severity does not yet come from its key.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

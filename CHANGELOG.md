@@ -110,6 +110,13 @@ anything user-visible.
 
 ### Changed
 
+- **Messages.** The message history card is wider and taller (773 by 336 at 100 %, following the
+  interface zoom), and a message's colour comes from what it says: every failure is red in the
+  status bar and the history, every "cannot" amber. A failed save of the labels, for one, used to
+  show as plain information.
+- **Simple mode** lays out the menus only when it turns on or off, not on every change of the
+  window's appearance.
+
 - **Menus say why.** A menu bar row that cannot run now (nothing selected, no file chosen, nothing
   to undo) stays in the menu, grayed, with the reason as its tooltip, and pressing it says the
   reason in the status bar; the palette's line under a grayed command gives the same reason.
