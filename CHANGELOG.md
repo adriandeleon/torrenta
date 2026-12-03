@@ -8,6 +8,9 @@ anything user-visible.
 
 ### Added
 
+- **About's update line.** An available update is bold amber, a failed check red. About says
+  Torrenta is up to date only once a check has answered in this run; before that, or with the check
+  off, it says it has not checked (a check that never answered used to read as up to date).
 - **The palette follows the keymap.** Its legend and opener show the active keymap's keys; in
   Emacs, C-n and C-p move a line, C-v and M-v a page and C-g cancels, and Page Up/Down work in every
   keymap. Closing it returns the focus to where it was. A word of a command's id finds it too

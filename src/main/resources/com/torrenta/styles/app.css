@@ -821,8 +821,10 @@
 .about-version { -fx-font-size: 14px; -fx-text-fill: -color-fg-muted; }
 .about-tagline { -fx-font-size: 13px; -fx-text-fill: -color-fg-muted; }
 .about-copyright { -fx-text-fill: -color-fg-muted; }
-.about-update { -fx-text-fill: -color-accent-fg; -fx-font-weight: bold; }
+/* ABOUT-10: the one line that asks for action in amber, which nothing else in About uses; the links keep the accent. */
+.about-update-available { -fx-text-fill: -state-warning; -fx-font-weight: bold; }
 .about-uptodate { -fx-text-fill: -state-success; }
+.about-update-failed { -fx-text-fill: -state-error; }
 .about-update-muted { -fx-text-fill: -color-fg-muted; }
 .about-env {
     -fx-font-family: monospace;
