@@ -52,6 +52,8 @@
     "view.messageLog": "C-S-m",
     "tool.sidebar": "C-S-b",
     "view.focusSidebar": "C-b",
+    "view.focusNextRegion": "f6",
+    "view.focusPreviousRegion": "S-f6",
     "tool.detail": "C-i",
     "view.zoomIn": "C-=",
     "view.zoomOut": "C--",

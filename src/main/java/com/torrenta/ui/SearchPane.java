@@ -543,11 +543,11 @@ final class SearchPane extends VBox {
         filtered.setPredicate(q.isEmpty() ? null : row -> q.matches(row.result()));
         filterChips.getChildren().clear();
         for (FilterQuery.Chip chip : q.chips()) {
-            Label label = new Label(chip.label());
+            ActionLabel label = new ActionLabel(chip.label());
             label.getStyleClass().add("filter-chip");
             if (!chip.valid()) label.getStyleClass().add("invalid");
             label.setTooltip(Tooltips.of(chip.valid() ? chip.term() : tr("omnibox.chip.notUnderstood", chip.term())));
-            label.setOnMouseClicked(e -> filter.setText(SearchFilter.without(filter.getText(), chip.term())));
+            label.setAction(() -> filter.setText(SearchFilter.without(filter.getText(), chip.term())));
             filterChips.getChildren().add(label);
         }
         refreshFilterRow();

@@ -169,43 +169,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "ACC-02",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-02",
-      "kind": "pending",
-      "reason": "Some controls drawn by the app do not tell a screen reader what they are.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ACC-03",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-03",
-      "kind": "pending",
-      "reason": "The pieces strip and speed graphs are not described to a screen reader.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ACC-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-06",
-      "kind": "pending",
-      "reason": "There is no command that moves focus between the window's regions.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "ACC-07",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-07",
       "kind": "pending",
-      "reason": "No screen-reader pass on Windows and macOS has been recorded before a release.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ACC-09",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-09",
-      "kind": "pending",
-      "reason": "Windows' high-contrast mode does not yet switch the theme.",
+      "reason": "The release guide has the screen-reader step; nobody has made the pass with Narrator and VoiceOver for a release yet.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

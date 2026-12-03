@@ -147,7 +147,7 @@ public final class MainWindow {
     private final Stage stage;
     private final Settings settings;
     private final Consumer<String> opener;
-    private final Label status = new Label();
+    private final ActionLabel status = new ActionLabel();
     /** The status bar's rates, each with its last minute drawn beside it. */
     private final Label downRate = new Label();
 
@@ -155,10 +155,10 @@ public final class MainWindow {
     private final Sparkline downSpark = new Sparkline(Sparkline.Series.DOWN, 64, 14);
     private final Sparkline upSpark = new Sparkline(Sparkline.Series.UP, 64, 14);
     // The status bar's network half (NetworkStatus): port with its dot, DHT, free space.
-    private final Label portStatus = new Label();
+    private final ActionLabel portStatus = new ActionLabel();
     private final Region portDot = new Region();
     /** The leak check's shield, beside the port: hidden while nothing is bound. */
-    private final Label leakPill = new Label();
+    private final ActionLabel leakPill = new ActionLabel();
 
     private LeakCard leakCard;
     /** The exit check's last answers; written by its worker, read by the poll. */
@@ -173,8 +173,8 @@ public final class MainWindow {
     private Set<String> exposureHeld = Set.of();
 
     private final Tooltip portTip = Tooltips.of();
-    private final Label dhtStatus = new Label();
-    private final Label freeStatus = new Label();
+    private final ActionLabel dhtStatus = new ActionLabel();
+    private final ActionLabel freeStatus = new ActionLabel();
     private final Tooltip freeTip = Tooltips.of();
     /** Poll thread only: running time on an unproven port, and the last free-space reading. */
     private final NetworkStatus.Clock portClock = new NetworkStatus.Clock();
@@ -246,7 +246,7 @@ public final class MainWindow {
     /** Where the session logs are, for the problem report. */
     private final Path configDir;
 
-    private final Label errorBadge = new Label();
+    private final ActionLabel errorBadge = new ActionLabel();
 
     /**
      * Log records, engine events and a command's output lines, handed to the FX thread in batches
@@ -332,8 +332,8 @@ public final class MainWindow {
     private MenuItem downloadUpdateItem;
     private MenuBar menuBar;
     private MenuItem skipUpdateItem;
-    private final Label updateBadge = new Label();
-    private final Label altSpeedToggle = new Label();
+    private final ActionLabel updateBadge = new ActionLabel();
+    private final ActionLabel altSpeedToggle = new ActionLabel();
     /** View → Alternative Speed Limits, checked while they are in force. */
     private MenuRow altSpeedItem;
     /** Whether the alternative limits were in force at the last refresh, on the FX thread. */
@@ -355,7 +355,7 @@ public final class MainWindow {
 
     private @Nullable String updateError;
     private SettingsSync sync;
-    private final Label syncBadge = new Label(tr("status.syncProblem"));
+    private final ActionLabel syncBadge = new ActionLabel(tr("status.syncProblem"));
     private @Nullable Alert aboutDialog;
     private @Nullable PautaWindow pautaWindow;
     /** On the sidebar when it sits on the right: the rule faces the list. */
@@ -2326,6 +2326,7 @@ public final class MainWindow {
                                 ? tr("status.heldPaused", paused.pill())
                                 : tr("status.altSpeed", reason.pill()));
                 altSpeedToggle.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"), alternative);
+                altSpeedToggle.stateChanged();
                 altSpeedOn = alternative;
                 if (altSpeedItem != null) altSpeedItem.setSelected(alternative);
             });
@@ -3851,7 +3852,7 @@ public final class MainWindow {
     private final UndoStack undoStack = new UndoStack();
 
     /** The status bar's Undo, shown for {@link UndoStack#OFFER_MS} after something undoable. */
-    private final Label undoOffer = new Label();
+    private final ActionLabel undoOffer = new ActionLabel();
 
     private final javafx.animation.PauseTransition undoOfferTimeout =
             new javafx.animation.PauseTransition(javafx.util.Duration.millis(UndoStack.OFFER_MS));
@@ -4719,6 +4720,44 @@ public final class MainWindow {
         sidebar.focus();
     }
 
+    /**
+     * ACC-06: the keyboard to the next region of the window, or the previous: the sidebar, the
+     * view's list, the details pane, those that show, in that order, round again at the end.
+     */
+    private void focusRegion(int delta) {
+        javafx.scene.Node owner = stage.getScene().getFocusOwner();
+        boolean[] shown = {showing(sidebar), true, view == View.TRANSFERS && showing(detail)};
+        int current = within(owner, sidebar) ? 0 : within(owner, detail) ? 2 : 1;
+        switch (FocusRegions.step(shown, current, delta)) {
+            case 0 -> sidebar.focus();
+            case 2 -> detail.focus();
+            default -> focusList();
+        }
+    }
+
+    /** Whether {@code node} is in the scene with every ancestor showing. */
+    private static boolean showing(javafx.scene.Node node) {
+        if (node.getScene() == null) return false;
+        for (javafx.scene.Node n = node; n != null; n = n.getParent()) if (!n.isVisible()) return false;
+        return true;
+    }
+
+    private static boolean within(javafx.scene.@Nullable Node node, javafx.scene.Node region) {
+        for (javafx.scene.Node n = node; n != null; n = n.getParent()) if (n == region) return true;
+        return false;
+    }
+
+    /** {@link #focusRegion}, for a test that starts from a known region. */
+    void focusRegionForTest(int delta) {
+        focusRegion(delta);
+    }
+
+    /** Which region has the keyboard now, 0 sidebar, 1 list, 2 details: the test's (ACC-06). */
+    int regionForTest() {
+        javafx.scene.Node owner = stage.getScene().getFocusOwner();
+        return within(owner, sidebar) ? 0 : within(owner, detail) ? 2 : 1;
+    }
+
     /** {@code key} names the status sentence ({@code status.copied.*}), given the selection's size. */
     private void copyToClipboard(String key, Function<Torrent, String> text) {
         copyToClipboard(key, selectedTorrents(), text);
@@ -5105,6 +5144,12 @@ public final class MainWindow {
                         always,
                         () -> setSidebarVisible(!sidebar.isVisible())),
                 new Command("view.focusSidebar", Chords.of("view.focusSidebar"), always, this::focusSidebar),
+                new Command("view.focusNextRegion", Chords.of("view.focusNextRegion"), always, () -> focusRegion(1)),
+                new Command(
+                        "view.focusPreviousRegion",
+                        Chords.of("view.focusPreviousRegion"),
+                        always,
+                        () -> focusRegion(-1)),
                 new Command("view.sidebarSide", null, always, this::switchSidebarSide),
                 new Command("tool.detail", Chords.of("tool.detail"), always, this::toggleDetail),
                 new Command("view.detailSide", null, always, this::switchDetailSide),
@@ -5794,6 +5839,8 @@ public final class MainWindow {
                         barItem("filter.focus"),
                         barItem("filter.saveView"),
                         barItem("view.focusSidebar"),
+                        barItem("view.focusNextRegion"),
+                        barItem("view.focusPreviousRegion"),
                         barItem("edit.selectAll"),
                         barItem("view.eventLog"),
                         barItem("view.statistics"));
@@ -6546,12 +6593,12 @@ public final class MainWindow {
         chipRow.getChildren().clear();
         for (int i = 0; i < chips.size(); i++) {
             FilterQuery.Chip chip = chips.get(i);
-            Label label = new Label(chip.label());
+            ActionLabel label = new ActionLabel(chip.label());
             label.getStyleClass().add("filter-chip");
             if (!chip.valid()) label.getStyleClass().add("invalid");
             label.setTooltip(Tooltips.of(chip.valid() ? chip.term() : tr("omnibox.chip.notUnderstood", chip.term())));
             int index = i;
-            label.setOnMouseClicked(e -> setOmnibox(omnibox.removeChip(index)));
+            label.setAction(() -> setOmnibox(omnibox.removeChip(index)));
             chipRow.getChildren().add(label);
         }
         chipRow.setVisible(!chips.isEmpty());
@@ -7281,27 +7328,30 @@ public final class MainWindow {
                 .bind(Bindings.createStringBinding(() -> tr("status.errors", unreadErrors.get()), unreadErrors));
         errorBadge.visibleProperty().bind(unreadErrors.greaterThan(0));
         errorBadge.managedProperty().bind(errorBadge.visibleProperty());
-        errorBadge.setOnMouseClicked(e -> command("view.messageLog").run().run());
+        errorBadge.setAction(() -> command("view.messageLog").run().run());
         // "0.9.0 available", persistent where the status text is not; a click opens the download.
         updateBadge.getStyleClass().add("update-badge");
         updateBadge.setVisible(false);
         updateBadge.setManaged(false);
-        updateBadge.setOnMouseClicked(e -> downloadUpdate());
+        updateBadge.setAction(() -> downloadUpdate());
         // "Sync ⚠" while the last sync failed; a click opens the Sync page. Cleared by a good one.
         syncBadge.getStyleClass().add("error-badge");
         syncBadge.setVisible(false);
         syncBadge.setManaged(false);
-        syncBadge.setOnMouseClicked(e -> {
+        syncBadge.setAction(() -> {
             settingsWindow().show(stage);
             settingsWindow().selectPageForCapture("Sync");
         });
         // The alternative-speed toggle: a click flips the manual switch; the schedule shows too.
         altSpeedToggle.getStyleClass().add("alt-speed");
         altSpeedToggle.setText(tr("status.altSpeed", com.torrenta.session.SpeedMode.Reason.NONE.pill()));
-        altSpeedToggle.setOnMouseClicked(e -> toggleAlternativeSpeed());
+        altSpeedToggle.setAction(() -> toggleAlternativeSpeed());
+        // A switch to a screen reader, on while the alternative limits are (ACC-02).
+        altSpeedToggle.setToggle(
+                () -> altSpeedToggle.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("active")));
         // The status text is the door to its own history: a click shows what scrolled past.
         status.getStyleClass().add("status-message");
-        status.setOnMouseClicked(e -> messagePopup.toggle());
+        status.setAction(() -> messagePopup.toggle());
         // The rates lead the right-hand group, as the redesign has them: each with its minute.
         downRate.getStyleClass().add("status-rate-down");
         upRate.getStyleClass().add("status-rate-up");
@@ -7321,19 +7371,18 @@ public final class MainWindow {
         portStatus.setGraphic(portDot);
         portStatus.getStyleClass().add("network-status");
         portStatus.setTooltip(portTip);
-        portStatus.setOnMouseClicked(e -> openSettingsPage("CONNECTION"));
+        portStatus.setAction(() -> openSettingsPage("CONNECTION"));
         dhtStatus.getStyleClass().add("network-status");
         dhtStatus.setTooltip(Tooltips.of(tr("status.dht.tip")));
-        dhtStatus.setOnMouseClicked(e -> openSettingsPage("PROTOCOL"));
+        dhtStatus.setAction(() -> openSettingsPage("PROTOCOL"));
         freeStatus.getStyleClass().add("network-status");
         freeStatus.setTooltip(freeTip);
-        freeStatus.setOnMouseClicked(
-                e -> opener.accept(settings.downloadDir().toUri().toString()));
+        freeStatus.setAction(() -> opener.accept(settings.downloadDir().toUri().toString()));
         for (Label l : List.of(portStatus, dhtStatus, freeStatus)) reveal(l, false);
         // The leak check's shield: only while something is bound; a click opens its card.
         leakPill.getStyleClass().add("leak-pill");
         leakPill.setGraphic(Icons.shield().at(14));
-        leakPill.setOnMouseClicked(e -> leakCard.toggle());
+        leakPill.setAction(() -> leakCard.toggle());
         reveal(leakPill, false);
         // The message is the one that gives way: the rates, the switch and the counts keep their width.
         status.setMinWidth(0);
@@ -7345,7 +7394,7 @@ public final class MainWindow {
         undoOffer.setMinWidth(Region.USE_PREF_SIZE);
         undoOffer.managedProperty().bind(undoOffer.visibleProperty());
         undoOffer.setVisible(false);
-        undoOffer.setOnMouseClicked(e -> undoNewest());
+        undoOffer.setAction(() -> undoNewest());
         undoOfferTimeout.setOnFinished(e -> undoOffer.setVisible(false));
         // The echo area at the left (WIN-01, WIN-16): the message and its Undo; the network's
         // entries open the right-hand group.

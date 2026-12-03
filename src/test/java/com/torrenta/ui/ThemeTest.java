@@ -20,10 +20,11 @@ class ThemeTest {
     }
 
     @Test
-    void sixThemesThreePairs() {
-        assertEquals(6, Theme.values().length);
+    void threePairsAndHighContrast() {
+        assertEquals(7, Theme.values().length);
         assertEquals(
-                3, java.util.Arrays.stream(Theme.values()).filter(Theme::isDark).count());
+                4, java.util.Arrays.stream(Theme.values()).filter(Theme::isDark).count());
+        assertEquals("High Contrast", Theme.HIGH_CONTRAST.displayName());
         assertEquals("Cupertino Dark", Theme.CUPERTINO_DARK.displayName());
         assertEquals("Cupertino Dark", Theme.CUPERTINO_DARK.toString(), "the ChoiceBox shows the name");
         assertFalse(Theme.NORD_LIGHT.isDark());

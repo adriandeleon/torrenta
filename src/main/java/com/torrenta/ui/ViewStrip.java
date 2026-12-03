@@ -8,7 +8,6 @@ import java.util.function.Function;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 
 /**
@@ -30,13 +29,12 @@ final class ViewStrip extends HBox {
         for (View v : View.values()) {
             Label name = new Label(v.label());
             name.getStyleClass().add("view-tab-name");
-            HBox entry = new HBox(name);
+            ActionBox entry = new ActionBox(name);
+            entry.setAccessibleText(v.label());
             entry.getStyleClass().add("view-tab");
             entry.setAlignment(Pos.CENTER_LEFT);
             entry.setFocusTraversable(false);
-            entry.setOnMouseClicked(e -> {
-                if (e.getButton() == MouseButton.PRIMARY) onChoose.accept(v);
-            });
+            entry.setAction(() -> onChoose.accept(v));
             entries.put(v, entry);
             getChildren().add(entry);
         }

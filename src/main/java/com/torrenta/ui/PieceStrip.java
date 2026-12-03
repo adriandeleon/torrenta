@@ -7,6 +7,8 @@ import javafx.scene.layout.Region;
 
 import org.jspecify.annotations.Nullable;
 
+import static com.torrenta.i18n.Messages.tr;
+
 /**
  * The Overview's pieces map: a few rows of squares, each standing for a run of pieces, coloured
  * as the run is: all there, some missing, or some missing that no connected peer has (the amber
@@ -142,7 +144,23 @@ final class PieceStrip extends Pane {
         availability = counts;
         skipped = unwanted;
         window = readahead;
+        setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+        setAccessibleText(spoken(pieces, counts, unwanted));
         rebuild();
+    }
+
+    /**
+     * The map as a screen reader says it (ACC-03): how many pieces are here of how many, and how
+     * many wanted ones no connected peer has, which the amber cells show. Pure.
+     */
+    static String spoken(boolean[] have, int[] availability, boolean[] skipped) {
+        int here = 0, rare = 0;
+        boolean counted = availability.length == have.length;
+        for (int i = 0; i < have.length; i++) {
+            if (have[i]) here++;
+            else if (counted && availability[i] == 0 && !(i < skipped.length && skipped[i])) rare++;
+        }
+        return tr("a11y.pieces", here, have.length, rare);
     }
 
     /**
