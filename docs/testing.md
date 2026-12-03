@@ -87,7 +87,7 @@ or `settings` / `settings:<query>` /
 visible rows and a `settings-search=` line (query, page), `settings-key:<KeyCode>` for a key in it,
 `import-from:<folder>` (the Import dialog on that folder, `~` for a space; `import=` and
 `import-note=` lines) and `import-confirm` (Import, once the rows are in),
-`settings-close`, `settings-sync-switch:<on|off>`, `settings-sync-url:<url>` (typed, then Enter) and
+`settings-close`, `settings-keymap:<cua|emacs|intellij|vscode|sublime>` (the Keyboard page's keymap, picked), `settings-sync-switch:<on|off>`, `settings-sync-url:<url>` (typed, then Enter) and
 `settings-sync-create:<name>` (Create on GitHub, OK pressed) for the Sync page (a `sync=` line: switch,
 connected, what is enabled, URL, status), `settings-layout:<left|right|hidden>/<bottom|right|hidden>` to choose the sidebar's
 and the detail pane's places on the General page (a `layout=` line after every action); the palette's ranking, the

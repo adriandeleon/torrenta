@@ -9,7 +9,7 @@ import java.util.Map;
  * Settings on the row and flips its box or puts the keyboard in its field. Listed here, not read
  * off the window, so the registry has them without building Settings (PERF-14);
  * {@code SettingsCommandsTest} holds the list to the rows the window builds. The Keyboard page's
- * rows, one per command, are Help → Keyboard Shortcuts'.
+ * rows, one per command, are Help → Keyboard Shortcuts'; its keymap is a setting like any other.
  */
 final class SettingsRows {
 
@@ -32,6 +32,7 @@ final class SettingsRows {
             Map.entry("settings.remote.httpsFile", SettingsWindow.Category.REMOTE),
             Map.entry("settings.remote.httpsPassword", SettingsWindow.Category.REMOTE),
             Map.entry("settings.general.language", SettingsWindow.Category.GENERAL),
+            Map.entry("settings.keys.keymap", SettingsWindow.Category.KEYBOARD),
             Map.entry("settings.general.simple", SettingsWindow.Category.GENERAL),
             Map.entry("settings.general.theme", SettingsWindow.Category.GENERAL),
             Map.entry("settings.general.density", SettingsWindow.Category.GENERAL),

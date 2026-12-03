@@ -177,30 +177,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "KBD-09",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-09",
-      "kind": "pending",
-      "reason": "Torrenta does not ship Emacs and CUA keymaps.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-10",
-      "kind": "pending",
-      "reason": "Torrenta does not ship IntelliJ, VS Code and Sublime keymaps.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-21",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-21",
-      "kind": "pending",
-      "reason": "There are no macOS variants of keymaps yet.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "KBD-13",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-13",

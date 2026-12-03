@@ -23,7 +23,8 @@ class SettingsCommandsTest {
         try (WindowFixture f = WindowFixture.open(dir, new FakeEngine())) {
             f.action("settings");
             Set<String> built = new TreeSet<>(Fx.call(f.window::settingsRowTitlesForTest));
-            built.removeIf(t -> t.startsWith("KEYBOARD "));
+            // The Keyboard page's rows are its commands', but for the keymap, a setting.
+            built.removeIf(t -> t.startsWith("KEYBOARD ") && !t.equals("KEYBOARD " + tr("settings.keys.keymap")));
             Set<String> listed = new TreeSet<>();
             for (var row : SettingsRows.ROWS) listed.add(row.getValue().name() + " " + tr(row.getKey()));
             // Rows a page builds by hand, not through row(), are no settings of their own.

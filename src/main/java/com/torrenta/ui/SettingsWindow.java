@@ -155,6 +155,7 @@ final class SettingsWindow {
     private static final String[] OWNED_KEYS = concat(
             new String[] {
                 Settings.UI_LANGUAGE,
+                Settings.UI_KEYMAP,
                 Settings.THEME,
                 Settings.UPDATE_CHECK,
                 Settings.ADD_START_PAUSED,
@@ -352,6 +353,11 @@ final class SettingsWindow {
     String rssStatus() {
         if (rssDialog != null && rssDialog.isShowing()) return rssDialog.statusText();
         return rssStatusLabel == null ? "" : rssStatusLabel.getText();
+    }
+
+    /** Picks keymap {@code id} on the Keyboard page, as a hand would; the listener writes and applies. */
+    void keymapForCapture(String id) {
+        keymap.setValue(id);
     }
 
     /** Chooses the two layout rows as a person would, by id ({@code right/bottom}); the listeners write and apply. */
@@ -2062,6 +2068,11 @@ final class SettingsWindow {
     private final Map<String, KeyRow> keyRows = new java.util.LinkedHashMap<>();
 
     private List<Keybindings.Command> keyCommands = List.of();
+    /** The commands on the keymap in force, asked again when the keymap changes. */
+    private java.util.function.Supplier<List<Keybindings.Command>> keyCommandsSource = List::of;
+    /** The keymap the key bindings are laid over (KBD-09, KBD-11). */
+    private ChoiceBox<String> keymap;
+
     private Map<String, javafx.scene.input.KeyCombination> keyDefaults = Map.of();
     /** Told after the key bindings changed; the main window moves every chord. */
     private Runnable onKeysChanged = () -> {};
@@ -2076,6 +2087,34 @@ final class SettingsWindow {
     private void buildKeyboard(VBox page) {
         keyboardPage = page;
         VBox all = section(page, tr("settings.keys.section"));
+        keymap = new ChoiceBox<>();
+        keymap.getItems().addAll(Keymap.PRESETS);
+        keymap.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(@Nullable String id) {
+                return id == null ? "" : Keymap.name(id);
+            }
+
+            @Override
+            public String fromString(String s) {
+                return s;
+            }
+        });
+        keymap.valueProperty().addListener((o, was, now) -> {
+            if (loading || now == null) return;
+            settings.setKeymap(now);
+            settings.saveLater();
+            refreshKeyDefaults();
+            reloadKeys();
+            onKeysChanged.run();
+        });
+        row(
+                Category.KEYBOARD,
+                all,
+                tr("settings.keys.keymap"),
+                tr("settings.keys.keymap.desc"),
+                keymap,
+                tr("settings.keys.keymap.keywords"));
         Button resetAll = new Button(tr("settings.keys.resetAll"));
         resetAll.setOnAction(e -> confirmResetKeys());
         row(
@@ -2097,9 +2136,9 @@ final class SettingsWindow {
      * whose it is, and the same chord again moves it, which keeps the whole exchange on the
      * keyboard. Backspace or Delete on its own removes the chord.
      */
-    void setKeyboard(List<Keybindings.Command> commands, Runnable onChanged) {
-        keyCommands = List.copyOf(commands);
-        keyDefaults = Keybindings.defaults(keyCommands);
+    void setKeyboard(java.util.function.Supplier<List<Keybindings.Command>> commands, Runnable onChanged) {
+        keyCommandsSource = commands;
+        refreshKeyDefaults();
         onKeysChanged = onChanged;
         Map<String, VBox> sections = new java.util.LinkedHashMap<>();
         for (Keybindings.Command command : keyCommands) {
@@ -2273,6 +2312,12 @@ final class SettingsWindow {
         status.setStyle(refusal ? "-fx-text-fill: -state-error;" : "-fx-text-fill: -state-warning;");
         status.setVisible(message != null);
         status.setManaged(message != null);
+    }
+
+    /** The commands and their defaults on the keymap in force, after the keymap changed. */
+    private void refreshKeyDefaults() {
+        keyCommands = List.copyOf(keyCommandsSource.get());
+        keyDefaults = Keybindings.defaults(keyCommands);
     }
 
     private void reloadKeys() {
@@ -4991,6 +5036,8 @@ final class SettingsWindow {
         readAutostart();
         loading = true;
         try {
+            keymap.setValue(Keymap.resolve(settings.keymap()));
+            refreshKeyDefaults();
             reloadKeys();
             reloadLabels();
             reloadProfiles();

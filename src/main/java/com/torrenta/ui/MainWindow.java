@@ -211,7 +211,7 @@ public final class MainWindow {
      * with the user's key bindings laid over them by {@link #applyKeybindings}. A null value is a
      * command the user has left with none.
      */
-    private Map<String, KeyCombination> keyChords = Chords.all();
+    private Map<String, @Nullable KeyCombination> keyChords = Chords.all();
     /** The commands as built, on their default chords; {@link #commands} is these, rebound. */
     private List<Command> baseCommands = List.of();
     /** The scene accelerators {@link #applyKeybindings} put in, so the next pass can take them out. */
@@ -1237,7 +1237,7 @@ public final class MainWindow {
         sw.setOnTestNotification(session::testNotification);
         sw.setSync(sync);
         sw.setRemoteAccess(webApi::status, this::applyRemoteAccess);
-        sw.setKeyboard(keyboardCommands(), this::applyKeybindings);
+        sw.setKeyboard(this::keyboardCommands, this::applyKeybindings);
         Engine.Capabilities caps = capabilities;
         if (caps != null) sw.applyCapabilities(caps);
         sw.showRemoteStatus(webApi.status());
@@ -1746,6 +1746,10 @@ public final class MainWindow {
             settingsWindow().show(stage);
             settingsWindow().chooseLayoutForCapture(ids[0], ids.length > 1 ? ids[1] : "");
             settingsWindow().hideForCapture();
+        } else if (action.startsWith("settings-keymap:")) {
+            // settings-keymap:<cua|emacs|intellij|vscode|sublime>: the Keyboard page's keymap, as a pick.
+            settingsWindow().show(stage);
+            settingsWindow().keymapForCapture(action.substring("settings-keymap:".length()));
         } else if (action.startsWith("settings-profile-add")) {
             // settings-profile-add, settings-profile-add:<url>; the Add Profile dialog, URL filled in
             settingsWindow().show(stage);
@@ -6728,9 +6732,9 @@ public final class MainWindow {
     }
 
     /**
-     * Every command the Keyboard page lists, under the menu it lives in, on its default chord: the
-     * {@link Chords} table in its order (Select All, the list's own key, left out), then every
-     * other command, which has none until the user gives it one. After the menus, which say where
+     * Every command the Keyboard page lists, under the menu it lives in, on the chord the keymap in
+     * force gives it: the {@link Chords} table in its order (Select All, the list's own key, left
+     * out), then every other command, which has none unless the keymap or the user gives it one. After the menus, which say where
      * a command is.
      */
     private List<Keybindings.Command> keyboardCommands() {
@@ -6745,7 +6749,9 @@ public final class MainWindow {
         String other = tr("settings.keys.group.other");
         List<Keybindings.Command> out = new ArrayList<>();
         Set<String> listed = new HashSet<>();
-        Chords.rebindable().forEach((id, chord) -> {
+        // The keymap's chords are the defaults the user's own are laid over (KBD-11).
+        Keymap keymap = Keymap.load(settings.keymap(), Keybindings.MAC);
+        Chords.rebindable(keymap).forEach((id, chord) -> {
             String table = Chords.group(id);
             String group = menuOf.getOrDefault(id, table == null ? other : tableGroups.getOrDefault(table, other));
             out.add(new Keybindings.Command(id, group, keyLabel(id), chord));
@@ -6753,7 +6759,8 @@ public final class MainWindow {
         });
         for (Command c : baseCommands) {
             if (listed.contains(c.id()) || Chords.fixed().containsKey(c.id())) continue;
-            out.add(new Keybindings.Command(c.id(), menuOf.getOrDefault(c.id(), other), c.label(), null));
+            out.add(new Keybindings.Command(
+                    c.id(), menuOf.getOrDefault(c.id(), other), c.label(), keymap.chord(c.id())));
             listed.add(c.id());
         }
         // Under each menu in turn, File first, and in the menu's own order within it; what is on
@@ -6801,8 +6808,8 @@ public final class MainWindow {
     private void applyKeybindings() {
         Scene scene = host.getScene();
         List<Keybindings.Command> keyboard = keyboardCommands();
-        keyChords = Keybindings.resolve(Keybindings.defaults(keyboard), settings.keyBindings(), Keybindings.MAC);
-        Map<String, KeyCombination> withFixed = new java.util.LinkedHashMap<>(keyChords);
+        Map<String, @Nullable KeyCombination> withFixed = new java.util.LinkedHashMap<>(
+                Keybindings.resolve(Keybindings.defaults(keyboard), settings.keyBindings(), Keybindings.MAC));
         withFixed.putAll(Chords.fixed());
         keyChords = java.util.Collections.unmodifiableMap(withFixed);
         commands = baseCommands.stream()

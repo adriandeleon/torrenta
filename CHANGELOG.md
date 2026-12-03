@@ -8,6 +8,10 @@ anything user-visible.
 
 ### Added
 
+- **Keymaps.** Settings → Keyboard → Keymap starts every shortcut from CUA (Torrenta's own, as
+  before), Emacs (M-x opens the palette, C-s filters, M-w copies, C-y adds from the clipboard),
+  IntelliJ IDEA, VS Code (Ctrl+P to the filter, Ctrl+B for the sidebar, Ctrl+J for the details) or
+  Sublime Text, each with its Mac keys; the shortcuts you set yourself stay on top of it.
 - **An AppImage and a tarball for Linux.** Each release offers `Torrenta-X.Y.Z-linux-x64.AppImage`, one
   file that runs on any distribution with GTK 3 and needs no root, and a `.tar.gz` of the app, each
   signed like the `.deb` and `.rpm`.
