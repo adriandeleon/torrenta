@@ -8,6 +8,10 @@ anything user-visible.
 
 ### Added
 
+- **The toolbar.** Simple mode's switch and Settings sit apart from the icons, so a narrow window
+  folds the icons into the overflow and never those two. The menu bar, the toolbar and the view strip
+  are one band with no lines between them, and the toolbar's groups are parted by space. The palette's
+  button looks on while the palette is open. Every tooltip shows after 400 ms.
 - **About's update line.** An available update is bold amber, a failed check red. About says
   Torrenta is up to date only once a check has answered in this run; before that, or with the check
   off, it says it has not checked (a check that never answered used to read as up to date).

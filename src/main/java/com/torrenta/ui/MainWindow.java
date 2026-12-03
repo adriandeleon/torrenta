@@ -172,10 +172,10 @@ public final class MainWindow {
     /** Poll thread: the torrents pauseWhenExposed paused, to resume when protected. */
     private Set<String> exposureHeld = Set.of();
 
-    private final Tooltip portTip = new Tooltip();
+    private final Tooltip portTip = Tooltips.of();
     private final Label dhtStatus = new Label();
     private final Label freeStatus = new Label();
-    private final Tooltip freeTip = new Tooltip();
+    private final Tooltip freeTip = Tooltips.of();
     /** Poll thread only: running time on an unproven port, and the last free-space reading. */
     private final NetworkStatus.Clock portClock = new NetworkStatus.Clock();
 
@@ -579,12 +579,16 @@ public final class MainWindow {
         commands = baseCommands;
         installWelcome();
         // The toolbar first: the View menu's check item binds to its visibility.
-        ToolBar bar = buildToolbar();
+        HBox bar = buildToolbar();
         // An extended window has no system title bar, so the menu bar takes its place; asking the
         // stage rather than re-reading the setting means the two can never disagree once built.
         MenuBar menuBar = buildMenuBar();
-        root.setTop(new VBox(
-                stage.getStyle() == StageStyle.EXTENDED ? ExtendedWindow.header(menuBar, stage) : menuBar, bar));
+        // One chrome band (TBAR-06): the menu bar, the toolbar and, under them, the view strip share
+        // one ground with no hairline between them; app.css's .chrome-band.
+        VBox band = new VBox(
+                stage.getStyle() == StageStyle.EXTENDED ? ExtendedWindow.header(menuBar, stage) : menuBar, bar);
+        band.getStyleClass().add("chrome-band");
+        root.setTop(band);
         table.setContextMenu(ContextMenus.register(buildContextMenu()));
         ContextMenus.keyboardOpensTheSelectedRow(table);
         ContextMenus.installEverywhere();
@@ -600,6 +604,8 @@ public final class MainWindow {
         palette = new CommandPalette(
                 host, this::focusList, Chords.of("palette.show").getDisplayText());
         palette.setResolver(this::typedCommand);
+        // The palette's button looks on while the palette is up (TBAR-07), as Simple mode's does.
+        palette.showingProperty().addListener((o, was, now) -> paletteButton.pseudoClassStateChanged(ON, now));
         palette.rebind(Chords.of("palette.show").getDisplayText(), paletteKeys(), List.of());
         detail.setSpeedWindow(settings.statsWindowSeconds());
         detail.setOnSpeedWindowChanged(this::rememberStatsWindow);
@@ -5413,9 +5419,7 @@ public final class MainWindow {
      * the list; the choice is kept.
      */
     @Initializer // from the constructor
-    private ToolBar buildToolbar() {
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
+    private HBox buildToolbar() {
         // The palette's command, as every button here runs one (TBAR-08): the menu and the chord run it too.
         paletteButton = Icons.toolbarButton(
                 Icons.palette(),
@@ -5425,30 +5429,46 @@ public final class MainWindow {
         // either mode, so the way back is one click. Search and RSS have no buttons: the view strip
         // right under the toolbar already switches to them.
         simpleButton = toolButton("view.toggleSimple");
+        // The icon cluster overflows into the ToolBar's chevron as the window narrows; the tail,
+        // Simple mode's switch and Settings, is a bar of its own beside it, so the overflow can
+        // never take them (TBAR-15). Hidden and shown as one, under View → Toolbar.
         toolbar = new ToolBar(
                 toolButton("file.create"),
                 toolButton("file.open"),
                 toolButton("file.addMagnet"),
-                new Separator(),
+                new Separator(javafx.geometry.Orientation.VERTICAL),
                 toolButton("torrent.pauseResume"),
                 toolButton("torrent.forceResume"),
                 toolButton("torrent.recheck"),
                 toolButton("torrent.remove"),
-                new Separator(),
+                new Separator(javafx.geometry.Orientation.VERTICAL),
                 toolButton("filter.focus"),
                 toolButton("view.eventLog"),
-                paletteButton,
-                spacer,
-                simpleButton,
-                toolButton("app.settings"));
-        toolbar.getStyleClass().add("main-toolbar");
+                paletteButton);
+        toolbar.getStyleClass().addAll("main-toolbar", "toolbar-cluster");
+        HBox.setHgrow(toolbar, Priority.ALWAYS);
+        toolbar.setMinWidth(0);
+        toolbarTail = new ToolBar(simpleButton, toolButton("app.settings"));
+        toolbarTail.getStyleClass().addAll("main-toolbar", "toolbar-tail");
+        toolbarTail.setMinWidth(Region.USE_PREF_SIZE);
+        HBox band = new HBox(toolbar, toolbarTail);
+        band.getStyleClass().add("main-toolbar-band");
         toolbar.setVisible(settings.toolbar());
-        toolbar.managedProperty().bind(toolbar.visibleProperty());
+        band.visibleProperty().bind(toolbar.visibleProperty());
+        band.managedProperty().bind(toolbar.visibleProperty());
         toolbar.visibleProperty().addListener((o, was, now) -> {
             settings.setToolbar(now);
             settings.saveLater();
         });
-        return toolbar;
+        return band;
+    }
+
+    /** The toolbar's pinned tail, beside the icon cluster's bar (TBAR-15). */
+    private ToolBar toolbarTail;
+
+    /** The cluster's bar and the tail's: the test's (TBAR-15). */
+    List<ToolBar> toolbarsForTest() {
+        return List.of(toolbar, toolbarTail);
     }
 
     /** A toolbar button for a command: its label and chord as the name, its enabled state followed. */
@@ -5567,6 +5587,8 @@ public final class MainWindow {
             button.setVisible(shown);
             button.setManaged(shown);
         });
+        // Every change of a button's visibility ends in one pass over the bar's separators (TBAR-05).
+        MenuSeparators.tidyBar(toolbar.getItems());
         for (MenuItem item : fullOnlyItems) item.setVisible(SimpleMode.chrome(simple));
         for (Menu menu : menuBar.getMenus()) MenuSeparators.tidy(menu.getItems());
         for (ContextMenu menu : torrentMenus) MenuSeparators.tidy(menu.getItems());
@@ -6527,8 +6549,7 @@ public final class MainWindow {
             Label label = new Label(chip.label());
             label.getStyleClass().add("filter-chip");
             if (!chip.valid()) label.getStyleClass().add("invalid");
-            label.setTooltip(new javafx.scene.control.Tooltip(
-                    chip.valid() ? chip.term() : tr("omnibox.chip.notUnderstood", chip.term())));
+            label.setTooltip(Tooltips.of(chip.valid() ? chip.term() : tr("omnibox.chip.notUnderstood", chip.term())));
             int index = i;
             label.setOnMouseClicked(e -> setOmnibox(omnibox.removeChip(index)));
             chipRow.getChildren().add(label);
@@ -6970,7 +6991,7 @@ public final class MainWindow {
 
         NameCell() {
             link.getStyleClass().add("row-link");
-            Tooltip.install(link, new Tooltip(tr("row.directTooltip")));
+            Tooltip.install(link, Tooltips.of(tr("row.directTooltip")));
             name.setGraphicTextGap(6);
             glyph.getStyleClass().addAll("state-glyph", "row-glyph");
             name.getStyleClass().add("row-name");
@@ -7302,7 +7323,7 @@ public final class MainWindow {
         portStatus.setTooltip(portTip);
         portStatus.setOnMouseClicked(e -> openSettingsPage("CONNECTION"));
         dhtStatus.getStyleClass().add("network-status");
-        dhtStatus.setTooltip(new Tooltip(tr("status.dht.tip")));
+        dhtStatus.setTooltip(Tooltips.of(tr("status.dht.tip")));
         dhtStatus.setOnMouseClicked(e -> openSettingsPage("PROTOCOL"));
         freeStatus.getStyleClass().add("network-status");
         freeStatus.setTooltip(freeTip);

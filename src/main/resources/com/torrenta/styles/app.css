@@ -133,9 +133,18 @@
    platform puts them. One ground with the rule under it, so the menu bar's own bottom line (which
    would stop where the menus end) is not drawn. */
 .window-header {
-    -fx-background-color: -color-border-muted, -color-bg-subtle;
-    -fx-background-insets: 0, 0 0 1 0;
+    -fx-background-color: -color-bg-subtle;
     -fx-padding: 0 4 0 0;
+}
+
+/*
+ * TBAR-06: the menu bar, the toolbar and the view strip under them are one chrome band, one ground
+ * and no hairline between them; the strip's line under it is where the band meets the content.
+ */
+.chrome-band,
+.chrome-band > .menu-bar {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: transparent;
 }
 
 .window-header > .menu-bar {
@@ -275,13 +284,24 @@
 .main-toolbar {
     -fx-background-color: -color-bg-subtle;
     -fx-background-insets: 0;
-    -fx-border-color: transparent transparent -color-border-default transparent;
+    -fx-border-color: transparent;
     -fx-padding: 4 8 4 8;
     -fx-spacing: 2;
 }
 
-.main-toolbar .separator:vertical > .line {
-    -fx-border-color: transparent -color-border-default transparent transparent;
+/* TBAR-15: the pinned tail sits flush with the cluster's bar, its own padding only at the right. */
+.main-toolbar.toolbar-tail {
+    -fx-padding: 4 8 4 0;
+}
+
+/* TBAR-04: a toolbar's groups are parted by space; a separator keeps its padding, its line goes. */
+.tool-bar .separator > .line {
+    -fx-border-color: transparent;
+}
+
+/* TBAR-14: one delay for every tooltip, as Tooltips.DELAY gives those the code makes. */
+.tooltip {
+    -fx-show-delay: 400ms;
 }
 
 .toolbar-button {

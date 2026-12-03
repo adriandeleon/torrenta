@@ -546,8 +546,7 @@ final class SearchPane extends VBox {
             Label label = new Label(chip.label());
             label.getStyleClass().add("filter-chip");
             if (!chip.valid()) label.getStyleClass().add("invalid");
-            label.setTooltip(new javafx.scene.control.Tooltip(
-                    chip.valid() ? chip.term() : tr("omnibox.chip.notUnderstood", chip.term())));
+            label.setTooltip(Tooltips.of(chip.valid() ? chip.term() : tr("omnibox.chip.notUnderstood", chip.term())));
             label.setOnMouseClicked(e -> filter.setText(SearchFilter.without(filter.getText(), chip.term())));
             filterChips.getChildren().add(label);
         }

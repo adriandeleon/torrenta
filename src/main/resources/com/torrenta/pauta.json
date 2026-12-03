@@ -233,54 +233,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "TBAR-14",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-14",
-      "kind": "pending",
-      "reason": "Tooltips do not all show after the same delay.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-06",
-      "kind": "pending",
-      "reason": "The bars at the top of the window are not yet one band.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-04",
-      "kind": "pending",
-      "reason": "The toolbar separates its groups with rules rather than spacing.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-05",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-05",
-      "kind": "pending",
-      "reason": "Hiding a group of toolbar buttons can leave stray separators.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-07",
-      "kind": "pending",
-      "reason": "Some toolbar toggles do not look on while they are on.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-15",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-15",
-      "kind": "pending",
-      "reason": "The toolbar has no pinned tail that stays in reach.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "TABS-19",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/tabs-and-panels/#tabs-19",

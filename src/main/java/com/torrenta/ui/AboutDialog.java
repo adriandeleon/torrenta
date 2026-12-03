@@ -19,7 +19,6 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
-import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
@@ -181,7 +180,7 @@ public final class AboutDialog {
             Path folder = settingsFile.toAbsolutePath().getParent();
             openUrl.accept((folder != null ? folder : settingsFile).toUri().toString());
         });
-        settingsLink.setTooltip(new Tooltip(tr("dialog.about.settingsFile.tooltip")));
+        settingsLink.setTooltip(Tooltips.of(tr("dialog.about.settingsFile.tooltip")));
         links.getChildren().add(settingsLink);
 
         VBox updateBlock = new VBox(2);

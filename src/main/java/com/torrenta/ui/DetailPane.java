@@ -1471,7 +1471,7 @@ final class DetailPane extends VBox {
 
         private final Icons.Glyph foundGlyph = Icons.link().at(Icons.MENU_SIZE);
         private final javafx.scene.layout.HBox withFound = new javafx.scene.layout.HBox(3);
-        private final javafx.scene.control.Tooltip foundTip = new javafx.scene.control.Tooltip();
+        private final javafx.scene.control.Tooltip foundTip = Tooltips.of();
 
         NameCell() {
             setTextOverrun(javafx.scene.control.OverrunStyle.CENTER_ELLIPSIS);
