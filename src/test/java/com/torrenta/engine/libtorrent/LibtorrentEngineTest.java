@@ -469,7 +469,7 @@ class LibtorrentEngineTest {
                     }
                     nextConnect = System.currentTimeMillis() + 1000;
                 }
-                Thread.sleep(25);
+                com.torrenta.Await.look(25);
             }
             assertEquals(1, engine.torrents().size());
             assertEquals(Set.of(hybrid), engine.knownHandlesForTest(), "the old id is not kept");
@@ -1014,7 +1014,7 @@ class LibtorrentEngineTest {
             long until = System.currentTimeMillis() + 3000;
             while (System.currentTimeMillis() < until) {
                 assertEquals(0.0, control.torrents().get(0).progress(), "without the fetch it finds no one");
-                Thread.sleep(100);
+                com.torrenta.Await.look(100);
             }
         }
     }
@@ -1242,7 +1242,7 @@ class LibtorrentEngineTest {
             if (now > deadline)
                 throw new AssertionError(who + " never listened" + (reopened ? ", its sockets reopened at 10 s" : "")
                         + ": " + engine.connectivity());
-            Thread.sleep(25);
+            com.torrenta.Await.look(25);
         }
         if (reopened)
             System.err.println("awaitListening: " + who + " listened on " + engine.listenPortForTest()
@@ -1751,7 +1751,11 @@ class LibtorrentEngineTest {
             }
             await("hammering", () -> calls.get() > 20);
             engine.stop();
-            Thread.sleep(200);
+            // The hammers go on calling the stopped engine a while: each call refused, none crashing.
+            com.torrenta.Await.holds(
+                    "no call into the stopped engine fails but as refused",
+                    java.time.Duration.ofMillis(200),
+                    () -> unexpected.get() == null);
             on.set(false);
             for (Thread h : hammers) h.join(5_000);
             for (Thread h : hammers) assertFalse(h.isAlive(), h.getName() + " ended");
@@ -2218,7 +2222,7 @@ class LibtorrentEngineTest {
                 engine.connectPeerForTest(id, port);
                 nextConnect = now + 1000;
             }
-            Thread.sleep(25);
+            com.torrenta.Await.look(25);
         }
     }
 
@@ -2243,7 +2247,7 @@ class LibtorrentEngineTest {
                 lonelySince = now;
             }
             engine.connectFetchForTest(fetch, port);
-            Thread.sleep(1000);
+            com.torrenta.Await.look(1000);
         }
     }
 
@@ -2302,7 +2306,7 @@ class LibtorrentEngineTest {
                 }
                 engine.connectFetchForTest(probe, port);
             }
-            Thread.sleep(1000);
+            com.torrenta.Await.look(1000);
         }
         throw new AssertionError("timed out looking at the swarm; last seen " + last + "\n  peers:\n    "
                 + String.join("\n    ", engine.peerLogForTest()));
@@ -2319,7 +2323,7 @@ class LibtorrentEngineTest {
         while (System.currentTimeMillis() < deadline) {
             last = fetch.swarm(wanted).orElse(null);
             if (last != null && until.test(last)) return last;
-            Thread.sleep(250);
+            com.torrenta.Await.look(250);
         }
         throw new AssertionError("timed out looking at the swarm; last seen " + last);
     }
@@ -2346,7 +2350,7 @@ class LibtorrentEngineTest {
                 if (System.currentTimeMillis() > deadline)
                     throw new AssertionError("three failed dials: " + engine.peerLogForTest());
                 engine.connectPeerForTest(id, port);
-                Thread.sleep(1000);
+                com.torrenta.Await.look(1000);
             }
             try (LibtorrentEngine seed = new LibtorrentEngine(
                     () -> dir.resolve("seed"), new TorrentStore(dir.resolve("seedstore")), isolated(port))) {
@@ -3403,7 +3407,7 @@ class LibtorrentEngineTest {
             for (int i = 0; i < 40; i++) {
                 assertEquals(1, engine.torrents().size());
                 assertEquals(1, engine.detail(added.id()).files().size());
-                Thread.sleep(25);
+                com.torrenta.Await.look(25);
             }
         } finally {
             on.set(false);
@@ -3746,12 +3750,7 @@ class LibtorrentEngineTest {
         long deadline = System.currentTimeMillis() + 10_000;
         while (!condition.test()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("timed out waiting for: " + what);
-            try {
-                Thread.sleep(25);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new AssertionError("interrupted waiting for: " + what);
-            }
+            com.torrenta.Await.look(25);
         }
     }
 }

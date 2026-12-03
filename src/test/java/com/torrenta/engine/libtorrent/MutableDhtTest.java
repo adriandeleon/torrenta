@@ -55,7 +55,7 @@ class MutableDhtTest {
         long until = System.currentTimeMillis() + seconds * 1000;
         while (System.currentTimeMillis() < until) {
             if (condition.getAsBoolean()) return;
-            Thread.sleep(100);
+            com.torrenta.Await.look(100);
         }
         fail("timed out waiting: " + what);
     }
@@ -78,7 +78,7 @@ class MutableDhtTest {
         while (System.currentTimeMillis() < until) {
             Optional<Engine.MutableItem> found = engine.lookupMutable(source, Duration.ofSeconds(3));
             if (found.isPresent() && found.get().seq() >= minSeq) return found;
-            Thread.sleep(500);
+            com.torrenta.Await.look(500);
         }
         return Optional.empty();
     }

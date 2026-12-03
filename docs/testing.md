@@ -14,6 +14,19 @@
 - **Accessible names** (ACC-01): `AccessibleNamesTest` opens the main window's views and tabs, the side
   windows and the dialogs through capture actions and fails on any reachable control with no name, or
   any row that reads as nothing. A new window or dialog belongs in its list of states.
+- **No test sleeps** (QUAL-07, `NoSleepTest`): what a test owns it waits on with a latch; what it
+  cannot hook it waits for through `com.torrenta.Await`: `until` (a condition, bounded, failing with
+  what it waited for), `holds` (a condition looked at all through a window: the shape of "nothing
+  happens") and `look` (the pause between two looks of a loop that acts between them, such as
+  dialling a peer again). A stand-in that is slow on purpose waits on a latch nobody opens.
+- **Every command runs** (QUAL-11, `CommandSweepFxTest`): the whole registry, Settings rows
+  included, run in a real headless window from Transfers with a torrent chosen; a command that
+  reaches outside the test (a native file chooser, the file manager, a player, quitting) is left out
+  by id, and the list is held to the registry.
+- **Every setting survives a restart** (QUAL-13, `SettingsRoundTripFxTest`): every switch, choice and
+  number on every Settings page changed, the settings written, and a Settings window on
+  `Fx.loadedSettings` (the file as a start reads it; `quietSettings` writes its quiet values first)
+  shows each as it was left.
 - **The engine's own tests** (`LibtorrentEngineTest`) start real libtorrent sessions on loopback;
   `engine-soak.yml` runs them in eight shards to find or rule out a flake.
 - **A UI change is checked by driving it**, with the capture hook, not by reasoning about it.

@@ -42,7 +42,9 @@ class SearchServiceTest {
             calls.incrementAndGet();
             if (!delay.isZero()) {
                 try {
-                    Thread.sleep(delay);
+                    // A slow provider: a latch nobody opens, waited for the delay, as interruptible as a call.
+                    new java.util.concurrent.CountDownLatch(1)
+                            .await(delay.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new SearchException("interrupted", e);
@@ -302,7 +304,7 @@ class SearchServiceTest {
                 outcome[0] = quick(Duration.ofSeconds(30)).search("x", SearchCategory.ALL, List.of(fast, slow), notes));
         searcher.start();
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-        while (notes.lines.isEmpty() && System.nanoTime() < deadline) Thread.sleep(10);
+        while (notes.lines.isEmpty() && System.nanoTime() < deadline) com.torrenta.Await.look(10);
         searcher.interrupt();
         searcher.join(Duration.ofSeconds(5).toMillis());
         assertEquals(List.of("Fast=1", "Slow!interrupted"), notes.lines);

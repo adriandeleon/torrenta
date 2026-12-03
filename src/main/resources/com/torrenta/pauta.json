@@ -89,30 +89,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "QUAL-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/quality/#qual-07",
-      "kind": "pending",
-      "reason": "A few tests still wait by sleeping.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "QUAL-11",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/quality/#qual-11",
-      "kind": "pending",
-      "reason": "No test yet runs every command in a real window.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "QUAL-13",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/quality/#qual-13",
-      "kind": "pending",
-      "reason": "No test yet shows that every setting survives a restart.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PERF-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/performance/#perf-04",

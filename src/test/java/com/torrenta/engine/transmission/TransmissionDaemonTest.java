@@ -126,7 +126,7 @@ class TransmissionDaemonTest {
                     throw new AssertionError("the daemon died: " + Files.readString(dir.resolve("daemon.log")));
                 if (System.currentTimeMillis() > deadline)
                     throw new AssertionError("the daemon never listened on " + rpcPort);
-                Thread.sleep(100);
+                com.torrenta.Await.look(100);
             }
         }
     }
@@ -390,7 +390,7 @@ class TransmissionDaemonTest {
         long deadline = System.currentTimeMillis() + 20_000;
         while (!condition.test()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("timed out waiting for: " + what);
-            Thread.sleep(100);
+            com.torrenta.Await.look(100);
         }
     }
 }

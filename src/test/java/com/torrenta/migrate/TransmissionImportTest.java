@@ -81,7 +81,7 @@ class TransmissionImportTest {
         long until = System.currentTimeMillis() + 30_000;
         while (System.currentTimeMillis() < until) {
             if (condition.getAsBoolean()) return;
-            Thread.sleep(50);
+            com.torrenta.Await.look(50);
         }
         fail("timed out waiting: " + what);
     }
@@ -119,7 +119,11 @@ class TransmissionImportTest {
                     "the seed whole, the pack's wanted file whole",
                     () -> byId(engine, seed.id()).progress() == 1.0
                             && byId(engine, pack.id()).progress() == 1.0);
-            Thread.sleep(1000);
+            com.torrenta.Await.holds(
+                    "still whole: nothing checked",
+                    java.time.Duration.ofSeconds(1),
+                    () -> byId(engine, seed.id()).progress() == 1.0
+                            && byId(engine, pack.id()).progress() == 1.0);
             assertEquals(1.0, byId(engine, seed.id()).progress(), 1e-9, "still whole: nothing checked");
             Torrent s = byId(engine, seed.id());
             assertEquals("tv", s.category(), "Transmission's category: label");

@@ -45,9 +45,9 @@ final class SettingsFixture {
 
     EngineProfile inUse = EngineProfile.LOCAL;
 
-    private SettingsFixture(Path dir) {
+    private SettingsFixture(Path dir, Settings settings) {
         this.dir = dir;
-        this.settings = Fx.quietSettings(dir);
+        this.settings = settings;
         this.labels = new LabelStore(dir);
         labels.load();
         this.watch = new WatchFolderStore(dir);
@@ -66,7 +66,16 @@ final class SettingsFixture {
 
     /** Built, wired and shown; on the first page. */
     static SettingsFixture open(Path dir) {
-        SettingsFixture f = new SettingsFixture(dir);
+        return open(dir, Fx.quietSettings(dir));
+    }
+
+    /** As {@link #open(Path)}, on the settings already read from {@code dir}: a restart's ({@link Fx#loadedSettings}). */
+    static SettingsFixture reopen(Path dir) {
+        return open(dir, Fx.loadedSettings(dir));
+    }
+
+    private static SettingsFixture open(Path dir, Settings settings) {
+        SettingsFixture f = new SettingsFixture(dir, settings);
         Fx.run(f::wire);
         Fx.run(() -> f.window.show(f.owner));
         Fx.pulse();

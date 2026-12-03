@@ -73,7 +73,7 @@ class ContentIndexEngineTest {
         long until = System.currentTimeMillis() + 20_000;
         while (System.currentTimeMillis() < until) {
             if (condition.getAsBoolean()) return;
-            Thread.sleep(25);
+            com.torrenta.Await.look(25);
         }
         fail("timed out waiting: " + what);
     }

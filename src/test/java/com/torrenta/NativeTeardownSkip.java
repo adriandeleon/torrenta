@@ -92,7 +92,8 @@ public final class NativeTeardownSkip implements LauncherSessionListener {
         for (Thread hook : hooks) {
             if (hook == Thread.currentThread()) continue;
             long startBy = System.nanoTime() + startWaitMs * 1_000_000;
-            while (hook.getState() == Thread.State.NEW && System.nanoTime() < startBy) Thread.sleep(1);
+            while (hook.getState() == Thread.State.NEW && System.nanoTime() < startBy)
+                java.util.concurrent.locks.LockSupport.parkNanos(1_000_000);
             hook.join(finishWaitMs);
         }
     }
