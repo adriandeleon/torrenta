@@ -4,7 +4,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import javafx.scene.control.ComboBox;
 import javafx.stage.Stage;
 
 import com.torrenta.engine.FakeEngine;
@@ -349,19 +348,12 @@ class MainWindowDialogsTest {
         try (WindowFixture f = WindowFixture.open(dir, engine)) {
             f.action("select-first");
             f.action("set-category");
-            Stage choice = f.awaitWindow(tr("window.category.title"));
-            Fx.run(() -> {
-                @SuppressWarnings("unchecked")
-                ComboBox<String> box =
-                        (ComboBox<String>) choice.getScene().getRoot().lookup(".combo-box");
-                box.getSelectionModel().select(tr("window.category.new"));
-            });
-            f.pressDefault(tr("window.category.title"));
+            Pick.choose(f, tr("window.category.new"));
             f.pressDefault(tr("window.newCategory.title"), "Films");
             f.awaitCall("setCategory aaaa Films");
             // The choice again, now with Films in it, picking None clears it.
             f.action("set-category");
-            f.pressDefault(tr("window.category.title"));
+            Pick.chooseSelected(f);
             Fx.waitUntil(
                     "the category to be Films",
                     () -> engine.calls().stream()
