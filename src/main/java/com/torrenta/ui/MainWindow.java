@@ -416,8 +416,6 @@ public final class MainWindow {
     private final java.util.concurrent.atomic.AtomicInteger catchUps = new java.util.concurrent.atomic.AtomicInteger();
     private volatile long backOnScreenAt;
     private volatile long catchUpMillis = -1;
-    /** The global share limit as the poll thread applies it; refreshed with the engine settings. */
-    /** Per-torrent share limits as of the last poll, for the status sentences ("ratio 1.2 of 2"). */
 
     /**
      * Set on the FX thread, read by the poll thread and workers: volatile, and copied to a local
@@ -444,20 +442,19 @@ public final class MainWindow {
     private final ProfileStore profiles;
     /** The engine could not start: the empty state says why and offers Retry and another profile. */
     private final javafx.beans.property.BooleanProperty engineDown = new javafx.beans.property.SimpleBooleanProperty();
-    /** Bumped on the FX thread whenever a "pick files when ready" mark is set or cleared. */
     /** What this machine publishes, by the current version's id; FX thread. */
     private Map<String, com.torrenta.engine.Publication> publishedById = Map.of();
     /** Bumped when {@link #publishedById} changes, for the commands' bindings. */
     private final javafx.beans.property.IntegerProperty publicationMarks =
             new javafx.beans.property.SimpleIntegerProperty();
 
+    /** Bumped on the FX thread whenever a "pick files when ready" mark is set or cleared. */
     private final javafx.beans.property.IntegerProperty pickFilesMarks =
             new javafx.beans.property.SimpleIntegerProperty();
 
     private VBox engineProblem;
 
     private Label engineProblemText;
-    /** What the daemon's own blocklist fetch last said, for the IP filter page of a remote engine. */
     /** Opened when the engine is up: a rule's add from a feed fetched before then waits on it. */
     private final java.util.concurrent.CountDownLatch engineUp = new java.util.concurrent.CountDownLatch(1);
 
@@ -1214,15 +1211,15 @@ public final class MainWindow {
         sync.shutdown();
     }
 
-    /**
-     * The Settings window, built and wired the first time anything opens it (PERF-14): the first
-     * frame does not wait for its pages. FX thread.
-     */
     /** The Settings window, built if it was not: the test's. */
     SettingsWindow settingsWindowForTest() {
         return settingsWindow();
     }
 
+    /**
+     * The Settings window, built and wired the first time anything opens it (PERF-14): the first
+     * frame does not wait for its pages. FX thread.
+     */
     private SettingsWindow settingsWindow() {
         SettingsWindow built = settingsWindowBuilt;
         if (built != null) return built;
@@ -1366,12 +1363,12 @@ public final class MainWindow {
         return trayStatus.line();
     }
 
-    /** The status bar's network entries as shown; read by the development capture. */
     /** The status bar's alternative-speed toggle and View's check item, for the capture hook. */
     public String altSpeedText() {
         return "\"" + altSpeedToggle.getText() + "\" checked=" + (altSpeedItem != null && altSpeedItem.isSelected());
     }
 
+    /** The status bar's network entries as shown; read by the development capture. */
     public String networkStatusText() {
         String dot = portDot.getStyleClass().stream()
                 .filter(c -> c.startsWith("port-") && !c.equals("port-dot"))
@@ -1477,26 +1474,26 @@ public final class MainWindow {
         return last;
     }
 
-    /**
-     * The open menu's items for the capture hook, top to bottom: the text, {@code [icon]} when
-     * one is set, {@code ---} for a separator, {@code >} before a submenu.
-     */
     /** The Settings window's rows, every page's, while it shows: the test's. */
     String settingsRowsForTest() {
         return settingsShowing() ? String.valueOf(settingsWindow().visibleRowsForCapture()) : "";
     }
 
-    /** The Settings window's query and page while it shows, else empty: the test's. */
     /** The Settings window's rows as "PAGE title", once it is built: the test's (SET-06). */
     List<String> settingsRowTitlesForTest() {
         SettingsWindow sw = settingsWindowBuilt;
         return sw == null ? List.of() : sw.rowTitlesForTest();
     }
 
+    /** The Settings window's query and page while it shows, else empty: the test's. */
     String settingsStateForTest() {
         return settingsShowing() ? settingsWindow().searchStateForCapture() : "";
     }
 
+    /**
+     * The open menu's items for the capture hook, top to bottom: the text, {@code [icon]} when
+     * one is set, {@code ---} for a separator, {@code >} before a submenu.
+     */
     public List<String> menuLines() {
         if (!(shownPopup() instanceof ContextMenu menu)) return List.of();
         List<String> lines = new ArrayList<>();
@@ -2848,11 +2845,6 @@ public final class MainWindow {
         });
     }
 
-    /**
-     * FX thread. File → Import from another client…: the dialog on the qBittorrent folders found on
-     * this machine (or the capture hook's), each read and planned on a worker, then the chosen
-     * torrents brought over on another; the session logs the summary and each failure.
-     */
     /** File → Export Configuration…: the config folder as a zip named for the time (SET-12). */
     private void exportConfiguration() {
         javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
@@ -2903,6 +2895,11 @@ public final class MainWindow {
         });
     }
 
+    /**
+     * FX thread. File → Import from another client…: the dialog on the qBittorrent folders found on
+     * this machine (or the capture hook's), each read and planned on a worker, then the chosen
+     * torrents brought over on another; the session logs the summary and each failure.
+     */
     private void importFromClient() {
         if (engine == null || (importDialog != null && importDialog.isShowing())) return;
         Path home = Path.of(System.getProperty("user.home"));
@@ -5639,7 +5636,6 @@ public final class MainWindow {
         return List.of(toolbar, toolbarTail);
     }
 
-    /** A toolbar button for a command: its label and chord as the name, its enabled state followed. */
     /**
      * A toolbar button for command {@code id}, its glyph the one {@link Icons#forCommand} gives the
      * command in the menus too (ICON-20): one lookup, so the two cannot drift apart.
@@ -5664,10 +5660,6 @@ public final class MainWindow {
         return commands.stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
     }
 
-    /**
-     * A menu item for a command, with the command's glyph beside it (see {@link Icons#forCommand}),
-     * remembered so a missing capability can hide every copy of it.
-     */
     /** An on/off row of the menu bar for a toggle command; the caller keeps its check. */
     private MenuRow checkItem(String id) {
         return barRow(id, MenuRow.toggle(menuIcon(Icons.forCommand(id)), systemMenu));
@@ -5782,11 +5774,6 @@ public final class MainWindow {
         for (ContextMenu menu : torrentMenus) MenuSeparators.tidy(menu.getItems());
     }
 
-    /**
-     * FX thread. Simple mode as the saved switch and {@code --simple} say: the commands, the
-     * sidebar and its filter, the view strip, the status bar's port and DHT, the detail pane's
-     * tabs. It hides and never saves, so turning it off puts each back as the settings have it.
-     */
     /** The mode the menus and the window were last laid out for; null before the first pass (MENU-04). */
     private @Nullable Boolean simpleApplied;
 
@@ -5798,9 +5785,11 @@ public final class MainWindow {
     }
 
     /**
-     * Lays the menus, the toolbar and the window out for Simple mode or not (MENU-04, Pauta 6.2.0):
-     * only when the mode differs from the one last applied, so an Appearance change that leaves it
-     * alone does not rebuild the menus.
+     * FX thread. Simple mode as the saved switch and {@code --simple} say: the commands, the
+     * sidebar and its filter, the view strip, the status bar's port and DHT, the detail pane's
+     * tabs. It hides and never saves, so turning it off puts each back as the settings have it.
+     * Laid out only when the mode differs from the one last applied (MENU-04, Pauta 6.2.0), so an
+     * Appearance change that leaves it alone does not rebuild the menus.
      */
     private void applySimple() {
         boolean simple = SimpleMode.active(settings.simple(), simpleForSession);
@@ -6364,11 +6353,6 @@ public final class MainWindow {
     // ---- the RSS tab ----------------------------------------------------------------------------
 
     /**
-     * The fetch thread. A rule's add: the article's magnet, or its {@code .torrent} fetched, added
-     * with the rule's save path, category and paused choice and the rest of the defaults; the
-     * engine's refusal is the reason thrown.
-     */
-    /**
      * FX thread. The article's torrent added at once with the defaults, no dialog, and the article
      * marked downloaded: the context menu's Download.
      */
@@ -6570,7 +6554,6 @@ public final class MainWindow {
         void apply(Engine engine, String id) throws EngineException;
     }
 
-    /** {@code key} names the status sentence for success; the torrent's name is its one placeholder. */
     /** An action on one torrent by id that hands back how to take it back; null when there is nothing to. */
     private interface UndoableIdAction {
         UndoStack.@Nullable Undo apply(Engine engine, String id) throws EngineException;
@@ -6607,6 +6590,7 @@ public final class MainWindow {
                 .orElse(null);
     }
 
+    /** {@code key} names the status sentence for success; the torrent's name is its one placeholder. */
     private void onTorrent(String key, String id, IdAction action) {
         if (engine == null) return;
         Engine e = engine;

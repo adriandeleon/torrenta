@@ -57,30 +57,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "DOCS-13",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-13",
-      "kind": "pending",
-      "reason": "Only the first few design decisions have a decision record so far.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DOCS-15",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-15",
-      "kind": "pending",
-      "reason": "Some source comments are stacked where one documents nothing.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DOCS-18",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-18",
-      "kind": "pending",
-      "reason": "The README's screenshot has no dark version.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "QUAL-03",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/quality/#qual-03",
@@ -134,22 +110,6 @@
       "url": "https://pauta-project.dev/6.2.0/diagnostics/#diag-07",
       "kind": "pending",
       "reason": "There is no page that checks the environment.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "CLI-03",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/command-line/#cli-03",
-      "kind": "pending",
-      "reason": "A second instance cannot be started on purpose.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "CLI-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/command-line/#cli-10",
-      "kind": "pending",
-      "reason": "External tools are not looked up through the login shell's path.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

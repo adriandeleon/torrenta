@@ -19,6 +19,13 @@
 - **An FX-thread stall** is found with `-Dtorrenta.fxSampler=<ms>` (or `TORRENTA_FX_SAMPLER=<ms>`,
   for a packaged launcher): the FX thread's stack goes to the Debug Log once per stall longer than
   that (PERF-20).
+- **The README's screenshots** (DOCS-18): `scripts/screenshots.sh` runs `ScreenshotsFxTest`, which
+  renders the real window on a `FakeEngine` of well-known free torrents at 2x in Editora Light and
+  Dark into `docs/images/screenshot-{light,dark}.png`. It runs only when asked
+  (`-Dtorrenta.shots=<folder>`); retake them after a change the window shows.
+- **Javadoc sits on its member** (DOCS-15, `StackedJavadocTest`): no doc comment above another.
+- **Every process Torrenta starts goes through `os.ShellPath.prepare`** (CLI-10, `ShellPathTest`):
+  the login shell's `PATH` off Windows, and a bare command resolved through it.
 - **No test sleeps** (QUAL-07, `NoSleepTest`): what a test owns it waits on with a latch; what it
   cannot hook it waits for through `com.torrenta.Await`: `until` (a condition, bounded, failing with
   what it waited for), `holds` (a condition looked at all through a window: the shape of "nothing

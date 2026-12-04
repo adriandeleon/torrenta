@@ -90,7 +90,6 @@ public final class StatsText {
         return n < 0 ? NONE : String.valueOf(n);
     }
 
-    /** The legend under a graph: the rate now and the window's peak. */
     /**
      * A rate as a screen reader says it (ACC-03): "Download: 1.2 MB/s now, at most 3.4 MB/s", where
      * the graph draws it.
@@ -103,6 +102,7 @@ public final class StatsText {
                 Bytes.rate(Math.max(0, peak)));
     }
 
+    /** The legend under a graph: the rate now and the window's peak. */
     public static String legend(String arrow, long now, long peak) {
         return tr("stats.legend", arrow, Bytes.rate(now), Bytes.rate(peak));
     }

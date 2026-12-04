@@ -109,13 +109,13 @@ public final class Player {
             vlc = vlcInstallDir(run(List.of("reg", "query", "HKLM\\SOFTWARE\\VideoLAN\\VLC", "/v", "InstallDir")));
         return find(
                 chosen,
-                candidates(os, System.getenv(), Path.of(System.getProperty("user.home", ".")), vlc),
+                candidates(os, environment(), Path.of(System.getProperty("user.home", ".")), vlc),
                 p -> Files.isRegularFile(p) && Files.isExecutable(p));
     }
 
     /** Runs {@code player} on {@code url}: the URL its one argument, no shell, nothing to read or write. */
     public static void launch(Path player, String url) throws IOException {
-        new ProcessBuilder(player.toString(), url)
+        com.torrenta.os.ShellPath.prepare(new ProcessBuilder(player.toString(), url))
                 .redirectInput(ProcessBuilder.Redirect.from(nullDevice()))
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
@@ -139,7 +139,9 @@ public final class Player {
 
     private static String run(List<String> argv) {
         try {
-            Process p = new ProcessBuilder(argv).redirectErrorStream(true).start();
+            Process p = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(argv))
+                    .redirectErrorStream(true)
+                    .start();
             p.getOutputStream().close();
             if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
                 p.destroyForcibly();
@@ -152,5 +154,13 @@ public final class Player {
             Thread.currentThread().interrupt();
             return "";
         }
+    }
+
+    /** The environment a player is looked for in: the login shell's {@code PATH} off Windows (CLI-10). */
+    private static Map<String, String> environment() {
+        if (com.torrenta.Os.isWindows()) return System.getenv();
+        Map<String, String> env = new java.util.HashMap<>(System.getenv());
+        env.put("PATH", com.torrenta.os.ShellPath.path());
+        return env;
     }
 }

@@ -1638,7 +1638,6 @@ final class SettingsWindow {
         return items;
     }
 
-    /** Group headers are labels, not choices — they must not be selectable or clickable. */
     /**
      * Wide enough for the longest page title in the interface language (German's "Warteschlange und
      * Verteilungslimits" is twice the English), never narrower than the 190 the English layout had,
@@ -1654,6 +1653,7 @@ final class SettingsWindow {
         return Math.max(190, Math.ceil(widest) + 30 + Icons.MENU_SIZE + 8 + 14);
     }
 
+    /** Group headers are labels, not choices — they must not be selectable or clickable. */
     private final class SidebarCell extends ListCell<Object> {
         @Override
         protected void updateItem(Object item, boolean empty) {
@@ -1872,7 +1872,6 @@ final class SettingsWindow {
         return query != null && !query.isEmpty();
     }
 
-    /** The search box's text and the page shown, for a capture. */
     /** Turns the Sync page's switch on or off, as a click does; for a capture. */
     void syncSwitchForCapture(boolean on) {
         selectPageForCapture("SYNC");
@@ -1903,6 +1902,7 @@ final class SettingsWindow {
                 + syncStatus.getText().replace('\n', ' ') + "\"";
     }
 
+    /** The search box's text and the page shown, for a capture. */
     String searchStateForCapture() {
         Object page = sidebar.getSelectionModel().getSelectedItem();
         return "query=\"" + search.getText() + "\" page=" + (page instanceof Category c ? c.name() : "none");
@@ -5057,7 +5057,6 @@ final class SettingsWindow {
         onEngineSettingsChanged.run();
     }
 
-    /** Puts the stored values into the controls, with the listeners held off. */
     /** How many times the controls were reloaded: the test's. */
     private int reloads;
 
@@ -5065,6 +5064,7 @@ final class SettingsWindow {
         return reloads;
     }
 
+    /** Puts the stored values into the controls, with the listeners held off. */
     private void reload() {
         reloads++;
         readAutostart();

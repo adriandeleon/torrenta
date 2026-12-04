@@ -1024,7 +1024,6 @@ public final class LibtorrentEngine implements Engine {
         return complete;
     }
 
-    /** A file's v2 Merkle root, hex; empty for a v1-only torrent's file or an empty one. */
     /** The file's {@link ContentKeys#v1 v1 key}, or empty when its pieces are not its own. */
     private static String v1Key(TorrentInfo info, FileStorage files, int index) {
         long offset = files.fileOffset(index);
@@ -1040,6 +1039,7 @@ public final class LibtorrentEngine implements Engine {
         return ContentKeys.v1(pieceLength, size, hashes);
     }
 
+    /** A file's v2 Merkle root, hex; empty for a v1-only torrent's file or an empty one. */
     private static String root(FileStorage files, int index) {
         org.libtorrent4j.swig.sha256_hash root = files.swig().root(index);
         return root.is_all_zeros() ? "" : root.to_hex();
@@ -1168,12 +1168,6 @@ public final class LibtorrentEngine implements Engine {
     }
 
     /**
-     * Retries a failed peer connection after a second instead of libtorrent's minute, for the
-     * loopback tests: {@code connect_peer} only adds the address to the peer list, and an address
-     * whose last attempt failed is not dialled again for {@code min_reconnect_time}, so one early
-     * refusal would otherwise outlast any test deadline.
-     */
-    /**
      * The session's peer connections as they start and end, for a loopback test that fails to
      * say why it never got a peer: off (null) unless a test asks, and only the last few kept.
      */
@@ -1199,6 +1193,12 @@ public final class LibtorrentEngine implements Engine {
         return log == null ? List.of() : List.copyOf(log);
     }
 
+    /**
+     * Retries a failed peer connection after a second instead of libtorrent's minute, for the
+     * loopback tests: {@code connect_peer} only adds the address to the peer list, and an address
+     * whose last attempt failed is not dialled again for {@code min_reconnect_time}, so one early
+     * refusal would otherwise outlast any test deadline.
+     */
     void reconnectQuicklyForTest() throws EngineException {
         SettingsPack pack = new SettingsPack();
         pack.setInteger(settings_pack.int_types.min_reconnect_time.swigValue(), 1);
@@ -3017,11 +3017,6 @@ public final class LibtorrentEngine implements Engine {
         return new Rates(s.downloadRate(), s.uploadRate());
     }
 
-    /**
-     * Built from the last stats alert, so it never reaches the session and is cheap from any
-     * thread: libtorrent4j asks the session for its counters once a second and the listener keeps
-     * the values. A counter the library has no metric for is {@link SessionStats#UNKNOWN}.
-     */
     /** Read off the alert thread's copy: never the session, so no lock. */
     @Override
     public Connectivity connectivity() {
@@ -3034,6 +3029,11 @@ public final class LibtorrentEngine implements Engine {
         return contentIndex;
     }
 
+    /**
+     * Built from the last stats alert, so it never reaches the session and is cheap from any
+     * thread: libtorrent4j asks the session for its counters once a second and the listener keeps
+     * the values. A counter the library has no metric for is {@link SessionStats#UNKNOWN}.
+     */
     @Override
     public SessionStats stats() {
         int[] idx = counterIndex;
@@ -3774,11 +3774,6 @@ public final class LibtorrentEngine implements Engine {
     }
 
     /**
-     * Initialised on first use, never when this class loads: {@code TorrentHandle}'s constants are
-     * SWIG objects, and touching one before {@link NativeLibrary#ensureAvailable()} has run makes
-     * the JNI class fail to initialise — and then every later use of it, for the life of the JVM.
-     */
-    /**
      * The {@code session_stats} metrics the engine reads, by libtorrent's names. Strings only, so
      * the enum is safe to load before the native is; the indices come from {@link #resolve} at
      * start. A name the library does not know resolves to -1 and shows as a dash.
@@ -3820,6 +3815,11 @@ public final class LibtorrentEngine implements Engine {
         }
     }
 
+    /**
+     * Initialised on first use, never when this class loads: {@code TorrentHandle}'s constants are
+     * SWIG objects, and touching one before {@link NativeLibrary#ensureAvailable()} has run makes
+     * the JNI class fail to initialise — and then every later use of it, for the life of the JVM.
+     */
     private static final class StatusQuery {
         /** The default status query leaves the strings out (they cost a copy per call); ask. */
         static final status_flags_t FLAGS = TorrentHandle.QUERY_NAME.or_(TorrentHandle.QUERY_SAVE_PATH);
@@ -4267,11 +4267,6 @@ public final class LibtorrentEngine implements Engine {
         }
 
         /**
-         * The add params written straight away. For a magnet that is the link's content — hashes,
-         * name, trackers, save path — which is exactly what brings it back after a crash; the real
-         * resume data replaces it when the metadata arrives.
-         */
-        /**
          * A fetch is the dialog's, not the person's, and stays past its metadata to look at the
          * swarm: its check, its trackers and its errors must not reach the list's state or the log
          * (the check's handler would apply suffixes and owed moves by its id). Only its metadata,
@@ -4298,6 +4293,11 @@ public final class LibtorrentEngine implements Engine {
             counters = values;
         }
 
+        /**
+         * The add params written straight away. For a magnet that is the link's content — hashes,
+         * name, trackers, save path — which is exactly what brings it back after a crash; the real
+         * resume data replaces it when the metadata arrives.
+         */
         private void onAdded(AddTorrentAlert alert) {
             if (fetchAddAlerts.remove(alert.params().getInfoHashes().getBest().toHex())) return;
             if (alert.error().isError()) {

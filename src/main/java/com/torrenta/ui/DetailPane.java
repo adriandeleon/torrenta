@@ -1431,11 +1431,6 @@ final class DetailPane extends VBox {
     }
 
     /**
-     * For the capture hook: selects the {@code n}th visible row of the Files tab and opens its
-     * menu. The hook's actions run before the first detail poll, so with no rows yet it waits for
-     * the tree to be rooted and acts then.
-     */
-    /**
      * Capture only: Stream in Player on visible row {@code n}, once the rows are in; then back to
      * the tab that showed before, so a capture can look at the Overview's strip meanwhile.
      */
@@ -1464,6 +1459,11 @@ final class DetailPane extends VBox {
         selectTab(back);
     }
 
+    /**
+     * For the capture hook: selects the {@code n}th visible row of the Files tab and opens its
+     * menu. The hook's actions run before the first detail poll, so with no rows yet it waits for
+     * the tree to be rooted and acts then.
+     */
     void showFilesMenuForCapture(int n) {
         selectTab("files");
         if (files.getRoot() == null) {

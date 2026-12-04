@@ -75,7 +75,6 @@ final class RuleDialog {
     private final TextField episodeFilter = new TextField();
     private final CheckBox smartFilter = new CheckBox(tr("dialog.rule.smartFilter"));
     private final Spinner<Integer> ignoreDays = new Spinner<>();
-    /** Each feed's tick, by its id, in the feeds' order; the list draws only the visible rows (PERF-08). */
     /** Every feed ticked ({@code on}) or none: the feed list's menu and the window's commands (KBD-01). */
     void tickAllFeeds(boolean on) {
         feedTicks.values().forEach(t -> t.set(on));
@@ -90,6 +89,7 @@ final class RuleDialog {
         javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
     }
 
+    /** Each feed's tick, by its id, in the feeds' order; the list draws only the visible rows (PERF-08). */
     private final java.util.Map<String, javafx.beans.property.BooleanProperty> feedTicks =
             new java.util.LinkedHashMap<>();
 

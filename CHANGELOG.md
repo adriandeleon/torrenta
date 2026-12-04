@@ -8,6 +8,8 @@ anything user-visible.
 
 ### Added
 
+- **`--new-instance`** starts a second Torrenta rather than handing the command line to the one
+  running; give it its own `--config-dir`.
 - **Accessibility.** F6 and Shift+F6 move the keyboard between the sidebar, the list and the
   details (View → Focus Next Region). A High Contrast theme, white on black at 7:1, which Windows'
   high-contrast mode switches to while it is on. A screen reader now presses the status bar's
@@ -109,6 +111,13 @@ anything user-visible.
   Check a download with `gpg --verify <file>.asc <file>`.
 
 ### Changed
+
+- **Tools are found where your shell finds them.** git, gh, curl, a media player and the other
+  programs Torrenta starts now run with your login shell's `PATH` on macOS and Linux, so ones
+  installed with Homebrew or in `~/.local/bin` are found when Torrenta is started from the dock or
+  a desktop menu.
+- **The README's screenshot** follows your colour scheme, light or dark, and is retaken from the
+  real window by `scripts/screenshots.sh`.
 
 - **What Undo can take back no longer asks.** Remove (the files kept) takes the torrent out at
   once and offers Undo, as do typed commands over many torrents (`>pause` on 50 torrents is one

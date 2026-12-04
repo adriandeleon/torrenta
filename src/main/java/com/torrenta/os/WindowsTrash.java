@@ -42,7 +42,7 @@ final class WindowsTrash implements Trash {
         if (!Files.exists(item)) return;
         Process p;
         try {
-            p = new ProcessBuilder(argv(Script.PATH, item))
+            p = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(argv(Script.PATH, item)))
                     .redirectErrorStream(true)
                     .redirectInput(ProcessBuilder.Redirect.from(new java.io.File("NUL")))
                     .start();

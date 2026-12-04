@@ -206,7 +206,6 @@ public final class SyncEngine {
     }
 
     /** One fetch-merge-push round; null when the push lost a race and the round must be repeated. */
-    /** Null when another machine pushed first: the caller goes round again. */
     private @Nullable SyncReport cycle(boolean previewOnly) throws IOException, GitFailure {
         Proc.Result fetch = git.network("fetch", "--prune", "--quiet", "origin");
         if (!fetch.ok()) return SyncReport.failure(SyncReport.Status.FETCH_FAILED, fetch.transcript());

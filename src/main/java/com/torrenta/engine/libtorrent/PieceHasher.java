@@ -36,8 +36,8 @@ final class PieceHasher {
     /**
      * One file of the layout, in torrent order. A pad file has no path and reads as zeros; it
      * takes part in the v1 pieces and is skipped by v2, as libtorrent's canonical layout has it.
+     * {@code path} is null for a padding file, which is zeros and on no disk.
      */
-    /** {@code path} is null for a padding file, which is zeros and on no disk. */
     record Entry(@Nullable Path path, long size, boolean pad) {}
 
     /** Where the hashes go. All calls on the hashing thread, in order. */
