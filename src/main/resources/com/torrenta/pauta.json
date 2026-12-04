@@ -153,38 +153,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "INTL-09",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/i18n/#intl-09",
-      "kind": "pending",
-      "reason": "A few translations do not yet write apostrophes as the catalogue format needs.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "INTL-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/i18n/#intl-10",
-      "kind": "pending",
-      "reason": "Port numbers in messages may be shown with digit grouping.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "INTL-12",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/i18n/#intl-12",
-      "kind": "pending",
-      "reason": "Some messages with a count do not yet word it for the count.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "INTL-13",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/i18n/#intl-13",
-      "kind": "pending",
-      "reason": "A few chord names are translated.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PAL-08",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-08",

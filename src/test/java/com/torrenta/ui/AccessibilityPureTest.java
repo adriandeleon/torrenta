@@ -42,7 +42,7 @@ class AccessibilityPureTest {
         int[] availability = {1, 1, 0, 2, 0};
         boolean[] skipped = {false, false, false, false, true};
         assertEquals(
-                "2 of 5 pieces here; 1 missing pieces that no connected peer has",
+                "2 of 5 pieces here; 1 missing piece that no connected peer has",
                 PieceStrip.spoken(have, availability, skipped));
         assertEquals(
                 "0 of 3 pieces here; 0 missing pieces that no connected peer has",

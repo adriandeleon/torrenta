@@ -51,6 +51,7 @@ import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
@@ -5006,6 +5007,14 @@ public final class MainWindow {
     private static final java.util.Set<String> SELECTION_KINDS =
             java.util.Set.of("unavailable.torrents", "unavailable.filesToChoose", "unavailable.published");
 
+    /**
+     * A key the list handles itself, named as every chord is (INTL-13): the toolkit's own text for
+     * it, never a translation, so it reads as the keyboard and the other chords do.
+     */
+    private static String keyName(KeyCode code, KeyCombination.Modifier... modifiers) {
+        return new KeyCodeCombination(code, modifiers).getDisplayText();
+    }
+
     private List<Command> buildCommands() {
         BooleanBinding selection =
                 because(Bindings.isNotEmpty(table.getSelectionModel().getSelectedItems()), "unavailable.selection");
@@ -5057,7 +5066,7 @@ public final class MainWindow {
                         Chords.of("file.addFromClipboard").getDisplayText(),
                         always,
                         this::addFromClipboard),
-                new Command("torrent.pauseResume", null, tr("key.space"), selection, this::togglePause),
+                new Command("torrent.pauseResume", null, keyName(KeyCode.SPACE), selection, this::togglePause),
                 new Command(
                         "torrent.forceResume",
                         Chords.of("torrent.forceResume"),
@@ -5144,8 +5153,13 @@ public final class MainWindow {
                         Chords.of("torrent.openFolder"),
                         gate("torrent.openFolder", selection),
                         this::openFolder),
-                new Command("torrent.remove", null, tr("key.delete"), selection, () -> remove(false)),
-                new Command("torrent.removeWithData", null, tr("key.shiftDelete"), selection, () -> remove(true)),
+                new Command("torrent.remove", null, keyName(KeyCode.DELETE), selection, () -> remove(false)),
+                new Command(
+                        "torrent.removeWithData",
+                        null,
+                        keyName(KeyCode.DELETE, KeyCombination.SHIFT_DOWN),
+                        selection,
+                        () -> remove(true)),
                 new Command(
                         "speed.toggleAlternative",
                         Chords.of("speed.toggleAlternative"),

@@ -4205,7 +4205,7 @@ public final class LibtorrentEngine implements Engine {
                                 EngineEvent.Level.INFO,
                                 tr(
                                         "engine.event.portMapped",
-                                        String.valueOf(a.externalPort()),
+                                        a.externalPort(),
                                         String.valueOf(a.mapTransport()),
                                         String.valueOf(a.mapProtocol()))));
                     }

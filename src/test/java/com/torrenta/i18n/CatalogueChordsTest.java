@@ -25,7 +25,7 @@ class CatalogueChordsTest {
 
     /** Fixed keys of a control, which no keymap moves. */
     private static final Set<String> FIXED =
-            Set.of("key.shiftDelete", "settings.adding.startPaused.desc", "command.settings.adding.startPaused.desc");
+            Set.of("settings.adding.startPaused.desc", "command.settings.adding.startPaused.desc");
 
     @Test
     void noCatalogueTextWritesAChord() throws IOException {

@@ -1128,7 +1128,7 @@ final class SettingsWindow {
         remoteWarning.setManaged(exposed);
         boolean offer = status.freePort() > 0;
         remoteUseFree.setUserData(offer ? status.freePort() : null);
-        remoteUseFree.setText(offer ? tr("settings.remote.useFree", String.valueOf(status.freePort())) : "");
+        remoteUseFree.setText(offer ? tr("settings.remote.useFree", status.freePort()) : "");
         remoteUseFree.setVisible(offer);
         remoteUseFree.setManaged(offer);
     }
