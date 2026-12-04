@@ -463,11 +463,11 @@ class MainWindowEdgesTest {
             f.awaitWindow(tr("dialog.tags.title", "Film"));
             assertTrue(Fx.call(() -> f.window.captureScene() != f.stage.getScene()));
             f.cancelDialogs();
+            // The category picker is a card in the window's own scene (QOPEN-01), not a window.
             f.action("set-category");
-            f.awaitWindow(tr("window.category.title"));
-            f.action("select-first");
-            assertTrue(Fx.call(() -> f.window.captureScene() != f.stage.getScene()));
-            f.cancelDialogs();
+            Picker<?> picker = Pick.await(f);
+            Pick.press(picker, javafx.scene.input.KeyCode.ESCAPE);
+            assertTrue(Fx.call(() -> f.window.pickerForTest() == null), "Esc closed it");
             f.action("import-from:" + dir);
             f.awaitWindow(tr("dialog.import.title"));
             assertTrue(Fx.call(() -> f.window.captureScene() != f.stage.getScene()));

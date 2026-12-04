@@ -2737,17 +2737,29 @@ public final class MainWindow {
                 .filter(c -> c.profile().id().equals(profile.id()))
                 .findFirst()
                 .orElse(choices.get(0));
-        javafx.scene.control.ChoiceDialog<Choice> dialog = new javafx.scene.control.ChoiceDialog<>(current, choices);
-        dialog.initOwner(stage);
-        DialogPanes.styled(dialog.getDialogPane());
-        dialog.setTitle(tr("dialog.switchProfile.title"));
-        dialog.setHeaderText(tr("dialog.switchProfile.header"));
-        dialog.setContentText(tr("dialog.switchProfile.content"));
-        StockButtons.translate(dialog);
-        promptDialog = dialog;
-        Optional<Choice> picked = dialog.showAndWait();
-        promptDialog = null;
-        picked.ifPresent(c -> switchProfile(c.profile()));
+        pick(tr("dialog.switchProfile.header"), choices, Choice::toString, current, c -> switchProfile(c.profile()));
+    }
+
+    /**
+     * The one picker (QOPEN-01): a card over the window to choose one of {@code items} by typing,
+     * titled {@code what}; {@code chosen} runs once it has closed. The palette, if up, gives way.
+     */
+    private <T> void pick(
+            String what, List<T> items, Function<T, String> label, @Nullable T current, Consumer<T> chosen) {
+        if (palette.isShowing()) palette.hide();
+        Picker<T> picker = new Picker<>(host, this::focusList);
+        picker.setKeys(paletteKeys());
+        openPicker = picker;
+        picker.show(what, items, label, current, chosen);
+    }
+
+    /** The picker last opened: the test's. */
+    private @Nullable Picker<?> openPicker;
+
+    @Nullable
+    Picker<?> pickerForTest() {
+        Picker<?> p = openPicker;
+        return p != null && p.isShowing() ? p : null;
     }
 
     /** The window title: the app's name, and the profile's when the engine is a remote daemon. */
@@ -4382,20 +4394,10 @@ public final class MainWindow {
         for (Category c : labels.categories()) choices.add(c.name());
         choices.add(newChoice);
         String current = selectedTorrents().get(0).category();
-        javafx.scene.control.ChoiceDialog<String> prompt =
-                new javafx.scene.control.ChoiceDialog<>(current.isEmpty() ? noneChoice : current, choices);
-        prompt.initOwner(stage);
-        DialogPanes.styled(prompt.getDialogPane());
-        prompt.setTitle(tr("window.category.title"));
-        prompt.setHeaderText(tr("window.category.header"));
-        prompt.setContentText(tr("window.category.label"));
-        StockButtons.translate(prompt);
-        promptDialog = prompt;
-        Optional<String> answer = prompt.showAndWait();
-        promptDialog = null;
-        if (answer.isEmpty()) return;
-        if (answer.get().equals(newChoice)) newCategory();
-        else setCategory(answer.get().equals(noneChoice) ? "" : answer.get());
+        pick(tr("window.category.header"), choices, s -> s, current.isEmpty() ? noneChoice : current, answer -> {
+            if (answer.equals(newChoice)) newCategory();
+            else setCategory(answer.equals(noneChoice) ? "" : answer);
+        });
     }
 
     /** The "no category" entry of the choice and the submenu; read at use, since the language is chosen at start. */
@@ -6509,6 +6511,22 @@ public final class MainWindow {
         return PaletteKeys.of(Keymap.load(settings.keymap(), Keybindings.MAC), Keybindings.MAC);
     }
 
+    /**
+     * Every chord in force, as the menus show them: each command's, and the palette's own moving and
+     * cancelling keys. The palette's help chord is the first candidate none of these takes (PAL-08).
+     */
+    private java.util.Set<String> chordsInForce() {
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        for (Command c : commands) if (!c.hint().isEmpty()) taken.add(c.hint());
+        PaletteKeys keys = paletteKeys();
+        for (var chord : keys.moveChords()) taken.add(chord.getDisplayText());
+        var cancel = keys.cancelChord();
+        if (cancel != null) taken.add(cancel.getDisplayText());
+        for (var chord : keys.pageDown()) taken.add(chord.getDisplayText());
+        for (var chord : keys.pageUp()) taken.add(chord.getDisplayText());
+        return taken;
+    }
+
     /** Every registered command, as the palette lists them: the command sweep's (QUAL-11). */
     List<Command> commandsForTest() {
         return offeredCommands();
@@ -7091,6 +7109,7 @@ public final class MainWindow {
         if (paletteButton != null) Icons.name(paletteButton, paletteButtonName());
         // A keymap switch reaches the palette's chip, legend, keys and rows (PAL-09).
         palette.rebind(chordText("palette.show"), paletteKeys(), offeredCommands());
+        palette.setHelp(PaletteKeys.helpChord(chordsInForce()), opener);
         // Every right-click row shows its command's chord as its menu opens (MENU-15).
         ContextMenus.setChords(id -> commands.stream()
                 .filter(c -> c.id().equals(id))

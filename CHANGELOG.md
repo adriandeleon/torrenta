@@ -110,6 +110,11 @@ anything user-visible.
 
 ### Changed
 
+- **Choosing from a list is typed.** Switch Engine Profile and Set Category open a card over the
+  window, like the palette's, that filters as you type, rather than a dialog with a drop-down.
+- **The palette's help key.** Ctrl+H (else F1, else Shift+F1, whichever your keys leave free) in
+  the palette opens the selected command's entry on the website's list of commands.
+
 - **Hiding a panel gives the keyboard back.** Hiding the sidebar or the details pane while it has
   the keyboard puts the focus back where it was in the list or the view, rather than leaving it
   nowhere. Confirmation dialogs carry the app's own stylesheet, as the window does.

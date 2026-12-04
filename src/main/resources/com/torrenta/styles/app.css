@@ -677,6 +677,12 @@
     -fx-background-color: -torrenta-scrim;
 }
 
+.command-palette .picker-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 4 2 4;
+}
+
 .command-palette {
     -fx-background-color: -color-bg-overlay;
     -fx-background-radius: 12;

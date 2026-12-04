@@ -189,15 +189,7 @@
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-08",
       "kind": "pending",
-      "reason": "The palette cannot yet open a command's page in the documentation.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "QOPEN-01",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/quick-open/#qopen-01",
-      "kind": "pending",
-      "reason": "List choices do not yet share one picker.",
+      "reason": "The palette's help key opens a command's row on the website's key list, which is not yet versioned and still names the commands as they were.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

@@ -115,6 +115,30 @@ record PaletteKeys(
         return value == KeyCombination.ModifierValue.DOWN;
     }
 
+    /**
+     * The palette's help chord (PAL-08, Pauta 6.2.0): the first of Ctrl+H, F1 and Shift+F1 that no
+     * chord in force takes, compared by their display text; Ctrl is the Control key on every platform,
+     * Cmd+H belonging to macOS. Null when all three are taken. Pure.
+     */
+    static @Nullable KeyCodeCombination helpChord(java.util.Collection<String> taken) {
+        for (KeyCodeCombination candidate : HELP_CHORDS) {
+            if (!taken.contains(candidate.getDisplayText())) return candidate;
+        }
+        return null;
+    }
+
+    /** Ctrl+H, F1, Shift+F1: the help chord's candidates, in order. */
+    static final List<KeyCodeCombination> HELP_CHORDS = List.of(
+            new KeyCodeCombination(KeyCode.H, KeyCombination.CONTROL_DOWN),
+            new KeyCodeCombination(KeyCode.F1),
+            new KeyCodeCombination(KeyCode.F1, KeyCombination.SHIFT_DOWN));
+
+    /** Whether a press of {@code code} with these modifiers is {@code chord}. Pure. */
+    static boolean pressed(
+            KeyCodeCombination chord, KeyCode code, boolean shift, boolean control, boolean alt, boolean meta) {
+        return any(List.of(chord), code, shift, control, alt, meta);
+    }
+
     /** The legend's keys for moving: the arrows, then the keymap's line keys. */
     List<KeyCodeCombination> moveChords() {
         List<KeyCodeCombination> out = new ArrayList<>(lineDown);

@@ -56,6 +56,34 @@ final class CommandPalette {
     private PaletteKeys keys = PaletteKeys.FIXED;
     /** What had the focus when the palette opened: it gets it back as the palette closes (PAL-07). */
     private @Nullable Node previousFocus;
+    /** PAL-08: the chord that opens the selected command's page, and what opens it; null for none. */
+    private javafx.scene.input.@Nullable KeyCodeCombination helpChord;
+
+    private java.util.function.Consumer<String> openDocs = url -> {};
+
+    /** The help chord the keymap leaves free and the opener of a URL; the legend says the chord. */
+    void setHelp(javafx.scene.input.@Nullable KeyCodeCombination chord, java.util.function.Consumer<String> open) {
+        helpChord = chord;
+        openDocs = open;
+        hint.setText(legendWithHelp());
+    }
+
+    private String legendWithHelp() {
+        String legend = legend(keys);
+        javafx.scene.input.KeyCodeCombination help = helpChord;
+        return help == null ? legend : legend + "      " + tr("palette.help", help.getDisplayText());
+    }
+
+    /** A press on the card, as the keyboard gives it: the test's. */
+    void keyForTest(KeyEvent press) {
+        onKey(press);
+    }
+
+    /** The help chord the palette answers: the test's. */
+    javafx.scene.input.@Nullable KeyCodeCombination helpChordForTest() {
+        return helpChord;
+    }
+
     /** The selected command's one line (PAL-02): what it does, read from {@code command.<id>.desc}. */
     private final Label description = new Label();
 
@@ -139,7 +167,7 @@ final class CommandPalette {
         prefixChip.setVisible(!prefixChip.getText().isEmpty());
         prefixChip.setManaged(prefixChip.isVisible());
         this.keys = keys;
-        hint.setText(legend(keys));
+        hint.setText(legendWithHelp());
         if (isShowing()) {
             this.commands = List.copyOf(commands);
             refilter(query.getText());
@@ -297,6 +325,14 @@ final class CommandPalette {
 
     /** Every press on the card: the keymap's and the fixed keys (PAL-06, PAL-07), the rest to the field. */
     private void onKey(KeyEvent e) {
+        javafx.scene.input.KeyCodeCombination help = helpChord;
+        if (help != null
+                && PaletteKeys.pressed(
+                        help, e.getCode(), e.isShiftDown(), e.isControlDown(), e.isAltDown(), e.isMetaDown())) {
+            openSelectedDocs();
+            e.consume();
+            return;
+        }
         PaletteKeys.Action action =
                 keys.resolve(e.getCode(), e.isShiftDown(), e.isControlDown(), e.isAltDown(), e.isMetaDown());
         switch (action) {
@@ -388,6 +424,14 @@ final class CommandPalette {
     /** The selected command's description, as the card shows it: the test's. */
     String descriptionLine() {
         return description.getText();
+    }
+
+    /** PAL-08: the selected command's page on the website; the palette closes first, as a run does. */
+    private void openSelectedDocs() {
+        Command command = results.getSelectionModel().getSelectedItem();
+        if (command == null || command.id().equals("omni")) return;
+        hide();
+        openDocs.accept(com.torrenta.AppInfo.commandDocs(command.id()));
     }
 
     private void runSelected() {
