@@ -113,14 +113,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "WIN-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/window-shell/#win-04",
-      "kind": "pending",
-      "reason": "Native dialogs do not all go through one helper that styles them.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "ICON-05",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-05",
@@ -134,14 +126,6 @@
       "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-18",
       "kind": "pending",
       "reason": "Some state colours are used for decoration.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TABS-19",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/tabs-and-panels/#tabs-19",
-      "kind": "pending",
-      "reason": "Closing a panel does not yet return focus to where it was.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

@@ -105,7 +105,7 @@ code does about it. Read the entries for the part you are about to change before
   `supportedOn` (the menu belongs to the system bar there) and the row is disabled, not hidden.
 - **The interface font is Inter, bundled, loaded before any stylesheet** (`Fonts.load()` in
   `App.start`), and attached per scene (`Fonts.installUiFont`) and per dialog pane
-  (`DialogPanes.styled`, which also fixes the button order: Cancel before every action on every OS,
+  (`DialogPanes.styled`, which also puts app.css on the dialog's own scene, WIN-04, and fixes the button order: Cancel before every action on every OS,
   WIN-11; `DialogPanesTest` counts the dialogs and the calls per file), never in app.css: every
   window and dialog is its own scene, and a scene sheet survives a theme switch. A new Stage or
   Dialog without the call shows the system face.
