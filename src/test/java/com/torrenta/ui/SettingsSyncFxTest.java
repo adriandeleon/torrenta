@@ -153,15 +153,13 @@ class SettingsSyncFxTest {
             assertFalse(f.settings.syncEnabled());
 
             // A repository that holds settings: the question, answered no, leaves this machine as it was.
-            Modals.later(() -> f.window.syncUrlForCapture(url));
-            Modals.answer(tr("settings.sync.connectHeader"), false);
+            Answer.next(false, () -> f.window.syncUrlForCapture(url));
             assertFalse(f.settings.syncEnabled());
             assertTrue(state(f).contains(tr("settings.sync.notConnected")), state(f));
             assertEquals("", f.settings.theme(), "nothing arrived");
 
             // Answered yes: connected, and the round brings the other machine's settings.
-            Modals.later(() -> f.window.syncUrlForCapture(url));
-            Modals.answer(tr("settings.sync.connectHeader"), true);
+            Answer.next(true, () -> f.window.syncUrlForCapture(url));
             Fx.waitUntil(
                     "the first round",
                     () -> s.sync().state().phase() == SettingsSync.Phase.IDLE
@@ -241,11 +239,9 @@ class SettingsSyncFxTest {
                     "the problem line", () -> f.window.syncStateForCapture().contains("⚠"));
 
             Button disconnect = f.button("settings.sync.disconnect");
-            Modals.later(disconnect::fire);
-            Modals.answer(tr("settings.sync.disconnect"), false);
+            Answer.next(false, disconnect::fire);
             assertTrue(f.settings.syncEnabled());
-            Modals.later(disconnect::fire);
-            Modals.answer(tr("settings.sync.disconnect"), true);
+            Answer.next(true, disconnect::fire);
             Fx.pulse();
             assertFalse(f.settings.syncEnabled());
             assertEquals("", f.settings.syncUrl());

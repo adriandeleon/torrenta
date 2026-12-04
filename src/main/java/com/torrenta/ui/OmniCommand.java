@@ -88,9 +88,6 @@ public record OmniCommand(Verb verb, String text, long bytes, boolean on, Engine
 
     public record Problem(Verb verb, String message) implements Parsed {}
 
-    /** Above this many targets a command asks first, whatever it is. */
-    public static final int ASK_ABOVE = 20;
-
     /**
      * The text after the {@code >}: empty when its first word is no verb.
      */
@@ -170,9 +167,12 @@ public record OmniCommand(Verb verb, String text, long bytes, boolean on, Engine
         };
     }
 
-    /** It asks before it runs: a removal, or more than {@link #ASK_ABOVE} torrents. */
-    public boolean asks(int targets) {
-        return verb.destructive() || targets > ASK_ABOVE;
+    /**
+     * It asks before it runs (CONF-07): only a removal the engine cannot take back. Every other
+     * typed command is one Undo, however many torrents it touched.
+     */
+    public boolean asks(boolean removalUndoable) {
+        return verb.destructive() && !removalUndoable;
     }
 
     private static int firstSpace(String t) {

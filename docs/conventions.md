@@ -28,8 +28,12 @@ How code is written here, carried from Termina and Editora.
   (SET-16): `ui.SecurityOptions` lists them (Add flagged content anyway, a `*` in remote access's
   domains); the row shows the value when the file holds it and never offers it. Such a value is a
   line in `settings.properties`, nothing else. A feature (remote access, a proxy) is not one.
-- **Every removal asks, through `RemoveConfirm`** (a `Kind` with its `confirm.remove.*` header and
-  question, or the free form the torrent list uses), and its button says Remove. **Every editable
+- **A removal that cannot be taken back asks, through `RemoveConfirm`** (a `Kind` with its
+  `confirm.remove.*` header and question, or the free form the torrent list uses), and its button
+  says Remove; one Undo can take back asks nothing and offers Undo (CONF-07: `Actions.removeAsks`).
+  Every question, destructive or not, goes through `RemoveConfirm.ask`/`askPlain`, whose words come
+  from the catalogue and whose `answerForCapture` answers it unseen (CONF-12); a test answers with
+  `Answer.next(yes, action)`, never by pressing a dialog's button. **Every editable
   `Spinner` gets `Spinners.commitOnBlur`**, or a number typed before Tab is dropped.
 - **A new setting is a key, two accessors, a row with keywords, a line in `reload()` and in
   `OWNED_KEYS`** (for Reset), **and an entry in `SettingsRows`** with `command.<title key>` and its

@@ -174,13 +174,11 @@ class SettingsPagesFxTest {
             f.window.reloadFromSettings();
         });
         javafx.scene.control.Button reset = f.button("settings.reset");
-        Modals.later(reset::fire);
-        Modals.answer(tr("settings.reset"), false);
+        Answer.next(false, reset::fire);
         assertEquals("51413", f.saved().get(Settings.CONN_PORT), "a no keeps everything");
         assertEquals(List.of(), f.told);
 
-        Modals.later(reset::fire);
-        Modals.answer(tr("settings.reset"), true);
+        Answer.next(true, reset::fire);
         Fx.pulse();
         Map<String, String> saved = f.saved();
         assertFalse(saved.containsKey(Settings.CONN_PORT), "the port is back to its default: " + saved);
