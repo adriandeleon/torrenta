@@ -1150,7 +1150,8 @@
 }
 
 .rss-feed-glyph {
-    -fx-text-fill: -state-warning;
+    /* The accent, not the feed icon's traditional orange: amber says a warning (ICON-18). */
+    -fx-text-fill: -color-accent-fg;
 }
 
 .rss-table .table-row-cell:unread {
@@ -1476,16 +1477,14 @@
     -fx-font-size: 12px;
 }
 
-/* Each action's glyph in a colour of its own, hover or not: pause amber (what a stall is), resume
-   green (going again), reannounce the seeding indigo (talking out), open folder the accent. */
+/* The actions' glyphs, hover or not: pause and resume the accent, as open folder, reannounce the
+   seeding indigo (talking out). Never amber or green: those say a state (ICON-18), and pausing is
+   neither a warning nor something verified. */
 .detail-action.action-pause .icon-line,
-.detail-action.action-pause:hover .icon-line {
-    -fx-stroke: -torrenta-stall;
-}
-
+.detail-action.action-pause:hover .icon-line,
 .detail-action.action-pause:resume .icon-line,
 .detail-action.action-pause:resume:hover .icon-line {
-    -fx-stroke: -torrenta-done;
+    -fx-stroke: -color-accent-fg;
 }
 
 .detail-action.action-reannounce .icon-line,

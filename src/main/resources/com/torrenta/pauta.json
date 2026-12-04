@@ -89,22 +89,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "ICON-05",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-05",
-      "kind": "pending",
-      "reason": "The default theme pair is not yet Caret & Ink.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ICON-18",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-18",
-      "kind": "pending",
-      "reason": "Some state colours are used for decoration.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DIAG-07",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/diagnostics/#diag-07",

@@ -63,7 +63,10 @@ How code is written here, carried from Termina and Editora.
   `-line`, `-muted`, `-subtle` grounds are declared once in app.css's `.root`, from the theme's role;
   a rule (or a `setStyle`) colours an error, a warning or a success with the token, never with
   `-color-danger-*`, `-color-warning-*` or `-color-success-*`, and a `ladder()` lives only in a
-  token. `StyleContrastTest` holds it.
+  token. `StyleContrastTest` holds it. **Red, amber and green never decorate** (ICON-18): they say broken,
+  not yet durable or a warning, and verified, and a rule that uses one names that state in its
+  selector (`StateColorsTest`); a glyph that only wants colour takes the accent. The theme pair is
+  Caret & Ink, Editora's two files unchanged (ICON-05).
 
 - **A menu's font is its own** (MENU-16): `.context-menu`, its rows' labels and their
   `.accelerator-text` are set in `ui-font.css` (Inter 14px, the chords 11px), never inherited from

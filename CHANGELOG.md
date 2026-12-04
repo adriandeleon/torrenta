@@ -112,6 +112,9 @@ anything user-visible.
 
 ### Changed
 
+- **Red, amber and green only mean something.** The details pane's Pause and Resume and the RSS
+  feed glyph wear the accent now; amber and green are kept for a warning and for what is done.
+
 - **Tools are found where your shell finds them.** git, gh, curl, a media player and the other
   programs Torrenta starts now run with your login shell's `PATH` on macOS and Linux, so ones
   installed with Homebrew or in `~/.local/bin` are found when Torrenta is started from the dock or
