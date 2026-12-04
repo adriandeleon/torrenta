@@ -60,10 +60,10 @@ final class RemoveConfirm {
         return ask(owner, header(kind), question(kind, name), tr("common.remove"));
     }
 
-    /** FX thread. The question itself, for a removal worded its own way; true on {@code button}. */
     /** The capture hook's answer to the next question, which is then not shown; null for a person's. */
     static @Nullable Boolean answerForCapture;
 
+    /** FX thread. The question itself, for a removal worded its own way; true on {@code button}. */
     static boolean ask(Window owner, String header, String text, String button) {
         return ask(owner, header, header, text, button);
     }

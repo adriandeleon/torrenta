@@ -203,10 +203,10 @@ public record TorrentStorage(
         return out.toByteArray();
     }
 
-    /** The inverse of {@link #encode()}; fields it does not know are skipped. */
     /** The sidecar's schema (SET-09): 1 added the {@code schema} field, which older readers skip. */
     public static final int SCHEMA_VERSION = 1;
 
+    /** The inverse of {@link #encode()}; fields it does not know are skipped. */
     public static TorrentStorage decode(byte[] bytes) throws IOException {
         String destination = "";
         boolean partSuffix = false;

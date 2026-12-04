@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
  * The command line: {@code --help}, {@code --version}, {@code --report}, {@code --config-dir},
  * {@code --dev} ({@code ~/.torrenta-dev}), {@code --headless}, {@code --set-remote-password} (a
  * headless server has no Settings window to set it in), {@code --simple} (Simple mode for this
- * session, the saved switch untouched), and anything else is a torrent to add — a {@code .torrent}
+ * session, the saved switch untouched), {@code --new-instance} (CLI-03: a second process rather than
+ * the hand-off to the one running), and anything else is a torrent to add — a {@code .torrent}
  * path or a {@code magnet:} link.
  *
  * <p>An option it does not know, with one dash or two, is an error (CLI-12, Pauta 6.2.0): a
@@ -28,6 +29,7 @@ public record CommandLine(
         boolean setRemotePassword,
         boolean simple,
         boolean minimized,
+        boolean newInstance,
         boolean dev,
         @Nullable String configDir,
         List<String> inputs,
@@ -44,6 +46,7 @@ public record CommandLine(
         boolean setRemotePassword = false;
         boolean simple = false;
         boolean minimized = false;
+        boolean newInstance = false;
         boolean dev = false;
         String configDir = null;
         List<String> inputs = new ArrayList<>();
@@ -70,6 +73,7 @@ public record CommandLine(
                 case "--set-remote-password" -> setRemotePassword = true;
                 case "--simple" -> simple = true;
                 case "--minimized" -> minimized = true;
+                case "--new-instance" -> newInstance = true;
                 case "--config-dir" -> {
                     if (i + 1 >= args.length) return error("--config-dir needs a directory");
                     configDir = args[++i];
@@ -94,6 +98,7 @@ public record CommandLine(
                 setRemotePassword,
                 simple,
                 minimized,
+                newInstance,
                 dev,
                 configDir,
                 List.copyOf(inputs),
@@ -101,7 +106,7 @@ public record CommandLine(
     }
 
     private static CommandLine error(String message) {
-        return new CommandLine(false, false, false, false, false, false, false, false, null, List.of(), message);
+        return new CommandLine(false, false, false, false, false, false, false, false, false, null, List.of(), message);
     }
 
     /** True when the application should come up; false when an option answered and stopped. */
@@ -150,6 +155,9 @@ public record CommandLine(
                                          session; the saved setting is left as it is
                       --minimized        Start behind the tray icon (minimised where there is no
                                          tray), as a start at login does
+                      --new-instance     Start another Torrenta rather than handing what is on the
+                                         command line to the one running; give it its own
+                                         --config-dir, or the two write over each other
                       --set-remote-password
                                          Read a password for Remote access from the terminal (or
                                          a line of stdin), keep its hash in the settings and exit

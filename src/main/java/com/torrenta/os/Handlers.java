@@ -269,7 +269,7 @@ public final class Handlers {
 
     /** Runs the command with no console of its own, bounded to ten seconds; the real {@link Runner}. */
     public static int runQuietly(List<String> argv) throws IOException, InterruptedException {
-        Process process = new ProcessBuilder(argv)
+        Process process = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(argv))
                 .redirectInput(ProcessBuilder.Redirect.from(nullDevice()))
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD)

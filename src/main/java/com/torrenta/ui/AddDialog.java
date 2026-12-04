@@ -90,8 +90,6 @@ final class AddDialog {
      * @param firstAndLastFirst the torrent's limits get first-and-last-pieces-first after the add
      * @param filesLater added before its file list; its files are to be chosen when it arrives
      * @param withoutAsking from now on, add with these settings and do not open the dialog
-     */
-    /**
      * @param preview the files the request adds, for the dedup to be planned from again at the add;
      *     null when they are not known
      * @param dedupLinks link the files found on disk on the same volume

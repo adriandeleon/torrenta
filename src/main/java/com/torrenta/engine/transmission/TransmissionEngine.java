@@ -1481,12 +1481,12 @@ public final class TransmissionEngine implements Engine {
                 general, files, peers, trackers, pieces, new int[0], webSeedsOf(t), Set.of(), "", parts, -1);
     }
 
-    /** Transmission's -1/0/1 as the dialog's ladder. */
     /** {@code 10.0.0.5:51413}, or {@code [2001:db8::5]:51413}: an IPv6 address is bracketed. */
     static String peerAddress(String address, long port) {
         return (address.contains(":") ? "[" + address + "]" : address) + ":" + port;
     }
 
+    /** Transmission's -1/0/1 as the dialog's ladder. */
     static Priority priority(int value) {
         return value < 0 ? Priority.LOW : value > 0 ? Priority.HIGH : Priority.NORMAL;
     }

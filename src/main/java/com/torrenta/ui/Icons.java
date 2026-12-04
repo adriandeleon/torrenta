@@ -276,7 +276,6 @@ final class Icons {
         return line("M2.7 4.7h10.6M6 4.7V2.7h4v2M4 4.7l.7 8.6h6.6l.7-8.6");
     }
 
-    /** A folder beside a category in the sidebar, and beside a folder in the Files tab. */
     /**
      * Two links of a chain: a download from a link rather than a torrent, beside its name in the
      * list and its entry in the sidebar.
@@ -293,6 +292,7 @@ final class Icons {
                 SMALL_SCALE);
     }
 
+    /** A folder beside a category in the sidebar, and beside a folder in the Files tab. */
     static Glyph folderSmall() {
         return line("M2 12.5V3.5h4.2l1.5 2h5.8v2M2 12.5l2.2-5h10.3l-2.2 5z", SMALL_SCALE);
     }
@@ -600,12 +600,12 @@ final class Icons {
         return line("M3 7a5 5 0 0 1 9-2.2M12 2.5v2.3H9.7M13 9a5 5 0 0 1-9 2.2M4 13.5v-2.3h2.3");
     }
 
-    /** Two stacked units with their lights: an engine, local or remote. */
     /** A phone, for Remote access: what most of its clients run on. */
     static Glyph remote() {
         return line("M5 2.5h6v11H5zM7.25 11.25h1.5");
     }
 
+    /** Two stacked units with their lights: an engine, local or remote. */
     static Glyph server() {
         return line("M2.5 2.5h11V7h-11zM2.5 9h11v4.5h-11zM5 4.75h.1M5 11.25h.1M8 4.75h3M8 11.25h3");
     }

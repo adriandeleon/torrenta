@@ -151,7 +151,9 @@ public final class SystemConditions {
     /** A command's output, or "" when it cannot be run or takes over fifteen seconds. No shell. */
     static String run(List<String> argv) {
         try {
-            Process p = new ProcessBuilder(argv).redirectErrorStream(true).start();
+            Process p = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(argv))
+                    .redirectErrorStream(true)
+                    .start();
             p.getOutputStream().close();
             if (!p.waitFor(15, TimeUnit.SECONDS)) {
                 p.destroyForcibly();

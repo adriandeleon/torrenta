@@ -68,7 +68,7 @@ public final class DedupFiles {
             else if (os == com.torrenta.Os.Kind.MAC) argv = List.of("cp", "-c", source.toString(), target.toString());
             else return false;
             try {
-                Process p = new ProcessBuilder(argv)
+                Process p = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(argv))
                         .redirectErrorStream(true)
                         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                         .redirectInput(ProcessBuilder.Redirect.from(nullDevice()))

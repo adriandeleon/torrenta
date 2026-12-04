@@ -136,11 +136,6 @@ public final class Fx {
     private static final List<Settings> QUIET = new java.util.ArrayList<>();
 
     /**
-     * Settings in {@code dir} with everything that reaches outside the test off: no update check
-     * against GitHub, no tray or badge on the session bus, no file-type handler registered with
-     * the desktop. Saved, so a window that reloads them reads the same.
-     */
-    /**
      * The settings a start reads from {@code dir}'s file, nothing laid over them: a restart's. Flushed
      * at {@link #closeAll} like {@link #quietSettings}'s.
      */
@@ -153,6 +148,11 @@ public final class Fx {
         return settings;
     }
 
+    /**
+     * Settings in {@code dir} with everything that reaches outside the test off: no update check
+     * against GitHub, no tray or badge on the session bus, no file-type handler registered with
+     * the desktop. Saved, so a window that reloads them reads the same.
+     */
     public static Settings quietSettings(Path dir) {
         Settings settings = new Settings(dir.resolve(Settings.FILE_NAME));
         settings.setUpdateCheck(false);

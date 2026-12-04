@@ -30,7 +30,11 @@ class RepositoryDocsTest {
                 readme.lines().count() <= 250,
                 "README.md runs to " + readme.lines().count() + " lines");
         assertTrue(readme.contains("branding/torrenta.png"), "logo");
-        assertTrue(readme.contains("docs/screenshot.png"), "hero screenshot");
+        // DOCS-18: the hero in the light and the dark theme, retaken by scripts/screenshots.sh.
+        assertTrue(readme.contains("docs/images/screenshot-light.png"), "hero screenshot, light");
+        assertTrue(readme.contains("docs/images/screenshot-dark.png"), "hero screenshot, dark");
+        assertTrue(java.nio.file.Files.exists(java.nio.file.Path.of("docs/images/screenshot-light.png")));
+        assertTrue(java.nio.file.Files.exists(java.nio.file.Path.of("docs/images/screenshot-dark.png")));
         assertTrue(readme.contains("https://torrenta-project.dev/"), "links the website");
         for (String part : List.of("Highlights", "Install", "Build", "Command line", "Config folder", "License"))
             assertTrue(readme.contains("\n## " + part + "\n"), part);

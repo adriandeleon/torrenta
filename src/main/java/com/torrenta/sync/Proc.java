@@ -33,7 +33,7 @@ final class Proc {
     private Proc() {}
 
     static Result run(@Nullable Path dir, Duration timeout, List<String> argv, Map<String, String> env) {
-        ProcessBuilder pb = new ProcessBuilder(argv);
+        ProcessBuilder pb = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(argv));
         if (dir != null) pb.directory(dir.toFile());
         pb.environment().putAll(env);
         // No terminal and nothing on standard input: a child that asks gets end-of-file.

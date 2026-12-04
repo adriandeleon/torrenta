@@ -515,11 +515,6 @@ public final class Settings {
     }
 
     /**
-     * Missing or unreadable file: defaults, and a line in the log. Never an exception: a file that
-     * will not decode (a malformed {@code \\uXXXX} escape from a hand edit throws
-     * {@code IllegalArgumentException}) is kept as {@code settings.properties.corrupt.bak} first.
-     */
-    /**
      * The file's schema (SET-09): 1 added the {@code schema} key, which older builds read as an
      * unknown setting and ignore. The key is the file's, never a setting: read, then left out of
      * the map, so it reaches no reader, no Reset and no sync.
@@ -529,6 +524,11 @@ public final class Settings {
     /** One step per version below {@link #SCHEMA_VERSION}, {@code v → v+1}: 0 to 1 added the key alone. */
     static final List<java.util.function.Consumer<Properties>> MIGRATIONS = List.of(p -> {});
 
+    /**
+     * Missing or unreadable file: defaults, and a line in the log. Never an exception: a file that
+     * will not decode (a malformed {@code \\uXXXX} escape from a hand edit throws
+     * {@code IllegalArgumentException}) is kept as {@code settings.properties.corrupt.bak} first.
+     */
     public void load() {
         properties.clear();
         if (!Files.isRegularFile(file)) return;
@@ -866,7 +866,6 @@ public final class Settings {
         if (isMarkKey(key)) rebuildTorrentMarks();
     }
 
-    /** For callers that have nowhere to report a failed write but the log: a UI change listener. */
     /** Saves now on the caller's thread; a failure is a log line. Not from the FX thread: {@link #saveLater()}. */
     public void saveQuietly() {
         try {
@@ -1156,7 +1155,6 @@ public final class Settings {
         properties.setProperty(UI_SIDEBAR, String.valueOf(shown));
     }
 
-    /** The sidebar's side as written, trimmed; empty when unset. The UI maps it and falls back. */
     /** The main window's last normal bounds as stored, or empty for none. */
     public String windowBounds() {
         return properties.getProperty(WINDOW_BOUNDS, "").trim();
@@ -1171,6 +1169,7 @@ public final class Settings {
         properties.setProperty(WINDOW_MAXIMIZED, String.valueOf(maximized));
     }
 
+    /** The sidebar's side as written, trimmed; empty when unset. The UI maps it and falls back. */
     public String sidebarSide() {
         return properties.getProperty(UI_SIDEBAR_SIDE, "").trim();
     }

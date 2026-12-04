@@ -90,15 +90,21 @@ public final class App extends Application {
             }
             System.exit(RemotePassword.run(configDir, System.console(), System.in, System.out, System.err));
         }
-        try {
-            SingleInstance.Outcome outcome =
-                    SingleInstance.claim(configDir, cli.inputs(), Path.of("").toAbsolutePath());
-            if (outcome instanceof SingleInstance.Outcome.HandedOff) System.exit(0);
-            instance = ((SingleInstance.Outcome.Primary) outcome).instance();
-        } catch (IOException e) {
-            // A config folder that cannot be written is a bigger problem the window will say;
-            // this one runs unlocked rather than not at all.
-            System.err.println(AppInfo.NAME + ": no instance lock on " + configDir + ": " + e.getMessage());
+        // CLI-03: --new-instance runs beside the one already up, its own process, the hand-off
+        // skipped; it takes no lock, so a later launch on the folder hands off to the other one.
+        if (cli.newInstance()) {
+            System.err.println(AppInfo.NAME + ": a new instance on " + configDir + ", beside any running one");
+        } else {
+            try {
+                SingleInstance.Outcome outcome = SingleInstance.claim(
+                        configDir, cli.inputs(), Path.of("").toAbsolutePath());
+                if (outcome instanceof SingleInstance.Outcome.HandedOff) System.exit(0);
+                instance = ((SingleInstance.Outcome.Primary) outcome).instance();
+            } catch (IOException e) {
+                // A config folder that cannot be written is a bigger problem the window will say;
+                // this one runs unlocked rather than not at all.
+                System.err.println(AppInfo.NAME + ": no instance lock on " + configDir + ": " + e.getMessage());
+            }
         }
 
         // An import staged by the last run (File → Import Configuration…) is put in place now, once
@@ -109,6 +115,9 @@ public final class App extends Application {
         } catch (IOException e) {
             System.err.println(AppInfo.NAME + ": the staged import could not be applied: " + e.getMessage());
         }
+
+        // The login shell's PATH for the tools Torrenta starts (CLI-10), read while everything else starts.
+        com.torrenta.os.ShellPath.warm();
 
         // A server's run: the session without a window, and without the toolkit ever loading.
         if (cli.headless(System.getProperty("jpackage.app-path"))) {
