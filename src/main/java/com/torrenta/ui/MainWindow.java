@@ -565,7 +565,9 @@ public final class MainWindow {
 
         BorderPane root = new BorderPane();
         table = buildTable();
-        root.setCenter(buildCenter());
+        javafx.scene.Node centreNode = buildCenter();
+        contentArea = centreNode;
+        root.setCenter(centreNode);
         statusBar = buildStatusBar();
         // Shown unless the person hid it (WIN-01): View → Status Bar, kept as ui.statusBar.
         statusBar.setVisible(settings.statusBar());
@@ -654,6 +656,7 @@ public final class MainWindow {
 
         WindowGeometry.Bounds opening = openingBounds();
         Scene scene = new Scene(host, opening.width(), opening.height());
+        watchContentFocus(scene);
         scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         // The scene accelerators (the filter's, the palette's, the logs', Ctrl+1/2/3 …) are put in
@@ -3734,6 +3737,15 @@ public final class MainWindow {
      * saved first, and the new place's comes back.
      */
     private void setDetailPlace(DetailPlace place) {
+        javafx.scene.Node before = focusOwner();
+        try {
+            placeDetail(place);
+        } finally {
+            if (!place.shown()) focusBackFrom(detail, before);
+        }
+    }
+
+    private void placeDetail(DetailPlace place) {
         rememberDivider();
         detailPlace = place;
         detailWanted = place.shown();
@@ -4714,7 +4726,43 @@ public final class MainWindow {
     }
 
     private void setSidebarVisible(boolean visible) {
+        javafx.scene.Node before = focusOwner();
         sidebar.setVisible(visible);
+        if (!visible) focusBackFrom(sidebar, before);
+    }
+
+    // ---- focus back to the content (TABS-19) --------------------------------------------------
+
+    /** The window's centre: the views, the list and the details, under the chrome (TABS-19). */
+    private javafx.scene.@Nullable Node contentArea;
+
+    /** The content's last focus owner: the list, a search field, a view's own list. Never a panel's. */
+    private java.lang.ref.WeakReference<javafx.scene.Node> contentFocus = new java.lang.ref.WeakReference<>(null);
+
+    private javafx.scene.@Nullable Node focusOwner() {
+        Scene scene = stage.getScene();
+        return scene == null ? null : scene.getFocusOwner();
+    }
+
+    /** Remembers the focus owner while it is in the content, outside both panels. */
+    private void watchContentFocus(Scene scene) {
+        scene.focusOwnerProperty().addListener((o, was, now) -> {
+            javafx.scene.Node content = contentArea;
+            if (now != null && content != null && within(now, content) && !within(now, sidebar) && !within(now, detail))
+                contentFocus = new java.lang.ref.WeakReference<>(now);
+        });
+    }
+
+    /**
+     * TABS-19 (Pauta 6.2.0): a panel hidden while it held the keyboard gives it back to where it was
+     * in the content, else to the view's list. A panel hidden from elsewhere leaves the focus alone.
+     */
+    private void focusBackFrom(javafx.scene.Node panel, javafx.scene.@Nullable Node before) {
+        if (!within(before, panel)) return;
+        javafx.scene.Node back = contentFocus.get();
+        if (back != null && back.getScene() == stage.getScene() && showing(back) && !back.isDisabled())
+            back.requestFocus();
+        else focusList();
     }
 
     private void focusSidebar() {

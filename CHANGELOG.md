@@ -110,6 +110,10 @@ anything user-visible.
 
 ### Changed
 
+- **Hiding a panel gives the keyboard back.** Hiding the sidebar or the details pane while it has
+  the keyboard puts the focus back where it was in the list or the view, rather than leaving it
+  nowhere. Confirmation dialogs carry the app's own stylesheet, as the window does.
+
 - **Messages.** The message history card is wider and taller (773 by 336 at 100 %, following the
   interface zoom), and a message's colour comes from what it says: every failure is red in the
   status bar and the history, every "cannot" amber. A failed save of the labels, for one, used to
