@@ -135,6 +135,14 @@ public final class Actions {
                 .toList();
     }
 
+    /**
+     * Whether removing asks first (CONF-07, Pauta 6.2.0): only what cannot be taken back. A removal
+     * that keeps the files, on an engine that can put the torrent back, asks nothing and offers Undo.
+     */
+    public static boolean removeAsks(boolean deleteFiles, boolean undoable) {
+        return deleteFiles || !undoable;
+    }
+
     /** The confirmation for removal, worded by what it will do. */
     public static String removeQuestion(int count, boolean deleteFiles) {
         return removeQuestion(count, deleteFiles, false);

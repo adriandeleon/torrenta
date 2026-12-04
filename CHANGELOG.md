@@ -110,6 +110,11 @@ anything user-visible.
 
 ### Changed
 
+- **What Undo can take back no longer asks.** Remove (the files kept) takes the torrent out at
+  once and offers Undo, as do typed commands over many torrents (`>pause` on 50 torrents is one
+  Undo, not a question). Removing with the files, or on a Transmission daemon, which cannot put a
+  torrent back, still asks.
+
 - **Translations.** A count reads as one or many in every language ("1 piece", "1 feed failed"),
   a port number is never split by a thousands separator, and keys keep the names the keyboard
   gives them (Shift+Delete, Enter, Ctrl) in German, French, Italian, Spanish and Portuguese too.

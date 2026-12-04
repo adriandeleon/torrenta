@@ -2017,10 +2017,13 @@ public final class MainWindow {
             // Remove (the files kept) on the selection, its question answered yes.
             RemoveConfirm.answerForCapture = true;
             remove(false);
+            // An undoable removal asks nothing (CONF-07): the answer must not wait for the next question.
+            RemoveConfirm.answerForCapture = null;
         } else if (action.equals("remove-data-confirmed")) {
             // Remove with files on the selection, its question answered yes: to the trash by default.
             RemoveConfirm.answerForCapture = true;
             remove(true);
+            RemoveConfirm.answerForCapture = null;
         } else if (action.startsWith("undo-after:")) {
             // Shortcut+Z, that many milliseconds later: after the worker an undoable action ran on.
             javafx.animation.PauseTransition later = new javafx.animation.PauseTransition(javafx.util.Duration.millis(
@@ -3965,8 +3968,8 @@ public final class MainWindow {
     }
 
     /**
-     * FX thread. A typed command on its targets: asked about first when it removes or acts on
-     * more than {@link OmniCommand#ASK_ABOVE}; undoable where the menu's own command is.
+     * FX thread. A typed command on its targets, undoable where the menu's own command is: asked
+     * about first only when it removes what the engine cannot put back (CONF-07).
      */
     private void runTyped(OmniCommand command, List<Torrent> all) {
         boolean torrentsOnly =
@@ -3991,18 +3994,15 @@ public final class MainWindow {
             return;
         }
         if (command.verb() == OmniCommand.Verb.REMOVE) {
-            if (!RemoveConfirm.ask(
-                    stage, tr("common.remove"), Actions.removeQuestion(targets.size(), false), tr("common.remove")))
-                return;
+            if (command.asks(capabilities.has(Engine.Capability.UNDO_REMOVE))
+                    && !RemoveConfirm.ask(
+                            stage,
+                            tr("common.remove"),
+                            Actions.removeQuestion(targets.size(), false),
+                            tr("common.remove"))) return;
             removeTorrents(targets, false);
             return;
         }
-        if (command.asks(targets.size())
-                && !RemoveConfirm.ask(
-                        stage,
-                        tr("omni.confirm.header"),
-                        tr("omni.confirm", command.describe(), targets.size()),
-                        tr("omni.confirm.button"))) return;
         String text = command.text();
         switch (command.verb()) {
             case SET_CATEGORY -> {
@@ -4183,6 +4183,11 @@ public final class MainWindow {
         if (selected.isEmpty()) return;
         Engine e = engine;
         boolean toTrash = deleteFiles && e != null && session.removesToTrash(e);
+        // What Undo takes back asks nothing (CONF-07): the status bar offers Undo, Shortcut+Z too.
+        if (!Actions.removeAsks(deleteFiles, capabilities.has(Engine.Capability.UNDO_REMOVE))) {
+            removeTorrents(selected, false);
+            return;
+        }
         boolean yes = RemoveConfirm.ask(
                 stage,
                 !deleteFiles

@@ -19,7 +19,6 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.Control;
@@ -780,18 +779,13 @@ final class SettingsWindow {
                 return;
             }
             if (!report.received().isEmpty()) {
-                Alert ask = new Alert(
-                        Alert.AlertType.CONFIRMATION,
+                if (!RemoveConfirm.askPlain(
+                        stage,
+                        tr("settings.sync.connectHeader"),
                         tr(
                                 "settings.sync.connectQuestion",
                                 report.received().size(),
-                                report.conflicts().size()));
-                ask.setTitle(tr("settings.sync.connectHeader"));
-                ask.setHeaderText(tr("settings.sync.connectHeader"));
-                ask.initOwner(stage);
-                DialogPanes.styled(ask.getDialogPane());
-                StockButtons.translate(ask);
-                if (!StockButtons.confirmed(ask.showAndWait())) {
+                                report.conflicts().size()))) {
                     settings.setSyncEnabled(false);
                     savedHere();
                     syncStatus.setText(tr("settings.sync.notConnected"));
@@ -842,13 +836,11 @@ final class SettingsWindow {
     }
 
     private void disconnectSync() {
-        Alert ask = new Alert(Alert.AlertType.CONFIRMATION, tr("settings.sync.disconnectQuestion"));
-        ask.setTitle(tr("settings.sync.disconnect"));
-        ask.setHeaderText(tr("settings.sync.disconnect"));
-        ask.initOwner(stage);
-        DialogPanes.styled(ask.getDialogPane());
-        ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.sync.disconnect"));
-        if (ask.showAndWait().orElse(null) != yes) return;
+        if (!RemoveConfirm.ask(
+                stage,
+                tr("settings.sync.disconnect"),
+                tr("settings.sync.disconnectQuestion"),
+                tr("settings.sync.disconnect"))) return;
         if (sync != null) sync.disconnect();
         reload();
     }
@@ -1746,13 +1738,12 @@ final class SettingsWindow {
      * reloaded, and everything those keys drive re-applied, as a live edit of each would have.
      */
     private void resetToDefaults() {
-        Alert ask = new Alert(Alert.AlertType.CONFIRMATION, tr("settings.reset.question"));
-        ask.setTitle(tr("settings.reset"));
-        ask.setHeaderText(tr("settings.reset.header"));
-        ask.initOwner(stage);
-        DialogPanes.styled(ask.getDialogPane());
-        ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.reset"));
-        if (ask.showAndWait().orElse(null) != yes) return;
+        if (!RemoveConfirm.ask(
+                stage,
+                tr("settings.reset"),
+                tr("settings.reset.header"),
+                tr("settings.reset.question"),
+                tr("settings.reset"))) return;
         Map<String, String> before = ownedValues();
         settings.reset(OWNED_KEYS);
         settings.replaceKeyBindings(Map.of());
@@ -2307,14 +2298,8 @@ final class SettingsWindow {
     }
 
     private boolean confirmKeys(String title, String header, String detail) {
-        Alert ask = new Alert(Alert.AlertType.CONFIRMATION, detail);
-        ask.setTitle(title);
-        ask.setHeaderText(header);
-        ask.initOwner(stage);
-        DialogPanes.styled(ask.getDialogPane());
         // The title is the action's verb: Reset All Shortcuts, Reset.
-        ButtonType yes = RemoveConfirm.destructive(ask, title);
-        return ask.showAndWait().orElse(null) == yes;
+        return RemoveConfirm.ask(stage, title, header, detail, title);
     }
 
     /** One write and one change: the rows reload, the window moves every chord. */

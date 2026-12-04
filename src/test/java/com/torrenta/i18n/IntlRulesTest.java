@@ -88,7 +88,6 @@ class IntlRulesTest {
         for (String lang : LANGUAGES) {
             Properties p = catalogue(lang);
             for (String key : List.of(
-                    "omni.confirm",
                     "window.torrentsCount",
                     "status.port.blocked.tip",
                     "dialog.create.hashingProgress",

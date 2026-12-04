@@ -190,11 +190,9 @@ class SettingsRssFxTest {
         Modals.press(cancelled, tr("common.cancel"));
         Modals.gone(tr("dialog.feed.title.add"));
         Fx.run(() -> table(f, 0).getSelectionModel().select(0));
-        Modals.later(() -> button(f, "common.remove", 0).fire());
-        Modals.answer(RemoveConfirm.header(RemoveConfirm.Kind.FEED), false);
+        Answer.next(false, () -> button(f, "common.remove", 0).fire());
         assertEquals(1, r.service().feeds().size());
-        Modals.later(() -> button(f, "common.remove", 0).fire());
-        Modals.answer(RemoveConfirm.header(RemoveConfirm.Kind.FEED), true);
+        Answer.next(true, () -> button(f, "common.remove", 0).fire());
         Fx.pulse();
         assertEquals(List.of(), r.service().feeds());
     }
@@ -216,8 +214,7 @@ class SettingsRssFxTest {
         Fx.run(() -> Modals.field(edit.getScene().getRoot(), 1).setText("Renamed"));
         Modals.press(edit, tr("common.save"));
         acknowledgeFailure();
-        Modals.later(() -> button(f, "common.remove", 0).fire());
-        Modals.answer(RemoveConfirm.header(RemoveConfirm.Kind.FEED), true);
+        Answer.next(true, () -> button(f, "common.remove", 0).fire());
         acknowledgeFailure();
         Fx.run(() -> f.window.openRssDialogForCapture(OTHER));
         Modals.press(Modals.await(tr("dialog.feed.title.add")), tr("common.save"));
@@ -296,8 +293,7 @@ class SettingsRssFxTest {
         assertEquals(Fx.call(auto::isSelected), f.settings.rssAutoDownload());
 
         Fx.run(() -> rules.getSelectionModel().select(0));
-        Modals.later(() -> button(f, "common.remove", 1).fire());
-        Modals.answer(RemoveConfirm.header(RemoveConfirm.Kind.RULE), true);
+        Answer.next(true, () -> button(f, "common.remove", 1).fire());
         Fx.pulse();
         assertEquals(2, r.service().rules().size());
 
@@ -307,8 +303,7 @@ class SettingsRssFxTest {
         Modals.later(() -> button(f, "settings.rss.duplicate", 0).fire());
         acknowledgeFailure();
         Fx.run(() -> rules.getSelectionModel().select(0));
-        Modals.later(() -> button(f, "common.remove", 1).fire());
-        Modals.answer(RemoveConfirm.header(RemoveConfirm.Kind.RULE), true);
+        Answer.next(true, () -> button(f, "common.remove", 1).fire());
         acknowledgeFailure();
         assertFalse(Fx.call(f.window::rulesForCapture).isEmpty());
     }

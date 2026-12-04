@@ -169,22 +169,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "CONF-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/confirm-dialog/#conf-07",
-      "kind": "pending",
-      "reason": "Some actions that could be undone ask first instead.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "CONF-12",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/confirm-dialog/#conf-12",
-      "kind": "pending",
-      "reason": "Some confirmation questions cannot yet be tested without a screen.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "REL-01",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/release/#rel-01",

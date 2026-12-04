@@ -543,9 +543,10 @@ code does about it. Read the entries for the part you are about to change before
   the first word is a verb, so the palette's own search is untouched; otherwise it is `Ready` or a
   `Problem` whose row says what does not read. `CommandPalette.setResolver` puts that row first.
   The targets are `Actions.targets`: every match while the omnibox holds chips, else the selection,
-  counted when the row is built and acted on as counted. A removal always asks, anything over
-  `ASK_ABOVE` (20) asks; category, tags, location and limits go through `onTorrentsUndoable`, so
-  one Enter is one undo entry. The capture drives it as `omnibox:>add-tag~keep,focus-key:ENTER`;
+  counted when the row is built and acted on as counted. Nothing that Undo takes back asks
+  (CONF-07): only a removal the engine cannot put back does (`OmniCommand.asks`); category, tags,
+  location, limits and an undoable removal go through `onTorrentsUndoable`, so one Enter is one
+  undo entry, however many torrents it touched. The capture drives it as `omnibox:>add-tag~keep,focus-key:ENTER`;
   the `sidebar=` line printed right after is a poll older than the change.
 - **A remote engine is a second `Engine`, and the window hides what it lacks.** `Engine.capabilities()`
   is valid after `start()` (a daemon's depends on its RPC version); `MainWindow.applyCapabilities`
