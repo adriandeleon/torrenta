@@ -110,6 +110,10 @@ anything user-visible.
 
 ### Changed
 
+- **Translations.** A count reads as one or many in every language ("1 piece", "1 feed failed"),
+  a port number is never split by a thousands separator, and keys keep the names the keyboard
+  gives them (Shift+Delete, Enter, Ctrl) in German, French, Italian, Spanish and Portuguese too.
+
 - **Choosing from a list is typed.** Switch Engine Profile and Set Category open a card over the
   window, like the palette's, that filters as you type, rather than a dialog with a drop-down.
 - **The palette's help key.** Ctrl+H (else F1, else Shift+F1, whichever your keys leave free) in

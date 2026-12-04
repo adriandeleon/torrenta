@@ -41,6 +41,11 @@ How code is written here, carried from Termina and Editora.
   so a new command adds both keys to all six; `CommandCatalogueTest` fails on one missing, and on a
   `command.*` key that names no command. A text with no placeholder is shown as written, so it never
   doubles an apostrophe (`MessagesTest`).
+- **A count chooses its word, a port is never grouped, a key keeps its name** (INTL-10/12/13,
+  `IntlRulesTest`): `{0,choice,0#{0,number,integer} torrents|1#1 torrent|1<{0,number,integer} torrents}`
+  for a count (the caller passes the number); `{0,number,#}` for a port; a key or chord is written as
+  the toolkit names it (Shift+Delete, Enter, Ctrl), in every language, and a list's own key in a hint
+  comes from `KeyCodeCombination.getDisplayText()`, never the catalogue.
 - **Every string a user reads goes through `tr()`**, including enum display names (`label()` /
   `toString()` read the catalogue at call time, never in a static field: the language is chosen
   after classes load). `UiStringSweepTest` fails on a literal in a text position, on a `tr` key the
