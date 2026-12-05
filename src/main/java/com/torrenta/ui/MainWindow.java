@@ -5719,10 +5719,10 @@ public final class MainWindow {
     /** The menu bar's rows by command id: their chords are written in on a keymap change. */
     private final Map<String, List<MenuRow>> barRows = new java.util.HashMap<>();
 
-    /** Whether the menus are the macOS system menu bar's, which draws text alone (MENU-02). */
     /**
-     * Whether the menus are the system menu bar's: on macOS, except on JavaFX's headless platform
-     * (the tests'), which has no system menu bar and draws the window's own, as Linux and Windows do.
+     * Whether the menus are macOS's system menu bar's, which draws text alone (MENU-02): on macOS,
+     * except on JavaFX's headless platform (the tests'), which has no system menu bar and draws the
+     * window's own, as Linux and Windows do.
      */
     private final boolean systemMenu =
             com.torrenta.Os.isMac() && !"Headless".equalsIgnoreCase(System.getProperty("glass.platform"));
