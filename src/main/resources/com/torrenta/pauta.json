@@ -117,31 +117,7 @@
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/release/#rel-01",
       "kind": "pending",
-      "reason": "Installers are built for three targets rather than five.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REL-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/release/#rel-06",
-      "kind": "pending",
-      "reason": "No job opens the version bump after a release.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REL-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/release/#rel-07",
-      "kind": "pending",
-      "reason": "The release does not check that every expected file is there before publishing.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REL-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/release/#rel-10",
-      "kind": "pending",
-      "reason": "The installers do not ship a start-up cache.",
+      "reason": "There are no Linux arm64 or Intel macOS installers yet, because the torrent engine's library is not built for them.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -149,7 +125,7 @@
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/release/#rel-17",
       "kind": "pending",
-      "reason": "The Windows installer is not signed.",
+      "reason": "The Windows installer is signed once a certificate is chosen; the release signs it as soon as one is set.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     }
   ]

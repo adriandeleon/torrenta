@@ -112,6 +112,10 @@ anything user-visible.
 
 ### Changed
 
+- **The packaged app starts in about half the time.** Each installer carries a start-up cache
+  trained on the app itself (Java's ahead-of-time cache): the window's first frame came at 2.3 s
+  rather than 4.4 s on Linux.
+
 - **Red, amber and green only mean something.** The details pane's Pause and Resume and the RSS
   feed glyph wear the accent now; amber and green are kept for a warning and for what is done.
 

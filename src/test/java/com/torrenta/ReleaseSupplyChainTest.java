@@ -92,4 +92,32 @@ class ReleaseSupplyChainTest {
         assertTrue(staple >= 0 && launch > staple, "the app is launched after the dmg is stapled (REL-15)");
         assertTrue(step.indexOf("capture: engine=libtorrent", launch) > launch, "and its engine must start");
     }
+
+    /** REL-07: every file jreleaser.yml attaches is checked before anything is attested or published. */
+    @Test
+    void theExpectedAssetsAreCheckedBeforePublishing() throws IOException {
+        String workflow = read(".github/workflows/release.yml");
+        int check = workflow.indexOf("name: Check the expected release assets");
+        int attest = workflow.indexOf("name: Attest build provenance");
+        int publish = workflow.indexOf("name: JReleaser");
+        org.junit.jupiter.api.Assertions.assertTrue(check > 0 && check < attest && attest < publish);
+        org.junit.jupiter.api.Assertions.assertTrue(workflow.contains("jreleaser.yml"), "the list is jreleaser.yml's");
+    }
+
+    /** REL-06, REL-10, REL-17: the bump after a release, the start-up cache, the Windows signature. */
+    @Test
+    void theReleaseBumpsTrainsAndSigns() throws IOException {
+        String workflow = read(".github/workflows/release.yml");
+        String pom = read("pom.xml");
+        org.junit.jupiter.api.Assertions.assertTrue(workflow.contains("\n  bump:\n"), "the bump job");
+        org.junit.jupiter.api.Assertions.assertTrue(workflow.contains("-SNAPSHOT\""), "to the next snapshot");
+        org.junit.jupiter.api.Assertions.assertTrue(workflow.contains("TORRENTA_REQUIRE_AOT: '1'"));
+        org.junit.jupiter.api.Assertions.assertTrue(pom.contains("<id>aot-train</id>"));
+        org.junit.jupiter.api.Assertions.assertTrue(pom.contains("-XX:AOTCache=$APPDIR/torrenta.aot"));
+        org.junit.jupiter.api.Assertions.assertTrue(
+                workflow.contains("signtool"), "the .msi signed once there is a certificate");
+        int sign = workflow.indexOf("name: Sign the installer (Windows)");
+        int upload = workflow.indexOf("name: Upload", sign);
+        org.junit.jupiter.api.Assertions.assertTrue(sign > 0 && sign < upload, "signed before the upload");
+    }
 }

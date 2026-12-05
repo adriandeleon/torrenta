@@ -258,9 +258,18 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
+      # REL-10: the AOT cache is trained by launching the packaged app once (scripts/aot-train.sh), which
+      # needs a display; Linux runners have none, so the trainer runs under xvfb-run.
+      - name: Install xvfb (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y -qq xvfb
+
       - name: Package
         run: ./mvnw -B --no-transfer-progress clean -Pdist -DskipTests -Dskip.installers=false package
         shell: bash
+        env:
+          # A release without its start-up cache starts at half the speed and says nothing: fail instead.
+          TORRENTA_REQUIRE_AOT: '1'
 
       # The same check CI makes on every push: the packaged app must start its engine from the
       # image's own library. A release that fails here never reaches the upload.
@@ -275,7 +284,6 @@ jobs:
           esac
           export TORRENTA_CAPTURE="$RUNNER_TEMP/packaged.png"
           if [ "${{ runner.os }}" = "Linux" ]; then
-            sudo apt-get install -y -qq xvfb
             xvfb-run -a "$launcher" --config-dir "$RUNNER_TEMP/pkgcfg" > "$RUNNER_TEMP/packaged.log" 2>&1 || true
           else
             "$launcher" --config-dir "$RUNNER_TEMP/pkgcfg" > "$RUNNER_TEMP/packaged.log" 2>&1 || true
@@ -422,6 +430,32 @@ jobs:
           fi
           ls -la
 
+      # REL-17: the .msi is Authenticode-signed once the repository holds a certificate
+      # (WINDOWS_CERT_PFX, base64, and WINDOWS_CERT_PASSWORD); until then it ships unsigned with its
+      # build provenance attestation, and the run says so.
+      - name: Sign the installer (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        timeout-minutes: 10
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WINDOWS_CERT_PFX" ] || [ -z "$WINDOWS_CERT_PASSWORD" ]; then
+            echo "::notice title=Windows installer unsigned::set WINDOWS_CERT_PFX and WINDOWS_CERT_PASSWORD to sign the .msi"
+            exit 0
+          fi
+          signtool=$(ls "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/signtool.exe | sort | tail -1)
+          pfx="$RUNNER_TEMP/cert.pfx"
+          printf '%s' "$WINDOWS_CERT_PFX" | base64 --decode > "$pfx"
+          for msi in target/installers/*.msi; do
+            "$signtool" sign /f "$pfx" /p "$WINDOWS_CERT_PASSWORD" /fd SHA256 \
+              /tr http://timestamp.digicert.com /td SHA256 "$msi"
+            "$signtool" verify /pa "$msi"
+          done
+          rm -f "$pfx"
+
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -550,6 +584,36 @@ jobs:
           java-version: '25'
           cache: maven
 
+      # REL-07: GitHub releases are immutable, so every file jreleaser.yml attaches is checked here,
+      # on a dry run too, before anything is attested or published. The list is jreleaser.yml's own
+      # paths, so adding a format there is the one change; a file the builds made that it does not
+      # name is only a warning.
+      - name: Check the expected release assets
+        shell: bash
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          mapfile -t expected < <(sed -n "s/^ *- path: '\(artifacts\/[^']*\)'.*/\1/p" jreleaser.yml \
+            | sed "s/{{projectVersion}}/$VERSION/g" | sort -u)
+          [ "${#expected[@]}" -gt 0 ] || { echo "::error::no paths found in jreleaser.yml"; exit 1; }
+          declare -A wanted
+          missing=0
+          for file in "${expected[@]}"; do
+            wanted[$file]=1
+            if [ -s "$file" ]; then
+              echo "ok       $file"
+            else
+              echo "::error::missing release asset: $file"
+              missing=$((missing + 1))
+            fi
+          done
+          for file in artifacts/*; do
+            [ -n "${wanted[$file]:-}" ] || echo "::warning::not attached by jreleaser.yml: $file"
+          done
+          [ "$missing" = 0 ] || { echo "::error::$missing expected file(s) missing; nothing was published"; exit 1; }
+          echo "- All ${#expected[@]} release assets present" >> "$GITHUB_STEP_SUMMARY"
+
       # A signed statement, kept by GitHub, that each download was built by this workflow from this
       # commit (REL-18):
       #   gh attestation verify <file> --repo adriandeleon/torrenta --source-ref refs/tags/vX.Y.Z
@@ -627,3 +691,65 @@ jobs:
             out/jreleaser/package/
           retention-days: 7
           if-no-files-found: ignore
+
+  # REL-06: once a release is out, opens the pull request that sets master to the next -SNAPSHOT.
+  # Only for a plain vX.Y.Z tag, and only while master still carries the released version: anything
+  # else means a person got there first.
+  bump:
+    name: Reopen master for development
+    needs: [preflight, release]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      RELEASED: ${{ needs.preflight.outputs.version }}
+    steps:
+      # The one checkout that keeps its credentials: this job pushes a branch.
+      - name: Check out master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Open the pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          current=$(./mvnw -B -q --no-transfer-progress help:evaluate -Dexpression=project.version -DforceStdout)
+          if [ "$current" != "$RELEASED" ]; then
+            echo "master is at $current, not $RELEASED: nothing to bump."
+            exit 0
+          fi
+          IFS=. read -r major minor patch <<< "$RELEASED"
+          next="$major.$minor.$((patch + 1))-SNAPSHOT"
+          branch="chore/reopen-$major.$minor.$((patch + 1))"
+          title="Reopen master at $next after $GITHUB_REF_NAME"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "$branch already exists: nothing to do."
+            exit 0
+          fi
+          ./mvnw -B -q --no-transfer-progress versions:set -DnewVersion="$next" -DgenerateBackupPoms=false
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -am "$title"
+          git push origin "$branch"
+          body="$GITHUB_REF_NAME is published. This sets \`pom.xml\` to $next. Close and reopen this pull request to run the required checks (a pull request opened by GITHUB_TOKEN starts no workflows)."
+          if url=$(gh pr create --base master --head "$branch" --title "$title" --body "$body"); then
+            echo "Merge [the pull request]($url) to reopen master at \`$next\`." >> "$GITHUB_STEP_SUMMARY"
+          else
+            compare="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/master...$branch?expand=1"
+            echo "::warning::could not open the pull request; $branch is pushed: $compare"
+            echo "[Open the pull request]($compare) for \`$branch\` and merge it." >> "$GITHUB_STEP_SUMMARY"
+          fi
