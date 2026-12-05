@@ -3,6 +3,7 @@ package com.torrenta.ui;
 import java.util.List;
 
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.DoubleBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
@@ -217,7 +218,11 @@ final class MenuRow {
         HBox box = new HBox(icon, title, spacer, chord);
         box.setAlignment(Pos.CENTER_LEFT);
         box.setMaxWidth(Double.MAX_VALUE);
-        UiZoom.factor().addListener((o, was, now) -> margins(title, chord));
+        // Through a binding the row holds: a listener on the static factor itself would keep every
+        // row, and the window behind it, alive for good (the test fork ran out of heap).
+        DoubleBinding zoom = UiZoom.times(1);
+        zoom.addListener((o, was, now) -> margins(title, chord));
+        box.getProperties().put(ZOOM_KEY, zoom);
         margins(title, chord);
         // A row drawn from nodes has no text of its own: a screen reader reads its content's.
         box.accessibleTextProperty()
@@ -296,6 +301,7 @@ final class MenuRow {
     static final String UNAVAILABLE = "unavailable";
 
     private static final String REASON_TIP = MenuRow.class.getName() + ".reason";
+    private static final String ZOOM_KEY = MenuRow.class.getName() + ".zoom";
 
     /**
      * Shows a row as available, or as unavailable with {@code reason}: grayed, the reason its tooltip

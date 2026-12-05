@@ -769,6 +769,13 @@ code does about it. Read the entries for the part you are about to change before
   is close-to-tray working. Off screen (hidden to the tray or minimised, `PollWork`) the poll keeps the port clock, the interface watch, the leak check, the tray and the badge, and skips the detail fetch, the free-space read and the FX hand-off; the Statistics window, its own stage, is updated while it shows (it hides with the main window but stays up when that is minimised), and the way back draws the last frame at once (`drawNow`). `iconify`, `deiconify`, `tray-show` and `wait:<ms>` (the actions after it run that much later) drive it; a `poll=` line counts ticks drawn and skipped and the catch-up's delay. `busctl --user` can read the item (`org.kde.StatusNotifierItem-<pid>-1`:
   `ToolTip`, `/MenuBar GetLayout`) and click its items (`Event isvu <id> clicked s "" 0`).
 
+- **Nothing a window makes may hang on something static.** A listener added straight to
+  `UiZoom.factor()` (each menu row once had one) or a signal handler left on dbus-java's system
+  bus connection, which `DBusConnectionBuilder.forSystemBus()` shares and `close` only counts down
+  (`SystemConditions.Linux` removes its handlers first), kept every window a test opened: the
+  window tests' fork ran out of heap on macOS. Bind through `UiZoom.times`, whose binding the
+  factor holds weakly, and keep what must listen in the node's properties.
+
 - **Downloads from links are curl processes, and everything about them goes in on stdin.**
   `Curl.command` is `curl --disable --config -` and nothing else (no `~/.curlrc`, and a token in
   the link or the proxy's password never shows in a process list); `Curl.config` writes the rest.
