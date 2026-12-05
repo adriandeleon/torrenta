@@ -6,6 +6,8 @@ anything user-visible.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-05
+
 ### Added
 
 - **`--new-instance`** starts a second Torrenta rather than handing the command line to the one

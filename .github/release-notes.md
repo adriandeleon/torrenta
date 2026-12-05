@@ -12,6 +12,8 @@ may warn on first run.
 
 **Linux (x86_64)** — download the DEB or RPM below. On Debian or Ubuntu, install with
 `sudo apt install ./Torrenta-*.deb`; on Fedora, install with `sudo dnf install ./Torrenta-*.rpm`.
+On any other distribution, the AppImage runs as it is (`chmod +x` it first), and the `.tar.gz`
+unpacks to a folder whose `bin/Torrenta` starts it.
 
 Verify a download against `checksums_sha256.txt`. The DEB and RPM are also signed: import
 `torrenta-signing-key.asc` (`gpg --import torrenta-signing-key.asc`) and run
