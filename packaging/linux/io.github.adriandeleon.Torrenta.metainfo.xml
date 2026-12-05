@@ -68,6 +68,20 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="0.5.0" date="2026-12-05">
+      <description>
+        <p>
+          Keymaps (CUA, Emacs and the editors'), every setting and right-click action in the
+          Command Palette, a zoom for the whole interface, start at login, and screen readers
+          that can name every control.
+        </p>
+        <p>
+          The packaged app starts in about half the time, passwords and API keys are kept in the
+          system's keychain, and the Linux packages are signed and offered as an AppImage too.
+        </p>
+      </description>
+      <url type="details">https://github.com/adriandeleon/torrenta/releases/tag/v0.5.0</url>
+    </release>
     <release version="0.4.1" date="2026-10-28">
       <description>
         <p>
