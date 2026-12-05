@@ -40,6 +40,12 @@ What the image carries, and why it is laid out so:
   and a resource in a named module is encapsulated, so `-Pdist` unpacks `lib/<arch>/libtorrent4j.*`
   as app content and the launcher points `-Dlibtorrent4j.jni.path` at it
   ([gotchas.md](gotchas.md)).
+- **A start-up cache** (REL-10): after jpackage, `scripts/aot-train.sh` launches the image once
+  (its own runtime, the launcher's options read from `Torrenta.cfg`, a fresh config folder, quitting
+  after the first frame) with `-XX:AOTCacheOutput`, and the launcher loads `$APPDIR/torrenta.aot`
+  with `-XX:AOTCache`; a missing or stale cache only means an uncached start. Measured on Linux: the
+  first frame at 2.3 s rather than 4.4 s (`scripts/measure-startup.sh`). `-Dskip.aot=true` skips it;
+  the release sets `TORRENTA_REQUIRE_AOT=1` so a release cannot ship without it.
 - **Precompiled stylesheets** (PERF-17): `-Pdist` runs `ui.StyleCompiler` at `process-classes`, which
   writes a `.bss` beside each `.css` under `com/torrenta/styles/` before jlink takes the classes; the
   app loads the `.bss` at 100 % zoom and scales the `.css` at any other. A plain `./mvnw verify` makes
