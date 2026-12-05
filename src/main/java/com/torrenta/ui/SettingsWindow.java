@@ -19,7 +19,6 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.Control;
@@ -155,6 +154,7 @@ final class SettingsWindow {
     private static final String[] OWNED_KEYS = concat(
             new String[] {
                 Settings.UI_LANGUAGE,
+                Settings.UI_KEYMAP,
                 Settings.THEME,
                 Settings.UPDATE_CHECK,
                 Settings.ADD_START_PAUSED,
@@ -352,6 +352,11 @@ final class SettingsWindow {
     String rssStatus() {
         if (rssDialog != null && rssDialog.isShowing()) return rssDialog.statusText();
         return rssStatusLabel == null ? "" : rssStatusLabel.getText();
+    }
+
+    /** Picks keymap {@code id} on the Keyboard page, as a hand would; the listener writes and applies. */
+    void keymapForCapture(String id) {
+        keymap.setValue(id);
     }
 
     /** Chooses the two layout rows as a person would, by id ({@code right/bottom}); the listeners write and apply. */
@@ -630,13 +635,13 @@ final class SettingsWindow {
     @Initializer // build() makes every page
     private void buildSync(VBox page) {
         VBox repository = section(page, tr("settings.sync.repository"));
-        syncEnabled = new CheckBox();
+        syncEnabled = new SettingSwitch();
         syncEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             if (now) connectSync();
             else {
                 settings.setSyncEnabled(false);
-                settings.saveLater();
+                savedHere();
                 if (sync != null) sync.settingsChanged();
             }
         });
@@ -658,7 +663,7 @@ final class SettingsWindow {
         // Installed after the Enter handler above, which it runs after writing the URL.
         TextCommit.onEnterOrBlur(syncUrl, () -> loading, now -> {
             settings.setSyncUrl(now);
-            settings.saveLater();
+            savedHere();
             if (sync != null) sync.settingsChanged();
         });
         // Everything on the page waits for the switch; Create also for an empty URL.
@@ -687,7 +692,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(syncBranch, () -> loading, now -> {
             if (loading) return;
             settings.setSyncBranch(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.SYNC,
@@ -704,7 +709,7 @@ final class SettingsWindow {
         syncInterval.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setSyncIntervalMinutes(now);
-            settings.saveLater();
+            savedHere();
             if (sync != null) sync.settingsChanged();
         });
         row(
@@ -763,31 +768,26 @@ final class SettingsWindow {
         }
         settings.setSyncUrl(url);
         settings.setSyncEnabled(true);
-        settings.saveLater();
+        savedHere();
         if (sync == null) return;
         syncStatus.setText(tr("settings.sync.looking"));
         sync.preview(url, settings.syncBranch(), report -> {
             if (!report.ok()) {
                 settings.setSyncEnabled(false);
-                settings.saveLater();
+                savedHere();
                 syncStatus.setText(report.summary());
                 return;
             }
             if (!report.received().isEmpty()) {
-                Alert ask = new Alert(
-                        Alert.AlertType.CONFIRMATION,
+                if (!RemoveConfirm.askPlain(
+                        stage,
+                        tr("settings.sync.connectHeader"),
                         tr(
                                 "settings.sync.connectQuestion",
                                 report.received().size(),
-                                report.conflicts().size()));
-                ask.setTitle(tr("settings.sync.connectHeader"));
-                ask.setHeaderText(tr("settings.sync.connectHeader"));
-                ask.initOwner(stage);
-                DialogPanes.styled(ask.getDialogPane());
-                StockButtons.translate(ask);
-                if (!StockButtons.confirmed(ask.showAndWait())) {
+                                report.conflicts().size()))) {
                     settings.setSyncEnabled(false);
-                    settings.saveLater();
+                    savedHere();
                     syncStatus.setText(tr("settings.sync.notConnected"));
                     return;
                 }
@@ -836,13 +836,11 @@ final class SettingsWindow {
     }
 
     private void disconnectSync() {
-        Alert ask = new Alert(Alert.AlertType.CONFIRMATION, tr("settings.sync.disconnectQuestion"));
-        ask.setTitle(tr("settings.sync.disconnect"));
-        ask.setHeaderText(tr("settings.sync.disconnect"));
-        ask.initOwner(stage);
-        DialogPanes.styled(ask.getDialogPane());
-        ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.sync.disconnect"));
-        if (ask.showAndWait().orElse(null) != yes) return;
+        if (!RemoveConfirm.ask(
+                stage,
+                tr("settings.sync.disconnect"),
+                tr("settings.sync.disconnectQuestion"),
+                tr("settings.sync.disconnect"))) return;
         if (sync != null) sync.disconnect();
         reload();
     }
@@ -883,11 +881,11 @@ final class SettingsWindow {
     @Initializer // build() makes every page
     private void buildRemote(VBox page) {
         VBox server = section(page, tr("settings.remote.server"));
-        remoteEnabled = new CheckBox();
+        remoteEnabled = new SettingSwitch();
         remoteEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setWebApiEnabled(now);
-            settings.saveLater();
+            savedHere();
             applyRemote();
         });
         row(
@@ -903,7 +901,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(remoteAddress, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiAddress(now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -920,7 +918,7 @@ final class SettingsWindow {
         remotePort.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setWebApiPort(now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -932,10 +930,11 @@ final class SettingsWindow {
                 tr("settings.remote.port.keywords"));
         remoteDomains = new TextField();
         remoteDomains.setPrefColumnCount(14);
-        TextCommit.onEnterOrBlur(remoteDomains, () -> loading, now -> {
+        // A * would switch the Host check off: the file may hold one, this row never writes it (SET-16).
+        TextCommit.onEnterOrBlur(remoteDomains, () -> loading, SecurityOptions::domainsAllowed, now -> {
             if (loading) return;
             settings.setWebApiDomains(now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -952,7 +951,7 @@ final class SettingsWindow {
             if (loading) return;
             // Read at each add: nothing to restart.
             settings.setWebApiRoots(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.REMOTE,
@@ -967,7 +966,7 @@ final class SettingsWindow {
             if (loading) return;
             // Read at each request: nothing to restart.
             settings.setWebApiRootFolder(now);
-            settings.saveLater();
+            savedHere();
         });
         Button browseRoot = new Button(tr("common.browse"));
         browseRoot.setOnAction(e -> {
@@ -990,7 +989,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(remoteUsername, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiUsername(now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -1027,7 +1026,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(remoteHttpsFile, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiHttps(now, remoteHttpsPassword.getText());
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         Button browse = new Button(tr("common.browse"));
@@ -1052,7 +1051,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(remoteHttpsPassword, () -> loading, now -> {
             if (loading) return;
             settings.setWebApiHttps(remoteHttpsFile.getText(), now);
-            settings.saveLater();
+            savedHere();
             remotePause.playFromStart();
         });
         row(
@@ -1091,7 +1090,7 @@ final class SettingsWindow {
             java.util.Arrays.fill(typed, '\0');
             javafx.application.Platform.runLater(() -> {
                 settings.setWebApiPasswordHash(hash);
-                settings.saveLater();
+                savedHere();
                 refreshRemotePasswordState();
                 applyRemote();
             });
@@ -1121,7 +1120,7 @@ final class SettingsWindow {
         remoteWarning.setManaged(exposed);
         boolean offer = status.freePort() > 0;
         remoteUseFree.setUserData(offer ? status.freePort() : null);
-        remoteUseFree.setText(offer ? tr("settings.remote.useFree", String.valueOf(status.freePort())) : "");
+        remoteUseFree.setText(offer ? tr("settings.remote.useFree", status.freePort()) : "");
         remoteUseFree.setVisible(offer);
         remoteUseFree.setManaged(offer);
     }
@@ -1247,6 +1246,41 @@ final class SettingsWindow {
         this.settings = settings;
         build();
         installTableMenus();
+        // A setting changed elsewhere (the main window's View menu, the palette, the web API, sync)
+        // reaches this window at once (SET-05).
+        settings.addSavedListener(() -> javafx.application.Platform.runLater(this::savedElsewhere));
+    }
+
+    /** The preferences as this window last showed them or wrote them. */
+    private Map<String, String> shown = Map.of();
+
+    /**
+     * FX thread, after a save: while this window shows, a preference that differs from what it last
+     * showed or wrote was changed elsewhere, and the controls are reloaded. A change made here moved
+     * the record first ({@link #savedHere}), so a row being edited is never redrawn under the person.
+     */
+    void savedElsewhere() {
+        if (!stage.isShowing() || loading) return;
+        if (showsNow().equals(shown)) return;
+        reload();
+    }
+
+    /**
+     * What this window's rows show: the keys Reset owns and the key bindings. A key the main window
+     * keeps on its own (a column layout written as the rows' density changes) is not one of them.
+     */
+    private Map<String, String> showsNow() {
+        Map<String, String> out = ownedValues();
+        settings.preferences().forEach((key, value) -> {
+            if (key.startsWith("keys.")) out.put(key, value);
+        });
+        return out;
+    }
+
+    /** Every write of this window's: the record of what it shows moved, then the save off the FX thread. */
+    private void savedHere() {
+        shown = showsNow();
+        settings.saveLater();
     }
 
     /**
@@ -1474,7 +1508,8 @@ final class SettingsWindow {
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
         for (int i = 0; i < idsAndTexts.length; i += 2) {
             Runnable action = tableAction(idsAndTexts[i]);
-            javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(idsAndTexts[i + 1]);
+            javafx.scene.control.MenuItem item =
+                    ContextMenus.tag(new javafx.scene.control.MenuItem(idsAndTexts[i + 1]), idsAndTexts[i]);
             item.setOnAction(e -> action.run());
             menu.getItems().add(item);
         }
@@ -1603,7 +1638,6 @@ final class SettingsWindow {
         return items;
     }
 
-    /** Group headers are labels, not choices — they must not be selectable or clickable. */
     /**
      * Wide enough for the longest page title in the interface language (German's "Warteschlange und
      * Verteilungslimits" is twice the English), never narrower than the 190 the English layout had,
@@ -1619,6 +1653,7 @@ final class SettingsWindow {
         return Math.max(190, Math.ceil(widest) + 30 + Icons.MENU_SIZE + 8 + 14);
     }
 
+    /** Group headers are labels, not choices — they must not be selectable or clickable. */
     private final class SidebarCell extends ListCell<Object> {
         @Override
         protected void updateItem(Object item, boolean empty) {
@@ -1703,17 +1738,16 @@ final class SettingsWindow {
      * reloaded, and everything those keys drive re-applied, as a live edit of each would have.
      */
     private void resetToDefaults() {
-        Alert ask = new Alert(Alert.AlertType.CONFIRMATION, tr("settings.reset.question"));
-        ask.setTitle(tr("settings.reset"));
-        ask.setHeaderText(tr("settings.reset.header"));
-        ask.initOwner(stage);
-        DialogPanes.styled(ask.getDialogPane());
-        ButtonType yes = RemoveConfirm.destructive(ask, tr("settings.reset"));
-        if (ask.showAndWait().orElse(null) != yes) return;
+        if (!RemoveConfirm.ask(
+                stage,
+                tr("settings.reset"),
+                tr("settings.reset.header"),
+                tr("settings.reset.question"),
+                tr("settings.reset"))) return;
         Map<String, String> before = ownedValues();
         settings.reset(OWNED_KEYS);
         settings.replaceKeyBindings(Map.of());
-        settings.saveLater();
+        savedHere();
         Set<ResetHook> hooks = resetHooks(before, ownedValues());
         reload();
         if (hooks.contains(ResetHook.THEME)) {
@@ -1838,7 +1872,6 @@ final class SettingsWindow {
         return query != null && !query.isEmpty();
     }
 
-    /** The search box's text and the page shown, for a capture. */
     /** Turns the Sync page's switch on or off, as a click does; for a capture. */
     void syncSwitchForCapture(boolean on) {
         selectPageForCapture("SYNC");
@@ -1869,6 +1902,7 @@ final class SettingsWindow {
                 + syncStatus.getText().replace('\n', ' ') + "\"";
     }
 
+    /** The search box's text and the page shown, for a capture. */
     String searchStateForCapture() {
         Object page = sidebar.getSelectionModel().getSelectedItem();
         return "query=\"" + search.getText() + "\" page=" + (page instanceof Category c ? c.name() : "none");
@@ -2061,6 +2095,11 @@ final class SettingsWindow {
     private final Map<String, KeyRow> keyRows = new java.util.LinkedHashMap<>();
 
     private List<Keybindings.Command> keyCommands = List.of();
+    /** The commands on the keymap in force, asked again when the keymap changes. */
+    private java.util.function.Supplier<List<Keybindings.Command>> keyCommandsSource = List::of;
+    /** The keymap the key bindings are laid over (KBD-09, KBD-11). */
+    private ChoiceBox<String> keymap;
+
     private Map<String, javafx.scene.input.KeyCombination> keyDefaults = Map.of();
     /** Told after the key bindings changed; the main window moves every chord. */
     private Runnable onKeysChanged = () -> {};
@@ -2075,6 +2114,34 @@ final class SettingsWindow {
     private void buildKeyboard(VBox page) {
         keyboardPage = page;
         VBox all = section(page, tr("settings.keys.section"));
+        keymap = new ChoiceBox<>();
+        keymap.getItems().addAll(Keymap.PRESETS);
+        keymap.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(@Nullable String id) {
+                return id == null ? "" : Keymap.name(id);
+            }
+
+            @Override
+            public String fromString(String s) {
+                return s;
+            }
+        });
+        keymap.valueProperty().addListener((o, was, now) -> {
+            if (loading || now == null) return;
+            settings.setKeymap(now);
+            savedHere();
+            refreshKeyDefaults();
+            reloadKeys();
+            onKeysChanged.run();
+        });
+        row(
+                Category.KEYBOARD,
+                all,
+                tr("settings.keys.keymap"),
+                tr("settings.keys.keymap.desc"),
+                keymap,
+                tr("settings.keys.keymap.keywords"));
         Button resetAll = new Button(tr("settings.keys.resetAll"));
         resetAll.setOnAction(e -> confirmResetKeys());
         row(
@@ -2096,9 +2163,9 @@ final class SettingsWindow {
      * whose it is, and the same chord again moves it, which keeps the whole exchange on the
      * keyboard. Backspace or Delete on its own removes the chord.
      */
-    void setKeyboard(List<Keybindings.Command> commands, Runnable onChanged) {
-        keyCommands = List.copyOf(commands);
-        keyDefaults = Keybindings.defaults(keyCommands);
+    void setKeyboard(java.util.function.Supplier<List<Keybindings.Command>> commands, Runnable onChanged) {
+        keyCommandsSource = commands;
+        refreshKeyDefaults();
         onKeysChanged = onChanged;
         Map<String, VBox> sections = new java.util.LinkedHashMap<>();
         for (Keybindings.Command command : keyCommands) {
@@ -2231,20 +2298,14 @@ final class SettingsWindow {
     }
 
     private boolean confirmKeys(String title, String header, String detail) {
-        Alert ask = new Alert(Alert.AlertType.CONFIRMATION, detail);
-        ask.setTitle(title);
-        ask.setHeaderText(header);
-        ask.initOwner(stage);
-        DialogPanes.styled(ask.getDialogPane());
         // The title is the action's verb: Reset All Shortcuts, Reset.
-        ButtonType yes = RemoveConfirm.destructive(ask, title);
-        return ask.showAndWait().orElse(null) == yes;
+        return RemoveConfirm.ask(stage, title, header, detail, title);
     }
 
     /** One write and one change: the rows reload, the window moves every chord. */
     private void writeKeys(Map<String, String> stored) {
         settings.replaceKeyBindings(stored);
-        settings.saveLater();
+        savedHere();
         reloadKeys();
         onKeysChanged.run();
     }
@@ -2272,6 +2333,12 @@ final class SettingsWindow {
         status.setStyle(refusal ? "-fx-text-fill: -state-error;" : "-fx-text-fill: -state-warning;");
         status.setVisible(message != null);
         status.setManaged(message != null);
+    }
+
+    /** The commands and their defaults on the keymap in force, after the keymap changed. */
+    private void refreshKeyDefaults() {
+        keyCommands = List.copyOf(keyCommandsSource.get());
+        keyDefaults = Keybindings.defaults(keyCommands);
     }
 
     private void reloadKeys() {
@@ -2372,7 +2439,7 @@ final class SettingsWindow {
         language.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setUiLanguage(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -2384,11 +2451,11 @@ final class SettingsWindow {
 
         VBox appearance = section(page, tr("settings.general.appearance"));
         // First: it decides how much of the rest of the window there is.
-        simple = new CheckBox();
+        simple = new SettingSwitch();
         simple.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setSimple(now);
-            settings.saveLater();
+            savedHere();
             onSimpleChanged.run();
         });
         row(
@@ -2414,7 +2481,7 @@ final class SettingsWindow {
         theme.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setTheme(now);
-            settings.saveLater();
+            savedHere();
             // Global: every open window restyles, this one included, its frame and buttons too.
             Theme.forSetting(now).apply();
             onAppearanceChanged.run();
@@ -2431,7 +2498,7 @@ final class SettingsWindow {
         density.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setDensity(now.id());
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         row(
@@ -2458,7 +2525,7 @@ final class SettingsWindow {
         zoom.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setUiZoom(now);
-            settings.saveLater();
+            savedHere();
             UiZoom.applySoon(now, p -> p == settings.uiZoom());
         });
         row(
@@ -2475,7 +2542,7 @@ final class SettingsWindow {
             if (loading || now == null) return;
             settings.setSidebar(now.shown());
             if (now.shown()) settings.setSidebarSide(now.id());
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         row(
@@ -2491,7 +2558,7 @@ final class SettingsWindow {
             if (loading || now == null) return;
             settings.setDetailVisible(now.shown());
             if (now.shown()) settings.setDetailSide(now.id());
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         row(
@@ -2501,11 +2568,11 @@ final class SettingsWindow {
                 tr("settings.general.detailPlace.desc"),
                 detailPlace,
                 tr("settings.general.detailPlace.keywords"));
-        stateColors = new CheckBox();
+        stateColors = new SettingSwitch();
         stateColors.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setStateColors(now);
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         row(
@@ -2515,11 +2582,11 @@ final class SettingsWindow {
                 tr("settings.general.stateColors.desc"),
                 stateColors,
                 tr("settings.general.stateColors.keywords"));
-        extendedWindow = new CheckBox();
+        extendedWindow = new SettingSwitch();
         extendedWindow.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setExtendedWindow(now);
-            settings.saveLater();
+            savedHere();
             onAppearanceChanged.run();
         });
         // Not offered on macOS: the menu belongs to the system menu bar there, so the setting could
@@ -2535,11 +2602,11 @@ final class SettingsWindow {
                 tr("settings.general.extendedWindow.keywords"));
 
         VBox trayBox = section(page, tr("settings.general.systemTray"));
-        tray = new CheckBox();
+        tray = new SettingSwitch();
         tray.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setTray(now);
-            settings.saveLater();
+            savedHere();
             onTrayChanged.run();
         });
         row(
@@ -2549,11 +2616,11 @@ final class SettingsWindow {
                 tr("settings.general.trayIcon.desc"),
                 tray,
                 tr("settings.general.trayIcon.keywords"));
-        closeToTray = new CheckBox();
+        closeToTray = new SettingSwitch();
         closeToTray.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setCloseToTray(now);
-            settings.saveLater();
+            savedHere();
         });
         // Bound, never set: setDisable on a bound property throws.
         closeToTray.disableProperty().bind(tray.selectedProperty().not());
@@ -2566,11 +2633,11 @@ final class SettingsWindow {
                 tr("settings.general.closeToTray.keywords"));
 
         VBox desktop = section(page, tr("settings.general.operatingSystem"));
-        osHandler = new CheckBox();
+        osHandler = new SettingSwitch();
         osHandler.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setOsHandler(now);
-            settings.saveLater();
+            savedHere();
             onHandlerChanged.run();
         });
         row(
@@ -2580,11 +2647,11 @@ final class SettingsWindow {
                 tr("settings.general.osHandler.desc"),
                 osHandler,
                 tr("settings.general.osHandler.keywords"));
-        osBadge = new CheckBox();
+        osBadge = new SettingSwitch();
         osBadge.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setOsBadge(now);
-            settings.saveLater();
+            savedHere();
             onBadgeChanged.run();
         });
         row(
@@ -2594,7 +2661,7 @@ final class SettingsWindow {
                 tr("settings.general.osBadge.desc"),
                 osBadge,
                 tr("settings.general.osBadge.keywords"));
-        autostart = new CheckBox();
+        autostart = new SettingSwitch();
         // Not a setting: the box shows the entry, read off the FX thread, and a click writes it.
         autostart.setDisable(true);
         autostart.selectedProperty().addListener((o, was, now) -> {
@@ -2608,11 +2675,11 @@ final class SettingsWindow {
                 tr("settings.general.autostart.desc"),
                 autostart,
                 tr("settings.general.autostart.keywords"));
-        autostartInTray = new CheckBox();
+        autostartInTray = new SettingSwitch();
         autostartInTray.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAutostartInTray(now);
-            settings.saveLater();
+            savedHere();
             // The entry carries the argument, so one that runs is written again.
             if (autostart.isSelected()) writeAutostart(true);
         });
@@ -2634,7 +2701,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(downloadDir, () -> loading, now -> {
             if (loading || now.isBlank()) return;
             settings.downloadDir(Path.of(now.trim()));
-            settings.saveLater();
+            savedHere();
         });
         Button browse = new Button(tr("common.browse"));
         browse.setOnAction(e -> {
@@ -2652,11 +2719,11 @@ final class SettingsWindow {
                 new HBox(6, downloadDir, browse),
                 tr("settings.general.downloadDir.keywords"),
                 Engine.Capability.LOCAL_FILES);
-        removeToTrash = new CheckBox();
+        removeToTrash = new SettingSwitch();
         removeToTrash.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setRemoveToTrash(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -2667,18 +2734,18 @@ final class SettingsWindow {
                 tr("settings.general.removeToTrash.keywords"),
                 Engine.Capability.LOCAL_FILES);
 
-        incompleteEnabled = new CheckBox();
+        incompleteEnabled = new SettingSwitch();
         incompleteEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setIncompleteEnabled(now);
-            settings.saveLater();
+            savedHere();
         });
         incompleteDir = new TextField();
         incompleteDir.setPrefColumnCount(22);
         TextCommit.onEnterOrBlur(incompleteDir, () -> loading, now -> {
             if (loading || now.isBlank()) return;
             settings.setIncompleteDir(Path.of(now.trim()));
-            settings.saveLater();
+            savedHere();
         });
         incompleteDir
                 .disableProperty()
@@ -2704,11 +2771,11 @@ final class SettingsWindow {
                 incompleteRow,
                 tr("settings.general.incompleteDir.keywords"),
                 Engine.Capability.STORAGE_OPTIONS);
-        partSuffix = new CheckBox();
+        partSuffix = new SettingSwitch();
         partSuffix.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setPartSuffix(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -2718,11 +2785,11 @@ final class SettingsWindow {
                 partSuffix,
                 tr("settings.general.partSuffix.keywords"),
                 Engine.Capability.STORAGE_OPTIONS);
-        preallocate = new CheckBox();
+        preallocate = new SettingSwitch();
         preallocate.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setPreallocate(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -2734,11 +2801,11 @@ final class SettingsWindow {
                 Engine.Capability.STORAGE_OPTIONS);
 
         VBox updates = section(page, tr("settings.general.updates"));
-        updateCheck = new CheckBox();
+        updateCheck = new SettingSwitch();
         updateCheck.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setUpdateCheck(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.GENERAL,
@@ -3083,7 +3150,7 @@ final class SettingsWindow {
         rssMinutes.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setRssRefreshMinutes(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.RSS,
@@ -3092,11 +3159,11 @@ final class SettingsWindow {
                 tr("settings.rss.refreshMinutes.desc"),
                 rssMinutes,
                 tr("settings.rss.refreshMinutes.keywords"));
-        rssAutoDownload = new CheckBox();
+        rssAutoDownload = new SettingSwitch();
         rssAutoDownload.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setRssAutoDownload(now);
-            settings.saveLater();
+            savedHere();
             reloadRules();
         });
         row(
@@ -3576,7 +3643,7 @@ final class SettingsWindow {
         Set<String> off = new LinkedHashSet<>(settings.disabledSearchDefinitions());
         if (!off.remove(selected.id())) off.add(selected.id());
         settings.setDisabledSearchDefinitions(off);
-        settings.saveLater();
+        savedHere();
         reloadDefinitions();
         definitionTable.getSelectionModel().select(selected);
         onSearchProvidersChanged.run();
@@ -3924,7 +3991,7 @@ final class SettingsWindow {
         list.remove(selected);
         if (settings.engineProfile().equals(selected.id())) {
             settings.setEngineProfile(EngineProfile.LOCAL_ID);
-            settings.saveLater();
+            savedHere();
         }
         saveProfiles(list, null);
     }
@@ -3953,7 +4020,7 @@ final class SettingsWindow {
         EngineProfile selected = profileTable.getSelectionModel().getSelectedItem();
         if (selected == null) return;
         settings.setEngineProfile(selected.id());
-        settings.saveLater();
+        savedHere();
         reloadProfiles();
         profileTable.getSelectionModel().select(selected);
         profileStatusLabel.setText(tr("settings.engine.nextStart", selected.displayName()));
@@ -4130,17 +4197,17 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(field, () -> loading, now -> {
             if (loading) return;
             settings.setEventCommand(kind, now);
-            settings.saveLater();
+            savedHere();
         });
         return field;
     }
 
     private CheckBox notifyBox(EngineEvent.Kind kind) {
-        CheckBox box = new CheckBox();
+        CheckBox box = new SettingSwitch();
         box.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setNotifies(kind, now);
-            settings.saveLater();
+            savedHere();
         });
         return box;
     }
@@ -4148,11 +4215,11 @@ final class SettingsWindow {
     @Initializer // build() makes every page
     private void buildAdding(VBox page) {
         VBox defaults = section(page, tr("settings.adding.defaults"));
-        addStartPaused = new CheckBox();
+        addStartPaused = new SettingSwitch();
         addStartPaused.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddStartPaused(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4161,11 +4228,11 @@ final class SettingsWindow {
                 tr("settings.adding.startPaused.desc"),
                 addStartPaused,
                 tr("settings.adding.startPaused.keywords"));
-        addSequential = new CheckBox();
+        addSequential = new SettingSwitch();
         addSequential.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddSequential(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4180,7 +4247,7 @@ final class SettingsWindow {
         addLayout.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setAddContentLayout(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4190,11 +4257,11 @@ final class SettingsWindow {
                 addLayout,
                 tr("settings.adding.layout.keywords"),
                 Engine.Capability.CONTENT_LAYOUT);
-        addWithoutAsking = new CheckBox();
+        addWithoutAsking = new SettingSwitch();
         addWithoutAsking.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddWithoutAsking(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4204,11 +4271,16 @@ final class SettingsWindow {
                 addWithoutAsking,
                 tr("settings.adding.withoutAsking.keywords"));
         addUnsafeContent = new ChoiceBox<>();
-        addUnsafeContent.getItems().addAll(UnsafeContent.values());
+        // Add anyway is never offered, only shown while the file holds it (SET-16).
+        addUnsafeContent.getItems().setAll(SecurityOptions.unsafeChoices(UnsafeContent.SKIP));
         addUnsafeContent.valueProperty().addListener((o, was, now) -> {
-            if (loading || now == null) return;
+            if (loading || now == null || now == UnsafeContent.ADD) return;
             settings.setAddUnsafeContent(now.name());
-            settings.saveLater();
+            savedHere();
+            // Once left, Add anyway is gone from the row.
+            if (addUnsafeContent.getItems().contains(UnsafeContent.ADD))
+                javafx.application.Platform.runLater(
+                        () -> addUnsafeContent.getItems().remove(UnsafeContent.ADD));
         });
         row(
                 Category.ADDING,
@@ -4222,7 +4294,7 @@ final class SettingsWindow {
         addDedup.valueProperty().addListener((o, was, now) -> {
             if (loading || now == null) return;
             settings.setAddDedup(now.name());
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4232,11 +4304,11 @@ final class SettingsWindow {
                 addDedup,
                 tr("settings.adding.dedup.keywords"),
                 Engine.Capability.DEDUP);
-        addProbePrivate = new CheckBox();
+        addProbePrivate = new SettingSwitch();
         addProbePrivate.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setAddProbePrivate(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4293,11 +4365,11 @@ final class SettingsWindow {
                 followHours,
                 tr("settings.adding.followHours.keywords"),
                 Engine.Capability.MUTABLE);
-        followRemoveOld = new CheckBox();
+        followRemoveOld = new SettingSwitch();
         followRemoveOld.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.setFollowRemoveOld(now);
-            settings.saveLater();
+            savedHere();
         });
         row(
                 Category.ADDING,
@@ -4596,11 +4668,11 @@ final class SettingsWindow {
     @Initializer // build() makes every page
     private void buildIpFilter(VBox page) {
         VBox list = section(page, tr("settings.ipFilter.blocklist"));
-        ipFilterEnabled = new CheckBox();
+        ipFilterEnabled = new SettingSwitch();
         ipFilterEnabled.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_ENABLED, String.valueOf(now));
-            settings.saveLater();
+            savedHere();
             onIpFilterChanged.accept(false);
         });
         row(
@@ -4616,7 +4688,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(ipFilterUrl, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_URL, now.trim());
-            settings.saveLater();
+            savedHere();
         });
         Button refresh = new Button(tr("settings.ipFilter.downloadNow"));
         refresh.setOnAction(e -> onIpFilterChanged.accept(true));
@@ -4642,7 +4714,7 @@ final class SettingsWindow {
         TextCommit.onEnterOrBlur(ipFilterFile, () -> loading, now -> {
             if (loading) return;
             settings.set(Settings.IPFILTER_FILE, now.trim());
-            settings.saveLater();
+            savedHere();
             onIpFilterChanged.accept(false);
         });
         Button browseFile = new Button(tr("common.browse"));
@@ -4672,7 +4744,7 @@ final class SettingsWindow {
                     .filter(t -> !t.isEmpty())
                     .distinct()
                     .toList());
-            settings.saveLater();
+            savedHere();
             onIpFilterChanged.accept(false);
         });
         row(
@@ -4961,7 +5033,7 @@ final class SettingsWindow {
     }
 
     private CheckBox bool(String key) {
-        CheckBox box = new CheckBox();
+        CheckBox box = new SettingSwitch();
         box.selectedProperty().addListener((o, was, now) -> {
             if (loading) return;
             settings.set(key, String.valueOf(now));
@@ -4981,15 +5053,26 @@ final class SettingsWindow {
     }
 
     private void changed() {
-        settings.saveLater();
+        savedHere();
         onEngineSettingsChanged.run();
+    }
+
+    /** How many times the controls were reloaded: the test's. */
+    private int reloads;
+
+    int reloadsForTest() {
+        return reloads;
     }
 
     /** Puts the stored values into the controls, with the listeners held off. */
     private void reload() {
+        reloads++;
         readAutostart();
+        shown = showsNow();
         loading = true;
         try {
+            keymap.setValue(Keymap.resolve(settings.keymap()));
+            refreshKeyDefaults();
             reloadKeys();
             reloadLabels();
             reloadProfiles();
@@ -5045,7 +5128,9 @@ final class SettingsWindow {
             addSequential.setSelected(settings.addSequential());
             addLayout.setValue(settings.addContentLayout());
             addWithoutAsking.setSelected(settings.addWithoutAsking());
-            addUnsafeContent.setValue(UnsafeContent.byName(settings.addUnsafeContent()));
+            UnsafeContent unsafe = UnsafeContent.byName(settings.addUnsafeContent());
+            addUnsafeContent.getItems().setAll(SecurityOptions.unsafeChoices(unsafe));
+            addUnsafeContent.setValue(unsafe);
             addDedup.setValue(com.torrenta.engine.DedupMode.byName(settings.addDedup()));
             addProbePrivate.setSelected(settings.addProbePrivate());
             directCurl.setText(settings.directOptions().curl());

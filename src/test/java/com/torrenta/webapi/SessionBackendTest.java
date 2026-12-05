@@ -82,7 +82,7 @@ class SessionBackendTest {
         long until = System.nanoTime() + 20_000_000_000L;
         while (!condition.getAsBoolean()) {
             if (System.nanoTime() > until) throw new AssertionError("timed out");
-            Thread.sleep(20);
+            com.torrenta.Await.look(20);
         }
     }
 

@@ -56,6 +56,8 @@ public final class SystemConditions {
         private final DBusConnection conn;
         private final Properties upower;
         private final Properties nm;
+        /** The signal handlers, removed at close: the system bus connection is shared, and outlives this. */
+        private final java.util.List<AutoCloseable> handlers = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         Linux() throws Exception {
             conn = DBusConnectionBuilder.forSystemBus().build();
@@ -86,12 +88,12 @@ public final class SystemConditions {
                 // One match per object, so the bus sends these two and nothing else: unscoped, every
                 // systemd unit's PropertiesChanged came too, and dbus-java refused to decode a
                 // device unit's long object path with a WARNING each time.
-                conn.addSigHandler(Properties.PropertiesChanged.class, upower, signal -> {
+                handlers.add(conn.addSigHandler(Properties.PropertiesChanged.class, upower, signal -> {
                     if (signal.getPropertiesChanged().containsKey("OnBattery")) listener.run();
-                });
-                conn.addSigHandler(Properties.PropertiesChanged.class, nm, signal -> {
+                }));
+                handlers.add(conn.addSigHandler(Properties.PropertiesChanged.class, nm, signal -> {
                     if (signal.getPropertiesChanged().containsKey("Metered")) listener.run();
-                });
+                }));
             } catch (Exception e) {
                 LOG.log(Level.FINE, "No PropertiesChanged from the system bus; read once a minute", e);
             }
@@ -99,6 +101,16 @@ public final class SystemConditions {
 
         @Override
         public void close() {
+            // dbus-java hands every builder the one system bus connection; closing it only counts
+            // down, and a handler left on it would keep the session that set it alive for good.
+            for (AutoCloseable handler : handlers) {
+                try {
+                    handler.close();
+                } catch (Exception e) {
+                    LOG.log(Level.FINE, "Removing a system bus signal handler", e);
+                }
+            }
+            handlers.clear();
             try {
                 conn.close();
             } catch (IOException e) {
@@ -151,7 +163,9 @@ public final class SystemConditions {
     /** A command's output, or "" when it cannot be run or takes over fifteen seconds. No shell. */
     static String run(List<String> argv) {
         try {
-            Process p = new ProcessBuilder(argv).redirectErrorStream(true).start();
+            Process p = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(argv))
+                    .redirectErrorStream(true)
+                    .start();
             p.getOutputStream().close();
             if (!p.waitFor(15, TimeUnit.SECONDS)) {
                 p.destroyForcibly();

@@ -133,9 +133,18 @@
    platform puts them. One ground with the rule under it, so the menu bar's own bottom line (which
    would stop where the menus end) is not drawn. */
 .window-header {
-    -fx-background-color: -color-border-muted, -color-bg-subtle;
-    -fx-background-insets: 0, 0 0 1 0;
+    -fx-background-color: -color-bg-subtle;
     -fx-padding: 0 4 0 0;
+}
+
+/*
+ * TBAR-06: the menu bar, the toolbar and the view strip under them are one chrome band, one ground
+ * and no hairline between them; the strip's line under it is where the band meets the content.
+ */
+.chrome-band,
+.chrome-band > .menu-bar {
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: transparent;
 }
 
 .window-header > .menu-bar {
@@ -275,13 +284,24 @@
 .main-toolbar {
     -fx-background-color: -color-bg-subtle;
     -fx-background-insets: 0;
-    -fx-border-color: transparent transparent -color-border-default transparent;
+    -fx-border-color: transparent;
     -fx-padding: 4 8 4 8;
     -fx-spacing: 2;
 }
 
-.main-toolbar .separator:vertical > .line {
-    -fx-border-color: transparent -color-border-default transparent transparent;
+/* TBAR-15: the pinned tail sits flush with the cluster's bar, its own padding only at the right. */
+.main-toolbar.toolbar-tail {
+    -fx-padding: 4 8 4 0;
+}
+
+/* TBAR-04: a toolbar's groups are parted by space; a separator keeps its padding, its line goes. */
+.tool-bar .separator > .line {
+    -fx-border-color: transparent;
+}
+
+/* TBAR-14: one delay for every tooltip, as Tooltips.DELAY gives those the code makes. */
+.tooltip {
+    -fx-show-delay: 400ms;
 }
 
 .toolbar-button {
@@ -657,6 +677,12 @@
     -fx-background-color: -torrenta-scrim;
 }
 
+.command-palette .picker-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 4 2 4;
+}
+
 .command-palette {
     -fx-background-color: -color-bg-overlay;
     -fx-background-radius: 12;
@@ -821,8 +847,10 @@
 .about-version { -fx-font-size: 14px; -fx-text-fill: -color-fg-muted; }
 .about-tagline { -fx-font-size: 13px; -fx-text-fill: -color-fg-muted; }
 .about-copyright { -fx-text-fill: -color-fg-muted; }
-.about-update { -fx-text-fill: -color-accent-fg; -fx-font-weight: bold; }
+/* ABOUT-10: the one line that asks for action in amber, which nothing else in About uses; the links keep the accent. */
+.about-update-available { -fx-text-fill: -state-warning; -fx-font-weight: bold; }
 .about-uptodate { -fx-text-fill: -state-success; }
+.about-update-failed { -fx-text-fill: -state-error; }
 .about-update-muted { -fx-text-fill: -color-fg-muted; }
 .about-env {
     -fx-font-family: monospace;
@@ -1122,7 +1150,8 @@
 }
 
 .rss-feed-glyph {
-    -fx-text-fill: -state-warning;
+    /* The accent, not the feed icon's traditional orange: amber says a warning (ICON-18). */
+    -fx-text-fill: -color-accent-fg;
 }
 
 .rss-table .table-row-cell:unread {
@@ -1214,7 +1243,7 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-background-radius: 5;
-    -fx-padding: 3 6 3 6;
+    -fx-padding: 2 4 2 4;
 }
 
 .message-log .message-log-list .list-cell:filled:selected,
@@ -1448,16 +1477,14 @@
     -fx-font-size: 12px;
 }
 
-/* Each action's glyph in a colour of its own, hover or not: pause amber (what a stall is), resume
-   green (going again), reannounce the seeding indigo (talking out), open folder the accent. */
+/* The actions' glyphs, hover or not: pause and resume the accent, as open folder, reannounce the
+   seeding indigo (talking out). Never amber or green: those say a state (ICON-18), and pausing is
+   neither a warning nor something verified. */
 .detail-action.action-pause .icon-line,
-.detail-action.action-pause:hover .icon-line {
-    -fx-stroke: -torrenta-stall;
-}
-
+.detail-action.action-pause:hover .icon-line,
 .detail-action.action-pause:resume .icon-line,
 .detail-action.action-pause:resume:hover .icon-line {
-    -fx-stroke: -torrenta-done;
+    -fx-stroke: -color-accent-fg;
 }
 
 .detail-action.action-reannounce .icon-line,
@@ -1758,6 +1785,95 @@
     -fx-background-color: transparent;
 }
 
+/* ---- Menus (MENU-02, MENU-12, MENU-15, MENU-18; Pauta 6.2.0) ------------------------------------
+   A menu bar row is a CustomMenuItem (MenuRow): its title in the default ink, its chord in the
+   keyboard colour, the one colour kept for chords and key chips; a right-click row's chord is its
+   accelerator text, in the same colour. Scoped to .menu-item, or the theme's own `.menu-item .label`
+   fill would win. */
+.menu-item .menu-item-title {
+    -fx-text-fill: -color-fg-default;
+}
+
+.menu-item .menu-item-chord,
+.context-menu .menu-item .accelerator-text {
+    -fx-text-fill: -state-key;
+}
+
+/* A row that deletes, discards or clears: its title in the error colour; its chord keeps its own. */
+.menu-item.danger > .label,
+.menu-item.danger .menu-item-title {
+    -fx-text-fill: -state-error;
+}
+
+/* A row that cannot run now (KBD-04): grayed as a disabled row is, but still a row, so it can carry
+   the reason as its tooltip and say it when pressed (MenuRow.showAvailability). */
+.menu-item.unavailable .menu-item-title,
+.menu-item.unavailable .menu-item-chord,
+.menu-item.unavailable .menu-item-icon {
+    -fx-opacity: 0.45;
+}
+
+/* A submenu laid out as a row (MenuRow.submenu): its graphic is the whole row, so the label that
+   would draw the title twice is collapsed and the graphic takes its own width. */
+.context-menu .menu-item.menu-submenu > .graphic-container {
+    -fx-padding: 0;
+    -fx-min-width: -1;
+    -fx-pref-width: -1;
+}
+
+.context-menu .menu-item.menu-submenu > .label {
+    visibility: hidden;
+    -fx-padding: 0;
+    -fx-min-width: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+}
+
+/* The family's row and card (MENU-18): rows 34px high at 14px type, a card of radius 8 whose
+   shadow's offset is no smaller than its radius, so the popup window it inflates reaches no further
+   above the menu than the menu itself. */
+.menu-item {
+    -fx-padding: 8px 12px 8px 12px;
+}
+
+.context-menu {
+    -fx-background-radius: 8px, 7px;
+    -fx-effect: dropshadow(gaussian, -torrenta-shadow, 16, 0.16, 0, 16);
+}
+
+
+/* KBD-18: a setting's on/off row is a switch (ui.SettingSwitch, a CheckBox underneath): the box is
+   the track, the mark the thumb, which slides right when on. The focus ring is the check box's. */
+.setting-switch > .box {
+    -fx-background-color: -color-border-default;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-min-width: 34px;
+    -fx-pref-width: 34px;
+    -fx-min-height: 18px;
+    -fx-pref-height: 18px;
+    -fx-padding: 0;
+    -fx-alignment: center;
+}
+.setting-switch:selected > .box {
+    -fx-background-color: -color-accent-emphasis;
+}
+.setting-switch > .box > .mark,
+.setting-switch:selected > .box > .mark {
+    -fx-shape: "M 7 0 A 7 7 0 1 1 7 14 A 7 7 0 1 1 7 0 Z";
+    -fx-background-color: -color-bg-default;
+    -fx-background-insets: 0;
+    -fx-padding: 7px;
+    -fx-translate-x: -8px;
+}
+.setting-switch:selected > .box > .mark {
+    -fx-translate-x: 8px;
+}
+.setting-switch:disabled {
+    -fx-opacity: 0.45;
+}
+
 /* ---- Keyboard focus (one layer for every control; Editora's, Pauta KBD-16 and ICON-12) ----------
    AtlantaFX marks focus by recolouring a control's 1px border layer, which flat and transparent
    buttons erase, and it has no focus rule at all for check boxes, radio buttons, switches or links.
@@ -1790,7 +1906,8 @@
     -fx-border-radius: 6;
 }
 .radio-button:focus-visible > .radio,
-.toggle-switch:focus-visible > .thumb-area {
+.toggle-switch:focus-visible > .thumb-area,
+.setting-switch:focus-visible > .box {
     -fx-border-radius: 999;
 }
 /* A text field already gets the theme's accent border on focus; from the keyboard it is thickened to

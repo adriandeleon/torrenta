@@ -164,11 +164,6 @@ public interface Engine extends AutoCloseable {
     void moveStorage(String id, String destination, boolean moveFiles) throws EngineException;
 
     /**
-     * Removes the torrent (not its files) and hands back what puts it back as it was: its resume
-     * data written fresh for the occasion, its labels, its storage record, its place in the
-     * queue. Only with {@link Capability#UNDO_REMOVE}.
-     */
-    /**
      * Another client's torrent, from its resume data, added as it is and without a check, as a
      * restored one (nothing that runs on an add runs on it): its metainfo put back into the resume
      * data, its files where {@code savePath} says, its labels filed; with {@link Adoption#check} its
@@ -210,6 +205,11 @@ public interface Engine extends AutoCloseable {
         }
     }
 
+    /**
+     * Removes the torrent (not its files) and hands back what puts it back as it was: its resume
+     * data written fresh for the occasion, its labels, its storage record, its place in the
+     * queue. Only with {@link Capability#UNDO_REMOVE}.
+     */
     default Detached detach(String id) throws EngineException {
         throw new EngineException(tr("engine.error.noUndo"));
     }
@@ -349,12 +349,6 @@ public interface Engine extends AutoCloseable {
     }
 
     /**
-     * The complete files the torrents have on disk, by v2 root, kept by the engine as they check,
-     * finish, are renamed, moved and removed: what a new torrent's files are looked for in before
-     * they are downloaded again. {@link ContentIndex#EMPTY} from an engine that keeps none (a
-     * daemon, whose disk is not this machine's).
-     */
-    /**
      * File {@code fileIndex} of torrent {@code id}, to be read while it downloads ({@link
      * Capability#STREAMING}). Needs the torrent's metadata.
      */
@@ -412,6 +406,12 @@ public interface Engine extends AutoCloseable {
         throw new EngineException(com.torrenta.i18n.Messages.tr("engine.error.noMutable"));
     }
 
+    /**
+     * The complete files the torrents have on disk, by v2 root, kept by the engine as they check,
+     * finish, are renamed, moved and removed: what a new torrent's files are looked for in before
+     * they are downloaded again. {@link ContentIndex#EMPTY} from an engine that keeps none (a
+     * daemon, whose disk is not this machine's).
+     */
     default ContentIndex contentIndex() {
         return ContentIndex.EMPTY;
     }

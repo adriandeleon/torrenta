@@ -67,14 +67,19 @@ final class DebugLogWindow {
         // The text's own menu (MENU-05): what the buttons and the window's commands do, not the stock
         // Cut, Copy and Paste of a text area, which a read-only log has no use for but Copy.
         javafx.scene.control.MenuItem copySelection = new javafx.scene.control.MenuItem(tr("common.copy"));
+        ContextMenus.tag(copySelection, "debugLog.copySelection");
         copySelection.setOnAction(e -> copySelection());
         javafx.scene.control.MenuItem copyAll = new javafx.scene.control.MenuItem(tr("debugLog.copyAll"));
+        ContextMenus.tag(copyAll, "debugLog.copy");
         copyAll.setOnAction(e -> copyAll());
         javafx.scene.control.MenuItem find = new javafx.scene.control.MenuItem(tr("find.prompt"));
+        ContextMenus.tag(find, "debugLog.find");
         find.setOnAction(e -> findBar.openOrNext());
         javafx.scene.control.MenuItem exportItem = new javafx.scene.control.MenuItem(tr("debugLog.export"));
+        ContextMenus.tag(exportItem, "debugLog.export");
         exportItem.setOnAction(e -> export());
         javafx.scene.control.MenuItem clearItem = new javafx.scene.control.MenuItem(tr("debugLog.clear"));
+        ContextMenus.tag(clearItem, "debugLog.clear");
         clearItem.setOnAction(e -> clearLog());
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(
                 copySelection,

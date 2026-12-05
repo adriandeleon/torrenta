@@ -33,6 +33,11 @@ class DialogPanesTest {
         String order = Fx.call(() -> {
             Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "?", ButtonType.OK, ButtonType.CANCEL);
             DialogPanes.styled(alert.getDialogPane());
+            DialogPanes.styled(alert.getDialogPane()); // twice: the sheet is put on once
+            long sheets = alert.getDialogPane().getStylesheets().stream()
+                    .filter(s -> s.equals(UiZoom.sheet("app.css")))
+                    .count();
+            assertEquals(1, sheets, "the app's stylesheet on the dialog's own scene (WIN-04)");
             return ((ButtonBar) alert.getDialogPane().lookup(".button-bar")).getButtonOrder();
         });
         assertEquals(DialogPanes.BUTTON_ORDER, order);

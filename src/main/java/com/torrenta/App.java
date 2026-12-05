@@ -25,17 +25,19 @@ public final class App extends Application {
 
     /** The lock on the config folder, held for the life of the process; null when none could be taken. */
     private static @Nullable SingleInstance instance;
-    /** The settings main() read before the toolkit, for start() (PERF-01). */
-    private static @Nullable Settings early;
-    /** The window's stores, read on a thread of their own from main() while the toolkit starts. */
-    private static java.util.concurrent.@Nullable CompletableFuture<com.torrenta.ui.Stores> STORES;
+    /**
+     * The config read {@link #run} started before the launch, on a thread of its own while the toolkit
+     * starts (PERF-01, PERF-16); null for a start() that did not come through {@link Launcher} (a test's).
+     */
+    private static @Nullable ConfigRead read;
 
     private @Nullable MainWindow window;
 
     /** Flushed in {@link #stop()}: the settings write off the FX thread, and a quit must not lose it. */
     private @Nullable Settings settings;
 
-    public static void main(String[] args) {
+    /** {@link Launcher}'s: the command line, the instance lock, the config read started, the launch. */
+    static void run(String[] args) {
         // First of all (DIAG-04): whatever is logged or thrown from here on is kept for the Debug Log
         // window and the session file, the command line's own failures included.
         com.torrenta.ui.DebugLog.install();
@@ -49,8 +51,6 @@ public final class App extends Application {
         }
         if (cli.help()) {
             System.out.println(CommandLine.usage(LAUNCH_NAME));
-            // Not a bare return: launching an Application subclass in module mode starts the FX
-            // toolkit, whose non-daemon thread would keep the process alive after main returns.
             System.exit(0);
         }
         if (cli.version()) {
@@ -90,15 +90,21 @@ public final class App extends Application {
             }
             System.exit(RemotePassword.run(configDir, System.console(), System.in, System.out, System.err));
         }
-        try {
-            SingleInstance.Outcome outcome =
-                    SingleInstance.claim(configDir, cli.inputs(), Path.of("").toAbsolutePath());
-            if (outcome instanceof SingleInstance.Outcome.HandedOff) System.exit(0);
-            instance = ((SingleInstance.Outcome.Primary) outcome).instance();
-        } catch (IOException e) {
-            // A config folder that cannot be written is a bigger problem the window will say;
-            // this one runs unlocked rather than not at all.
-            System.err.println(AppInfo.NAME + ": no instance lock on " + configDir + ": " + e.getMessage());
+        // CLI-03: --new-instance runs beside the one already up, its own process, the hand-off
+        // skipped; it takes no lock, so a later launch on the folder hands off to the other one.
+        if (cli.newInstance()) {
+            System.err.println(AppInfo.NAME + ": a new instance on " + configDir + ", beside any running one");
+        } else {
+            try {
+                SingleInstance.Outcome outcome = SingleInstance.claim(
+                        configDir, cli.inputs(), Path.of("").toAbsolutePath());
+                if (outcome instanceof SingleInstance.Outcome.HandedOff) System.exit(0);
+                instance = ((SingleInstance.Outcome.Primary) outcome).instance();
+            } catch (IOException e) {
+                // A config folder that cannot be written is a bigger problem the window will say;
+                // this one runs unlocked rather than not at all.
+                System.err.println(AppInfo.NAME + ": no instance lock on " + configDir + ": " + e.getMessage());
+            }
         }
 
         // An import staged by the last run (File → Import Configuration…) is put in place now, once
@@ -110,32 +116,44 @@ public final class App extends Application {
             System.err.println(AppInfo.NAME + ": the staged import could not be applied: " + e.getMessage());
         }
 
+        // The login shell's PATH for the tools Torrenta starts (CLI-10), read while everything else starts.
+        com.torrenta.os.ShellPath.warm();
+
         // A server's run: the session without a window, and without the toolkit ever loading.
         if (cli.headless(System.getProperty("jpackage.app-path"))) {
             System.setProperty("java.awt.headless", "true");
             System.exit(Headless.run(cli, configDir, instance));
         }
 
-        // Before any AWT class can load: java.desktop is required for Java2D, and on macOS an
-        // initialised AWT contends with JavaFX for the AppKit run loop, so AWT stays headless
-        // except where something AWT is wanted: the tray icon on Windows and macOS, the dock
-        // badge and the open-file handlers on macOS. Linux's tray and badge are D-Bus and need
-        // no AWT. The settings are read here, once, which is why those apply on restart.
-        // The keychain before the settings are read, and before the toolkit: it may ask to be unlocked.
-        Startup.secrets(configDir);
-        Settings early = new Settings(configDir.resolve(Settings.FILE_NAME));
-        early.load();
-        // The window's config, read here and while the toolkit starts, never on the FX thread
-        // (PERF-01): start() takes these settings and waits once for the stores.
-        App.early = early;
-        STORES = java.util.concurrent.CompletableFuture.supplyAsync(
-                () -> com.torrenta.ui.Stores.load(configDir),
-                r -> Thread.ofPlatform().name("config-read").start(r));
+        // The config read starts here, on a thread of its own, and runs while the toolkit starts
+        // (PERF-16): the keychain (it may ask to be unlocked), the settings, the window's stores.
+        // init() and start() take them; nothing on the FX thread reads a config file (PERF-01).
+        read = ConfigRead.start(configDir);
         // The session log before the toolkit, as headless opens it: a file, and the last one kept.
         com.torrenta.ui.DebugLog.attachFile(configDir);
-        boolean headful = AwtUse.headful(early.tray(), early.osBadge(), early.osHandler(), Os.name());
-        System.setProperty("java.awt.headless", String.valueOf(!headful));
-        launch(args);
+        // Linux never wants AWT (its tray and badge are D-Bus), so it is headless from the start;
+        // elsewhere init() decides from the settings, still before any AWT class can load.
+        if (Os.isLinux()) System.setProperty("java.awt.headless", "true");
+        Application.launch(App.class, args);
+    }
+
+    /**
+     * On the launcher's thread, after the toolkit is up and before {@link #start}: the settings the
+     * config read got, and from them whether AWT stays headless. AWT contends with JavaFX for the
+     * AppKit run loop on macOS once initialised, so it is headful only where something AWT is wanted:
+     * the tray icon on Windows and macOS, the dock badge and the open-file handlers on macOS. No AWT
+     * class has loaded yet, so the property still decides; which is why those apply on restart.
+     */
+    @Override
+    public void init() {
+        ConfigRead pending = read;
+        if (pending == null) return;
+        Settings early = pending.settings();
+        StartupMarks.mark("prepared");
+        if (System.getProperty("java.awt.headless") == null) {
+            boolean headful = AwtUse.headful(early.tray(), early.osBadge(), early.osHandler(), Os.name());
+            System.setProperty("java.awt.headless", String.valueOf(!headful));
+        }
     }
 
     @Override
@@ -147,9 +165,14 @@ public final class App extends Application {
         com.torrenta.ui.Fonts.load();
 
         Path configDir = ConfigDir.resolve(cli.configDir(), cli.dev());
-        // Read in main() before the toolkit (PERF-01); a start() with none (a test's) reads here.
-        Settings settings = early != null ? early : new Settings(configDir.resolve(Settings.FILE_NAME));
-        if (early == null) settings.load();
+        // Read before the toolkit (PERF-16); a start() with none (a test's) reads here.
+        ConfigRead pending = read;
+        Settings settings;
+        if (pending != null) settings = pending.settings();
+        else {
+            settings = new Settings(configDir.resolve(Settings.FILE_NAME));
+            settings.load();
+        }
         this.settings = settings;
         // The catalogue before any text is built: the window, the dialogs and the palette read it.
         Startup.language(settings);
@@ -162,17 +185,18 @@ public final class App extends Application {
         WindowColorScheme.install(theme.isDark());
         theme.apply();
 
-        // The one wait at start-up (PERF-01): the stores main() began reading before the toolkit.
-        var preloaded = STORES;
-        MainWindow window = preloaded == null
+        // The one wait at start-up (PERF-01): the stores the config read began before the toolkit.
+        MainWindow window = pending == null
                 ? new MainWindow(
                         stage, settings, configDir, uri -> getHostServices().showDocument(uri))
                 : new MainWindow(
-                        stage, settings, configDir, uri -> getHostServices().showDocument(uri), preloaded.join());
+                        stage, settings, configDir, uri -> getHostServices().showDocument(uri), pending.stores());
         this.window = window;
         if (cli.simple()) window.useSimpleForSession();
         if (cli.minimized()) window.startMinimized();
         window.show();
+        StartupMarks.mark("window");
+        window.afterFirstFrame(App::firstPaint);
         cli.inputs().forEach(window::addInput);
         // What a second instance sends from here on, and what arrived while the window was being
         // built, goes through the same add path as a dropped file; the window hops to its thread.
@@ -195,7 +219,34 @@ public final class App extends Application {
         // is work the window's first paint should not wait behind.
         window.afterFirstFrame(() -> window.startEngine(window.chosenProfile()));
 
+        // A stall of the FX thread logged with its stack, when asked for (PERF-20).
+        com.torrenta.ui.FxSampler.startIfAsked(
+                Platform::runLater,
+                stall -> java.util.logging.Logger.getLogger(App.class.getName()).warning(stall));
+
         if (DevCapture.requested()) DevCapture.schedule(stage, window);
+    }
+
+    /**
+     * The first frame is laid out (PERF-19): the marks go to the Debug Log, and with
+     * {@code -Dtorrenta.startupMarks=<file>} to that file, after which the app quits as File → Quit
+     * would, for {@code scripts/measure-startup.sh}.
+     */
+    private static void firstPaint() {
+        StartupMarks.mark("first-paint");
+        java.util.List<StartupMarks.Mark> marks = StartupMarks.marks();
+        java.util.logging.Logger.getLogger(App.class.getName()).info("Start-up: " + StartupMarks.line(marks));
+        String to = System.getProperty(StartupMarks.PROPERTY);
+        if (to == null || to.isBlank()) return;
+        String text = StartupMarks.file(marks);
+        Thread.ofVirtual().name("startup-marks").start(() -> {
+            try {
+                java.nio.file.Files.writeString(Path.of(to), text);
+            } catch (IOException e) {
+                System.err.println(AppInfo.NAME + ": the start-up marks could not be written: " + e.getMessage());
+            }
+            Platform.exit();
+        });
     }
 
     @Override

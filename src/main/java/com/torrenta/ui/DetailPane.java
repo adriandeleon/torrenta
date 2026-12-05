@@ -995,13 +995,39 @@ final class DetailPane extends VBox {
         }
     }
 
+    /**
+     * The keyboard to the pane (ACC-06): the first control of the tab showing that takes it, else
+     * the tab strip itself.
+     */
+    void focus() {
+        javafx.scene.control.Tab tab = tabs.getSelectionModel().getSelectedItem();
+        javafx.scene.Node content = tab == null ? null : tab.getContent();
+        javafx.scene.Node target = content == null ? null : firstFocusable(content);
+        if (target != null) target.requestFocus();
+        else tabs.requestFocus();
+    }
+
+    private static javafx.scene.@Nullable Node firstFocusable(javafx.scene.Node node) {
+        if (!node.isVisible() || node.isDisabled()) return null;
+        if (node.isFocusTraversable()) return node;
+        if (node instanceof javafx.scene.Parent p) {
+            for (javafx.scene.Node child : p.getChildrenUnmodifiable()) {
+                javafx.scene.Node found = firstFocusable(child);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     /** One remedy: its words on the left, its chord on the right, the whole row a button. */
     private Node remedyRow(Diagnosis d, Diagnosis.Remedy remedy, boolean primary) {
         Label label = new Label(remedy.label());
         label.getStyleClass().add("remedy-label");
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox row = new HBox(8, label, spacer);
+        ActionBox row = new ActionBox(label, spacer);
+        row.setSpacing(8);
+        row.setAccessibleText(remedy.label());
         remedy.command()
                 .flatMap(commands)
                 .map(Command::hint)
@@ -1014,7 +1040,7 @@ final class DetailPane extends VBox {
         row.getStyleClass().add("remedy");
         if (primary) row.getStyleClass().add("primary");
         row.setAlignment(Pos.CENTER_LEFT);
-        row.setOnMouseClicked(e -> apply(d, remedy));
+        row.setAction(() -> apply(d, remedy));
         return row;
     }
 
@@ -1058,7 +1084,8 @@ final class DetailPane extends VBox {
         Accessible.name(logList, tr("detail.tab.log"));
         logList.setFocusTraversable(false);
         logList.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
-        logList.setContextMenu(ContextMenus.register(menu(tr("common.copy"), (Runnable) this::copyLogLines)));
+        logList.setContextMenu(
+                ContextMenus.register(menu(tr("common.copy"), "detailLog.copy", (Runnable) this::copyLogLines)));
         logList.setPlaceholder(new Label(tr("detail.log.empty")));
         logList.setCellFactory(v -> new ListCell<>() {
             private final Label time = new Label();
@@ -1231,19 +1258,24 @@ final class DetailPane extends VBox {
      */
     private ContextMenu buildFilesMenu() {
         MenuItem open = new MenuItem(tr("detail.files.openFile"));
+        ContextMenus.tag(open, "files.open");
         open.setGraphic(Icons.files().at(Icons.MENU_SIZE));
         open.setOnAction(e -> openSelectedFile());
         MenuItem folder = new MenuItem(tr("detail.files.openFolder"));
+        ContextMenus.tag(folder, "files.openFolder");
         folder.setGraphic(Icons.open().at(Icons.MENU_SIZE));
         folder.setOnAction(e -> openSelectedFolder());
         MenuItem rename = new MenuItem(tr("detail.files.rename"));
+        ContextMenus.tag(rename, "files.rename");
         rename.setGraphic(Icons.rename().at(Icons.MENU_SIZE));
         rename.setOnAction(e -> renameSelectedFile());
         // A file played while it downloads: in a player, or its URL for one of the person's choosing.
         MenuItem stream = new MenuItem(tr("detail.files.stream"));
+        ContextMenus.tag(stream, "files.stream");
         stream.setGraphic(Icons.forKind(com.torrenta.content.FileKind.VIDEO).at(Icons.MENU_SIZE));
         stream.setOnAction(e -> streamSelectedFile());
         MenuItem copyStream = new MenuItem(tr("detail.files.copyStream"));
+        ContextMenus.tag(copyStream, "files.copyStreamUrl");
         copyStream.setGraphic(Icons.copy().at(Icons.MENU_SIZE));
         copyStream.setOnAction(e -> copySelectedStreamUrl());
         javafx.scene.control.SeparatorMenuItem gap = new javafx.scene.control.SeparatorMenuItem();
@@ -1399,11 +1431,6 @@ final class DetailPane extends VBox {
     }
 
     /**
-     * For the capture hook: selects the {@code n}th visible row of the Files tab and opens its
-     * menu. The hook's actions run before the first detail poll, so with no rows yet it waits for
-     * the tree to be rooted and acts then.
-     */
-    /**
      * Capture only: Stream in Player on visible row {@code n}, once the rows are in; then back to
      * the tab that showed before, so a capture can look at the Overview's strip meanwhile.
      */
@@ -1432,6 +1459,11 @@ final class DetailPane extends VBox {
         selectTab(back);
     }
 
+    /**
+     * For the capture hook: selects the {@code n}th visible row of the Files tab and opens its
+     * menu. The hook's actions run before the first detail poll, so with no rows yet it waits for
+     * the tree to be rooted and acts then.
+     */
     void showFilesMenuForCapture(int n) {
         selectTab("files");
         if (files.getRoot() == null) {
@@ -1465,7 +1497,7 @@ final class DetailPane extends VBox {
 
         private final Icons.Glyph foundGlyph = Icons.link().at(Icons.MENU_SIZE);
         private final javafx.scene.layout.HBox withFound = new javafx.scene.layout.HBox(3);
-        private final javafx.scene.control.Tooltip foundTip = new javafx.scene.control.Tooltip();
+        private final javafx.scene.control.Tooltip foundTip = Tooltips.of();
 
         NameCell() {
             setTextOverrun(javafx.scene.control.OverrunStyle.CENTER_ELLIPSIS);
@@ -1536,11 +1568,14 @@ final class DetailPane extends VBox {
         Headers.uppercase(peers);
 
         banItem = new MenuItem(tr("detail.peers.ban"));
+
+        ContextMenus.tag(banItem, "peers.ban");
         banItem.setGraphic(Icons.ban().at(Icons.MENU_SIZE));
         banItem.setOnAction(e -> {
             banPeer(peerTarget);
         });
         MenuItem copy = new MenuItem(tr("detail.peers.copyAddress"));
+        ContextMenus.tag(copy, "peers.copyAddress");
         copy.setGraphic(Icons.copy().at(Icons.MENU_SIZE));
         copy.setOnAction(e -> {
             copyPeerAddress(peerTarget);
@@ -1599,13 +1634,25 @@ final class DetailPane extends VBox {
 
         // Their right-click menus (MENU-05): what the buttons do, which the window's commands run too.
         trackers.setContextMenu(ContextMenus.register(menu(
-                tr("detail.trackers.copyUrl"), (Runnable) this::copySelectedTrackerUrl,
-                tr("common.remove"), (Runnable) this::removeSelectedTracker,
-                tr("detail.trackers.add"), (Runnable) this::addTrackers)));
+                tr("detail.trackers.copyUrl"),
+                "trackers.copyUrl",
+                (Runnable) this::copySelectedTrackerUrl,
+                tr("common.remove"),
+                "trackers.remove",
+                (Runnable) this::removeSelectedTracker,
+                tr("detail.trackers.add"),
+                "trackers.add",
+                (Runnable) this::addTrackers)));
         javafx.scene.control.ContextMenu seedMenu = menu(
-                tr("detail.trackers.copyUrl"), (Runnable) this::copySelectedWebSeed,
-                tr("common.remove"), (Runnable) this::removeSelectedWebSeed,
-                tr("detail.webSeeds.add"), (Runnable) this::addWebSeeds);
+                tr("detail.trackers.copyUrl"),
+                "webSeeds.copyUrl",
+                (Runnable) this::copySelectedWebSeed,
+                tr("common.remove"),
+                "webSeeds.remove",
+                (Runnable) this::removeSelectedWebSeed,
+                tr("detail.webSeeds.add"),
+                "webSeeds.add",
+                (Runnable) this::addWebSeeds);
         // Remove and Add only where the engine edits web seeds, as the buttons.
         seedMenu.setOnShowing(
                 e -> seedMenu.getItems().stream().skip(1).forEach(i -> i.setVisible(webSeedBar.isVisible())));
@@ -1620,12 +1667,13 @@ final class DetailPane extends VBox {
         return box;
     }
 
-    /** A right-click menu of (row text, action) pairs. */
-    private static javafx.scene.control.ContextMenu menu(Object... textsAndActions) {
+    /** A right-click menu of (row text, command id, action) triples; each row shows its command's chord. */
+    private static javafx.scene.control.ContextMenu menu(Object... textsIdsAndActions) {
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
-        for (int i = 0; i < textsAndActions.length; i += 2) {
-            MenuItem item = new MenuItem((String) textsAndActions[i]);
-            Runnable action = (Runnable) textsAndActions[i + 1];
+        for (int i = 0; i < textsIdsAndActions.length; i += 3) {
+            MenuItem item =
+                    ContextMenus.tag(new MenuItem((String) textsIdsAndActions[i]), (String) textsIdsAndActions[i + 1]);
+            Runnable action = (Runnable) textsIdsAndActions[i + 2];
             item.setOnAction(e -> action.run());
             menu.getItems().add(item);
         }

@@ -14,6 +14,31 @@
 - **Accessible names** (ACC-01): `AccessibleNamesTest` opens the main window's views and tabs, the side
   windows and the dialogs through capture actions and fails on any reachable control with no name, or
   any row that reads as nothing. A new window or dialog belongs in its list of states.
+- **Threads** (PERF-04, `ThreadsTest`): read off the sources, every thread is named and every
+  platform thread a daemon, every executor built with a factory.
+- **An FX-thread stall** is found with `-Dtorrenta.fxSampler=<ms>` (or `TORRENTA_FX_SAMPLER=<ms>`,
+  for a packaged launcher): the FX thread's stack goes to the Debug Log once per stall longer than
+  that (PERF-20).
+- **The README's screenshots** (DOCS-18): `scripts/screenshots.sh` runs `ScreenshotsFxTest`, which
+  renders the real window on a `FakeEngine` of well-known free torrents at 2x in Editora Light and
+  Dark into `docs/images/screenshot-{light,dark}.png`. It runs only when asked
+  (`-Dtorrenta.shots=<folder>`); retake them after a change the window shows.
+- **Javadoc sits on its member** (DOCS-15, `StackedJavadocTest`): no doc comment above another.
+- **Every process Torrenta starts goes through `os.ShellPath.prepare`** (CLI-10, `ShellPathTest`):
+  the login shell's `PATH` off Windows, and a bare command resolved through it.
+- **No test sleeps** (QUAL-07, `NoSleepTest`): what a test owns it waits on with a latch; what it
+  cannot hook it waits for through `com.torrenta.Await`: `until` (a condition, bounded, failing with
+  what it waited for), `holds` (a condition looked at all through a window: the shape of "nothing
+  happens") and `look` (the pause between two looks of a loop that acts between them, such as
+  dialling a peer again). A stand-in that is slow on purpose waits on a latch nobody opens.
+- **Every command runs** (QUAL-11, `CommandSweepFxTest`): the whole registry, Settings rows
+  included, run in a real headless window from Transfers with a torrent chosen; a command that
+  reaches outside the test (a native file chooser, the file manager, a player, quitting) is left out
+  by id, and the list is held to the registry.
+- **Every setting survives a restart** (QUAL-13, `SettingsRoundTripFxTest`): every switch, choice and
+  number on every Settings page changed, the settings written, and a Settings window on
+  `Fx.loadedSettings` (the file as a start reads it; `quietSettings` writes its quiet values first)
+  shows each as it was left.
 - **The engine's own tests** (`LibtorrentEngineTest`) start real libtorrent sessions on loopback;
   `engine-soak.yml` runs them in eight shards to find or rule out a flake.
 - **A UI change is checked by driving it**, with the capture hook, not by reasoning about it.
@@ -28,7 +53,7 @@
 `-Dtorrenta.captureAction=` runs
 window actions first: `select-all`, `palette`, `palette:<query>`, or a command id such as
 `torrent.pauseResume` (the ids of before KBD-02, `pause-resume`, still read: `store.CommandRenames`), `menu:<File|Torrent|View|Help>` or `context-menu` or `peer-menu` (the Peers tab's; `peer-ban` presses Ban Peer on the first peer) (opens that menu; the PNG is
-then of the popup and `menu=` lines list its items, `[icon]` after those with a glyph, a
+then of the popup and `menu=` lines list its items, `[icon]` after those with a glyph, `{chord}` after those with a chord, a
 submenu's items indented under it; `menu:Torrent>Queue` opens the submenu itself, from the
 keyboard), `toggle-simple` (Simple mode; every capture prints a `simple=` line: in force, `saved=`,
 `session=` for `--simple`, sidebar, strip, the detail tabs, the toolbar's buttons, the palette's
@@ -87,7 +112,7 @@ or `settings` / `settings:<query>` /
 visible rows and a `settings-search=` line (query, page), `settings-key:<KeyCode>` for a key in it,
 `import-from:<folder>` (the Import dialog on that folder, `~` for a space; `import=` and
 `import-note=` lines) and `import-confirm` (Import, once the rows are in),
-`settings-close`, `settings-sync-switch:<on|off>`, `settings-sync-url:<url>` (typed, then Enter) and
+`settings-close`, `settings-keymap:<cua|emacs|intellij|vscode|sublime>` (the Keyboard page's keymap, picked), `settings-sync-switch:<on|off>`, `settings-sync-url:<url>` (typed, then Enter) and
 `settings-sync-create:<name>` (Create on GitHub, OK pressed) for the Sync page (a `sync=` line: switch,
 connected, what is enabled, URL, status), `settings-layout:<left|right|hidden>/<bottom|right|hidden>` to choose the sidebar's
 and the detail pane's places on the General page (a `layout=` line after every action); the palette's ranking, the

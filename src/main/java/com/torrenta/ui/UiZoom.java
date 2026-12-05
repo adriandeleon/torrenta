@@ -131,7 +131,7 @@ public final class UiZoom {
     /** The URL of one of the app's stylesheets ({@code app.css}) at the zoom in effect. */
     public static String sheet(String name) {
         String bundled = bundledUrl(name);
-        String url = percent == Settings.DEFAULT_UI_ZOOM ? bundled : scaled(bundled);
+        String url = percent == Settings.DEFAULT_UI_ZOOM ? binaryUrl(name, bundled) : scaled(bundled);
         NAME_OF.putIfAbsent(url, name);
         NAME_OF.putIfAbsent(bundled, name);
         return url;
@@ -149,6 +149,17 @@ public final class UiZoom {
     private static String scaledAt(String url, int at) {
         return SCALED.computeIfAbsent(url + "@" + at, k -> dataUrl(scale(text(url), at)));
     }
+
+    /** The precompiled sheet the release build put beside {@code name} (PERF-17), else {@code bundled}. */
+    private static String binaryUrl(String name, String bundled) {
+        return BINARY.computeIfAbsent(name, n -> {
+            java.net.URL bss = StyleCompiler.precompiled(UiZoom.class, STYLES + n);
+            return bss == null ? bundled : bss.toExternalForm();
+        });
+    }
+
+    /** Each sheet's URL at 100 %, by name: the {@code .bss} where the build made one. */
+    private static final Map<String, String> BINARY = new ConcurrentHashMap<>();
 
     private static String bundledUrl(String name) {
         return Objects.requireNonNull(UiZoom.class.getResource(STYLES + name), name)
@@ -181,7 +192,8 @@ public final class UiZoom {
     }
 
     private static String text(String url) {
-        try (InputStream in = URI.create(url).toURL().openStream()) {
+        // A precompiled sheet is scaled from its source, which ships beside it.
+        try (InputStream in = URI.create(StyleCompiler.sourceOf(url)).toURL().openStream()) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

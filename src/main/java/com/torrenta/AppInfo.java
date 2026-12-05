@@ -35,6 +35,14 @@ public final class AppInfo {
     /** The user documentation on the website, which Help → Documentation opens (DOCS-06). */
     public static final String DOCS = WEBSITE + "/docs/";
 
+    /**
+     * A command's place on the website (PAL-08): its row on the key list, which is generated from the
+     * app's own commands and anchored by id. The site's docs are not versioned yet.
+     */
+    public static String commandDocs(String commandId) {
+        return WEBSITE + "/keybindings#" + commandId;
+    }
+
     public static final String LATEST_RELEASE_API = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
 
     private AppInfo() {}

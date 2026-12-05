@@ -83,7 +83,7 @@ class QbittorrentImportTest {
         long until = System.currentTimeMillis() + 30_000;
         while (System.currentTimeMillis() < until) {
             if (condition.getAsBoolean()) return;
-            Thread.sleep(50);
+            com.torrenta.Await.look(50);
         }
         fail("timed out waiting: " + what + (diagnosis == null ? "" : " (" + diagnosis.get() + ")"));
     }
@@ -121,7 +121,10 @@ class QbittorrentImportTest {
             await(
                     "the seed whole and the pack half done, from the resume data",
                     () -> progress(engine, seed) == 1.0 && progress(engine, pack) == 0.5);
-            Thread.sleep(1000);
+            com.torrenta.Await.holds(
+                    "still whole and half: no check found the changed byte",
+                    java.time.Duration.ofSeconds(1),
+                    () -> progress(engine, seed) == 1.0 && progress(engine, pack) == 0.5);
             assertEquals(1.0, progress(engine, seed), 1e-9, "still whole: no check found the changed byte");
             assertEquals(0.5, progress(engine, pack), 1e-9, "still half");
             Torrent s = byId(engine, seed.id());
@@ -167,7 +170,8 @@ class QbittorrentImportTest {
             await("back as they were", () -> progress(again, seed) == 1.0 && progress(again, pack) == 0.5);
             assertEquals("Pack Renamed", byId(again, pack.id()).name());
             assertEquals("tv", byId(again, seed.id()).category());
-            Thread.sleep(500);
+            com.torrenta.Await.holds(
+                    "no finished event at a start", java.time.Duration.ofMillis(500), finished::isEmpty);
             assertEquals(List.of(), finished, "nor at a start, for a seed restored complete");
         }
     }

@@ -47,10 +47,13 @@ final class MessageLogPopup {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    /** Card width; the list shows this many lines before it scrolls. */
-    static final double WIDTH = 640;
+    /**
+     * The card's width and its list's height at 100 % (MLOG-08, Pauta 6.2.0: the family's 773 by 336,
+     * Editora's), each following the interface zoom; the list scrolls past that.
+     */
+    static final double WIDTH = 773;
 
-    static final double LIST_HEIGHT = 300;
+    static final double LIST_HEIGHT = 336;
 
     private final StackPane host;
     private final Node anchor;
@@ -87,7 +90,8 @@ final class MessageLogPopup {
 
         list.getStyleClass().add("message-log-list");
         Accessible.name(list, tr("command.messageLog"));
-        list.setPrefSize(WIDTH, LIST_HEIGHT);
+        UiZoom.bind(list.prefWidthProperty(), WIDTH);
+        UiZoom.bind(list.prefHeightProperty(), LIST_HEIGHT);
         list.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         Label empty = new Label(tr("messageLog.empty"));
         empty.getStyleClass().add("message-log-empty");
@@ -102,8 +106,10 @@ final class MessageLogPopup {
         clear.setOnAction(e -> clearLog());
         // The list's own menu (MENU-05): the footer's two, which the window's commands run too.
         javafx.scene.control.MenuItem copyItem = new javafx.scene.control.MenuItem(tr("common.copy"));
+        ContextMenus.tag(copyItem, "messageLog.copy");
         copyItem.setOnAction(e -> copyLines());
         javafx.scene.control.MenuItem clearItem = new javafx.scene.control.MenuItem(tr("messageLog.clear"));
+        ContextMenus.tag(clearItem, "messageLog.clear");
         clearItem.setOnAction(e -> clearLog());
         list.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(copyItem, clearItem)));
         Region spacer = new Region();
@@ -119,12 +125,18 @@ final class MessageLogPopup {
 
         card.getStyleClass().add("message-log");
         card.getChildren().addAll(header, filter, list, footer);
-        card.setPrefWidth(WIDTH);
-        card.setMaxSize(WIDTH, Region.USE_PREF_SIZE); // hug the content; never stretch to fill the overlay
+        UiZoom.bind(card.prefWidthProperty(), WIDTH);
+        UiZoom.bind(card.maxWidthProperty(), WIDTH); // hug the content; never stretch to fill the overlay
+        card.setMaxHeight(Region.USE_PREF_SIZE);
         StackPane.setAlignment(card, Pos.BOTTOM_LEFT);
         // On the card, so Esc is seen before the text field or the list swallow it; Down from the
         // filter steps into the lines without leaving the keyboard.
         card.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
+    }
+
+    /** The card's laid-out width and its list's height: the test's. */
+    double[] sizeForTest() {
+        return new double[] {card.getWidth(), list.getHeight()};
     }
 
     boolean isShowing() {

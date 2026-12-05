@@ -108,7 +108,8 @@ class SessionTest {
         assertTrue(session.execute(() -> {}), "the poll thread takes work while polling");
         session.stop();
         int after = polls.get();
-        Thread.sleep(Session.POLL_MS * 2);
+        com.torrenta.Await.holds(
+                "stopped means no poll", java.time.Duration.ofMillis(Session.POLL_MS * 2), () -> polls.get() == after);
         assertEquals(after, polls.get(), "stopped means no poll");
         assertEquals(null, session.engine());
         assertFalse(session.execute(() -> {}), "and no work");
@@ -184,7 +185,10 @@ class SessionTest {
         int beforeQuit = polled.size();
         session.stopEngine();
         assertEquals(1, otherStops.get(), "stopped at quit, on the caller's thread");
-        Thread.sleep(Session.POLL_MS * 2);
+        com.torrenta.Await.holds(
+                "no longer polled",
+                java.time.Duration.ofMillis(Session.POLL_MS * 2),
+                () -> polled.size() == beforeQuit);
         assertEquals(beforeQuit, polled.size(), "and no longer polled");
         assertTrue(host.failed.isEmpty(), host.failed.toString());
     }
@@ -245,7 +249,10 @@ class SessionTest {
         await(() -> polled.contains(next));
         slow.countDown();
         await(() -> slowStops.get() == 1);
-        Thread.sleep(Session.POLL_MS * 2);
+        com.torrenta.Await.holds(
+                "the older engine never polled",
+                java.time.Duration.ofMillis(Session.POLL_MS * 2),
+                () -> !polled.contains(connecting));
         assertFalse(polled.contains(connecting), "never polled");
         assertEquals(List.of(next), host.ready, "only the newer one is said to be ready");
         session.stopEngine();
@@ -1011,7 +1018,7 @@ class SessionTest {
         long deadline = System.currentTimeMillis() + 10_000;
         while (!condition.getAsBoolean()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("timed out");
-            Thread.sleep(20);
+            com.torrenta.Await.look(20);
         }
     }
 }

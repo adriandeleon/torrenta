@@ -105,7 +105,7 @@ code does about it. Read the entries for the part you are about to change before
   `supportedOn` (the menu belongs to the system bar there) and the row is disabled, not hidden.
 - **The interface font is Inter, bundled, loaded before any stylesheet** (`Fonts.load()` in
   `App.start`), and attached per scene (`Fonts.installUiFont`) and per dialog pane
-  (`DialogPanes.styled`, which also fixes the button order: Cancel before every action on every OS,
+  (`DialogPanes.styled`, which also puts app.css on the dialog's own scene, WIN-04, and fixes the button order: Cancel before every action on every OS,
   WIN-11; `DialogPanesTest` counts the dialogs and the calls per file), never in app.css: every
   window and dialog is its own scene, and a scene sheet survives a theme switch. A new Stage or
   Dialog without the call shows the system face.
@@ -122,9 +122,11 @@ code does about it. Read the entries for the part you are about to change before
   was the first traversable node. It is `setFocusTraversable(false)`; Ctrl+K (and Ctrl+F) reach it.
 - **Space and Delete are handled on the table, never as scene accelerators.** An accelerator fires
   on any unconsumed key press, and a text field does not consume Space — so a space typed into the
-  filter would pause the selection. `Command.hint` carries the key's name for the menus, where it
-  is the item's accelerator as a `HintCombination`: drawn in the accelerator column, never
-  matching a key, equal only to itself (KeyCombination's own equality compares modifiers alone).
+  filter would pause the selection. `Command.hint` carries the key's name for the menus: a menu
+  bar row's chord cell, a right-click row's accelerator as a `HintCombination` (drawn in the
+  accelerator column, never matching a key, equal only to itself: KeyCombination's own equality
+  compares modifiers alone). A `SeparatorMenuItem` is a `CustomMenuItem` too: a sweep of rows that
+  looks for `CustomMenuItem`s has to leave separators out first.
 - **"Paused" means paused by a person.** libtorrent's queue pauses auto-managed torrents too;
   `Torrent.paused` is `PAUSED && !AUTO_MANAGED`, and `pause()` clears `AUTO_MANAGED` first so the
   queue does not resume what the user stopped.
@@ -295,7 +297,11 @@ code does about it. Read the entries for the part you are about to change before
 - **Settings sync never asks git to merge** (`sync/SyncEngine`, Editora's design): the clone under
   `<configDir>/sync/repo` is reset to the remote, the live settings are three-way merged per key
   against `refs/torrenta/base` (`SyncMerge`, this machine wins), written over the tree, committed
-  and pushed; the base moves only after the push, so an interrupted round is simply repeated. What
+  and pushed; the base moves only after the push, so an interrupted round is simply repeated.
+  Before a round changes anything here, `SyncBackup` copies the settings, the labels and the
+  search providers to `backups/sync-<time>/` (the last ten kept, never exported), with the
+  settings and stores flushed first; a backup that fails applies nothing (SET-20). Rounds run at
+  start, after a change and on File → Sync Settings Now (`app.syncNow`, SET-19). What
   travels is decided by `SyncKeys` (everything but `sync.*`, folders, the interface, clocks and the
   proxy password). Automatic rounds run git with no prompt of any kind (`QuietGit`); a `gh` account
   that can read an https repository is pinned in the clone's config (`SyncAccount`, adl has two).
@@ -537,9 +543,10 @@ code does about it. Read the entries for the part you are about to change before
   the first word is a verb, so the palette's own search is untouched; otherwise it is `Ready` or a
   `Problem` whose row says what does not read. `CommandPalette.setResolver` puts that row first.
   The targets are `Actions.targets`: every match while the omnibox holds chips, else the selection,
-  counted when the row is built and acted on as counted. A removal always asks, anything over
-  `ASK_ABOVE` (20) asks; category, tags, location and limits go through `onTorrentsUndoable`, so
-  one Enter is one undo entry. The capture drives it as `omnibox:>add-tag~keep,focus-key:ENTER`;
+  counted when the row is built and acted on as counted. Nothing that Undo takes back asks
+  (CONF-07): only a removal the engine cannot put back does (`OmniCommand.asks`); category, tags,
+  location, limits and an undoable removal go through `onTorrentsUndoable`, so one Enter is one
+  undo entry, however many torrents it touched. The capture drives it as `omnibox:>add-tag~keep,focus-key:ENTER`;
   the `sidebar=` line printed right after is a poll older than the change.
 - **A remote engine is a second `Engine`, and the window hides what it lacks.** `Engine.capabilities()`
   is valid after `start()` (a daemon's depends on its RPC version); `MainWindow.applyCapabilities`
@@ -550,7 +557,8 @@ code does about it. Read the entries for the part you are about to change before
   capability, page → capabilities); Settings rows carry theirs in `row(…, capability)`, dialogs get
   `applyCapabilities(caps)` before showing. Add a capability by adding the enum value, its
   `capability.*` key in six catalogues, and the places that need it; never grey out, never imitate,
-  in the menus. The palette is the exception Pauta asks for (PAL-02): it lists the whole registry,
+  in the menus (decision 0005: a row that cannot run *now* is grayed with its reason, an engine's
+  missing capability and Simple mode hide it). The palette is the exception Pauta asks for (PAL-02): it lists the whole registry,
   and a command the engine or Simple mode leaves out is a grayed row whose line says it is not
   available now.
 - **The Transmission engine owns no store and pushes no settings at start.** The daemon keeps its
@@ -593,12 +601,13 @@ code does about it. Read the entries for the part you are about to change before
   Transmission engine), which hides the port and the DHT; free space needs `LOCAL_FILES`.
 - **A removed torrent's alert carries only the hash.** `remove()` reads the name first and raises
   the event itself; the `TORRENT_REMOVED` alert is not listened to.
-- **A rebind moves every chord live, and menu accelerators come off before any goes back on.**
-  `applyKeybindings` rebuilds `commands` from `baseCommands` (`Command.rebound`: a chord the
-  scene's own handler fires stays a hint, any other becomes the accelerator), sets every menu
-  item's accelerator to null and then to the new one (JavaFX takes an item's old chord out of the
-  scene when it changes, which took it from an item that had just moved onto it), re-puts the
-  scene accelerators it owns (`sceneActions`, plus any command on no menu), and the key filters
+- **A rebind moves every chord live, and no menu row fires one.** `applyKeybindings` rebuilds
+  `commands` from `baseCommands` (`Command.rebound`: a chord the scene's own handler fires stays a
+  hint, any other becomes the command's accelerator), writes each menu bar row's chord cell
+  (`MenuRow.setChord`) and each right-click row's `HintCombination`, re-puts every scene accelerator
+  (`sceneActions`, then every command's chord: the menu bar carries no accelerators since MENU-02,
+  and a `Control`'s context menu would put its items' accelerators into the scene and fight the
+  window's own), and the key filters
   (undo, saved views, Ctrl+Tab) read `matches(id, e)` live. Anything that shows a chord in words
   reads `chordText(id)`; a command left with none shows nothing (the clipboard offer is not made).
   `ui.paletteKey` from the first releases is read as `keys.palette` until the first edit drops
@@ -741,7 +750,7 @@ code does about it. Read the entries for the part you are about to change before
   HTML parser treats a `<link>` with no attributes as RSS's (content) and one with attributes as
   HTML's void element; `<x/>` is childless on every tag. Ancestor matching stops at the element a
   selector was asked of (jsoup's rule), so `row.select("table td")` finds nothing inside a row.
-- **The tray decides `java.awt.headless` in `App.main`, from the settings file, before launch.**
+- **The tray decides `java.awt.headless` in `App.init`, from the settings `ConfigRead` got, before any AWT class loads.**
   AWT stays headless (the macOS AppKit run-loop contention Termina and Editora met) except where
   the tray is AWT's and wanted (`Trays.usesAwt`: Windows, macOS); Linux's tray is pure D-Bus plus
   Java2D and runs headless, with no XEmbed fallback on purpose. So the switch applies on restart
@@ -759,6 +768,13 @@ code does about it. Read the entries for the part you are about to change before
   (`close-window` is `stage.close()`, which skips the handler), so `showing=false` with `tray=sni`
   is close-to-tray working. Off screen (hidden to the tray or minimised, `PollWork`) the poll keeps the port clock, the interface watch, the leak check, the tray and the badge, and skips the detail fetch, the free-space read and the FX hand-off; the Statistics window, its own stage, is updated while it shows (it hides with the main window but stays up when that is minimised), and the way back draws the last frame at once (`drawNow`). `iconify`, `deiconify`, `tray-show` and `wait:<ms>` (the actions after it run that much later) drive it; a `poll=` line counts ticks drawn and skipped and the catch-up's delay. `busctl --user` can read the item (`org.kde.StatusNotifierItem-<pid>-1`:
   `ToolTip`, `/MenuBar GetLayout`) and click its items (`Event isvu <id> clicked s "" 0`).
+
+- **Nothing a window makes may hang on something static.** A listener added straight to
+  `UiZoom.factor()` (each menu row once had one) or a signal handler left on dbus-java's system
+  bus connection, which `DBusConnectionBuilder.forSystemBus()` shares and `close` only counts down
+  (`SystemConditions.Linux` removes its handlers first), kept every window a test opened: the
+  window tests' fork ran out of heap on macOS. Bind through `UiZoom.times`, whose binding the
+  factor holds weakly, and keep what must listen in the node's properties.
 
 - **Downloads from links are curl processes, and everything about them goes in on stdin.**
   `Curl.command` is `curl --disable --config -` and nothing else (no `~/.curlrc`, and a token in
@@ -788,7 +804,7 @@ code does about it. Read the entries for the part you are about to change before
   `continue-at`. Upload limits mean nothing to curl. `DirectDownloadsTest` runs the real curl against a loopback server and is
   `@EnabledIf` curl is on the PATH.
 - **The config folder is locked by the first instance, and the port file is not the arbiter.**
-  `SingleInstance.claim` runs in `App.main` before the toolkit: `tryLock` on `instance.lock`
+  `SingleInstance.claim` runs in `App.run` before the toolkit: `tryLock` on `instance.lock`
   (an `OverlappingFileLockException` means this JVM holds it already, which is the test's second
   object), and only the loser reads `instance.port`/`instance.token` and connects, retrying for
   up to 900 ms because the winner may still be binding (two processes launched by one
@@ -800,7 +816,7 @@ code does about it. Read the entries for the part you are about to change before
   first with a 15 s capture delay and `dialog-add`, the second with a magnet: the first's
   `event=` lines show "Received 1 item from another Torrenta" and the magnet added.
 - **`java.awt.headless` is one rule, `AwtUse.headful`**, which replaced `Trays.usesAwt` in
-  `App.main`: Linux never (D-Bus tray and badge, desktop-entry handlers); macOS when the tray,
+  `App.init` (after the toolkit's start, which loads no AWT class; Linux sets it before the launch): Linux never (D-Bus tray and badge, desktop-entry handlers); macOS when the tray,
   the badge or the handler is wanted (`Taskbar` and `Desktop` both throw headless); Windows for
   the tray alone (the badge is skipped there: `Taskbar.setWindowIconImage` wants an AWT window,
   which the stage is not). Every AWT initialisation runs on a daemon thread (`tray-init`,

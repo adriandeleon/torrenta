@@ -83,5 +83,5 @@ exec java \
     --add-exports=javafx.graphics/com.sun.glass.ui=com.torrenta \
     "-Dprism.order=$PRISM" \
     "${JVM_ARGS[@]}" \
-    -m com.torrenta/com.torrenta.App \
+    -m com.torrenta/com.torrenta.Launcher \
     "${APP_ARGS[@]}"

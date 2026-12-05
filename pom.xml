@@ -68,6 +68,8 @@
         <skip.mac.version.fix>true</skip.mac.version.fix>
         <!-- Installers are minutes of work the dev loop never wants; CI and the release turn them on. -->
         <skip.installers>true</skip.installers>
+        <!-- REL-10: -Dskip.aot=true builds the image without training its start-up cache. -->
+        <skip.aot>false</skip.aot>
         <!-- The engine's native library inside the per-OS jar: lib/<arch>/libtorrent4j.<ext>. -->
         <native.arch>x86_64</native.arch>
         <native.ext>so</native.ext>
@@ -568,7 +570,7 @@
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>${javafx.plugin.version}</version>
                 <configuration>
-                    <mainClass>com.torrenta/com.torrenta.App</mainClass>
+                    <mainClass>com.torrenta/com.torrenta.Launcher</mainClass>
                     <options>
                         <!-- The engine's automatic module calls System.load; without this the JDK
                              warns on every launch and says it will refuse in a future release.
@@ -818,7 +820,7 @@
                                     <vendor>Adrian De Leon</vendor>
                                     <icon>${jpackage.icon}</icon>
                                     <destination>${project.build.directory}/dist</destination>
-                                    <module>com.torrenta/com.torrenta.App</module>
+                                    <module>com.torrenta/com.torrenta.Launcher</module>
                                     <!-- The same image without a window: torrenta-nox runs App with
                                          the headless flag, for a server and the systemd unit in docs. -->
                                     <launchers>
@@ -847,6 +849,10 @@
                                         <javaOption>-Xmx1g</javaOption>
                                         <!-- Returns idle memory to the OS; off by default in G1. -->
                                         <javaOption>-XX:G1PeriodicGCInterval=30000</javaOption>
+                                        <!-- REL-10: the AOT cache scripts/aot-train.sh records into the image.
+                                             Under the default AOTMode=auto a missing or stale one is
+                                             skipped and the app starts uncached. -->
+                                        <javaOption>-XX:AOTCache=$APPDIR/torrenta.aot</javaOption>
                                     </javaOptions>
                                     <jLinkOptions>
                                         <jLinkOption>--strip-debug</jLinkOption>
@@ -864,6 +870,35 @@
                         <artifactId>exec-maven-plugin</artifactId>
                         <version>3.5.0</version>
                         <executions>
+                            <!-- PERF-17: the stylesheets precompiled to .bss beside each .css, in the
+                                 classes the image is linked from; UiZoom and Theme load the .bss. -->
+                            <execution>
+                                <id>precompile-styles</id>
+                                <phase>process-classes</phase>
+                                <goals><goal>java</goal></goals>
+                                <configuration>
+                                    <mainClass>com.torrenta.ui.StyleCompiler</mainClass>
+                                    <arguments>
+                                        <argument>${project.build.outputDirectory}/com/torrenta/styles</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <!-- REL-10: the AOT cache trained into the image, right after jpackage
+                                     (same phase, POM order) and before the bundle is edited and signed. -->
+                                <id>aot-train</id>
+                                <phase>package</phase>
+                                <goals><goal>exec</goal></goals>
+                                <configuration>
+                                    <executable>bash</executable>
+                                    <arguments>
+                                        <argument>${project.basedir}/scripts/aot-train.sh</argument>
+                                        <argument>${project.build.directory}/dist/${jpackage.imageName}</argument>
+                                        <argument>torrenta.aot</argument>
+                                    </arguments>
+                                    <skip>${skip.aot}</skip>
+                                </configuration>
+                            </execution>
                             <execution>
                                 <!-- After jpackage (same phase, POM order), since it edits the bundle. -->
                                 <id>fix-mac-bundle-version</id>

@@ -8,6 +8,30 @@ anything user-visible.
 
 ### Added
 
+- **`--new-instance`** starts a second Torrenta rather than handing the command line to the one
+  running; give it its own `--config-dir`.
+- **Accessibility.** F6 and Shift+F6 move the keyboard between the sidebar, the list and the
+  details (View → Focus Next Region). A High Contrast theme, white on black at 7:1, which Windows'
+  high-contrast mode switches to while it is on. A screen reader now presses the status bar's
+  entries, the view strip, the welcome's keys, the filter chips and the diagnosis's remedies as
+  buttons, hears the alternative-speed switch's state, and hears the pieces map and the speed
+  graphs summed up.
+- **The toolbar.** Simple mode's switch and Settings sit apart from the icons, so a narrow window
+  folds the icons into the overflow and never those two. The menu bar, the toolbar and the view strip
+  are one band with no lines between them, and the toolbar's groups are parted by space. The palette's
+  button looks on while the palette is open. Every tooltip shows after 400 ms.
+- **About's update line.** An available update is bold amber, a failed check red. About says
+  Torrenta is up to date only once a check has answered in this run; before that, or with the check
+  off, it says it has not checked (a check that never answered used to read as up to date).
+- **The palette follows the keymap.** Its legend and opener show the active keymap's keys; in
+  Emacs, C-n and C-p move a line, C-v and M-v a page and C-g cancels, and Page Up/Down work in every
+  keymap. Closing it returns the focus to where it was. A word of a command's id finds it too
+  (`torrent` lists every torrent command), and a title typed whole comes first. A screen reader hears
+  the row the arrows reach, and whether it can run.
+- **Keymaps.** Settings → Keyboard → Keymap starts every shortcut from CUA (Torrenta's own, as
+  before), Emacs (M-x opens the palette, C-s filters, M-w copies, C-y adds from the clipboard),
+  IntelliJ IDEA, VS Code (Ctrl+P to the filter, Ctrl+B for the sidebar, Ctrl+J for the details) or
+  Sublime Text, each with its Mac keys; the shortcuts you set yourself stay on top of it.
 - **An AppImage and a tarball for Linux.** Each release offers `Torrenta-X.Y.Z-linux-x64.AppImage`, one
   file that runs on any distribution with GTK 3 and needs no root, and a `.tar.gz` of the app, each
   signed like the `.deb` and `.rpm`.
@@ -87,6 +111,72 @@ anything user-visible.
   Check a download with `gpg --verify <file>.asc <file>`.
 
 ### Changed
+
+- **The packaged app starts in about half the time.** Each installer carries a start-up cache
+  trained on the app itself (Java's ahead-of-time cache): the window's first frame came at 2.3 s
+  rather than 4.4 s on Linux.
+
+- **Red, amber and green only mean something.** The details pane's Pause and Resume and the RSS
+  feed glyph wear the accent now; amber and green are kept for a warning and for what is done.
+
+- **Tools are found where your shell finds them.** git, gh, curl, a media player and the other
+  programs Torrenta starts now run with your login shell's `PATH` on macOS and Linux, so ones
+  installed with Homebrew or in `~/.local/bin` are found when Torrenta is started from the dock or
+  a desktop menu.
+- **The README's screenshot** follows your colour scheme, light or dark, and is retaken from the
+  real window by `scripts/screenshots.sh`.
+
+- **What Undo can take back no longer asks.** Remove (the files kept) takes the torrent out at
+  once and offers Undo, as do typed commands over many torrents (`>pause` on 50 torrents is one
+  Undo, not a question). Removing with the files, or on a Transmission daemon, which cannot put a
+  torrent back, still asks.
+
+- **Translations.** A count reads as one or many in every language ("1 piece", "1 feed failed"),
+  a port number is never split by a thousands separator, and keys keep the names the keyboard
+  gives them (Shift+Delete, Enter, Ctrl) in German, French, Italian, Spanish and Portuguese too.
+
+- **Choosing from a list is typed.** Switch Engine Profile and Set Category open a card over the
+  window, like the palette's, that filters as you type, rather than a dialog with a drop-down.
+- **The palette's help key.** Ctrl+H (else F1, else Shift+F1, whichever your keys leave free) in
+  the palette opens the selected command's entry on the website's list of commands.
+
+- **Hiding a panel gives the keyboard back.** Hiding the sidebar or the details pane while it has
+  the keyboard puts the focus back where it was in the list or the view, rather than leaving it
+  nowhere. Confirmation dialogs carry the app's own stylesheet, as the window does.
+
+- **Messages.** The message history card is wider and taller (773 by 336 at 100 %, following the
+  interface zoom), and a message's colour comes from what it says: every failure is red in the
+  status bar and the history, every "cannot" amber. A failed save of the labels, for one, used to
+  show as plain information.
+- **Simple mode** lays out the menus only when it turns on or off, not on every change of the
+  window's appearance.
+
+- **Menus say why.** A menu bar row that cannot run now (nothing selected, no file chosen, nothing
+  to undo) stays in the menu, grayed, with the reason as its tooltip, and pressing it says the
+  reason in the status bar; the palette's line under a grayed command gives the same reason.
+- **Settings' on/off rows are switches.** They take the keyboard's focus and Space flips them, as
+  before, and a screen reader hears a toggle button.
+
+- **Settings.** A setting changed from the main window (View → row density, the sidebar's side, the
+  palette) shows at once in an open Settings window. File → Sync Settings Now runs a sync round
+  whenever you ask, and every round that would change something here first copies your settings,
+  labels and search providers to `backups/sync-<time>/` in the config folder (the last ten are
+  kept). The window's size and layout are kept in `session.properties`, apart from your
+  preferences; an existing file is split the next time it is saved.
+- **Two options that switch off a protection are no longer in Settings.** Adding flagged content
+  anyway (Settings → Adding) and a `*` in Remote access → Domains, which let any site's name reach
+  remote access, can now be set only by editing `settings.properties`
+  (`add.unsafeContent=ADD`, `webapi.domains=*`). A file that already has either keeps it.
+
+- **Starting is quicker.** The settings and the rest of the configuration are read while the window's
+  toolkit starts, and the packaged app carries its stylesheets precompiled. `--help` and `--version`
+  no longer start the toolkit. For finding slowness, `-Dtorrenta.fxSampler=<ms>` logs what kept the
+  window busy, and `scripts/measure-startup.sh` times cold starts.
+
+- **Menus line their shortcuts up in one column.** Every row of the menu bar shows its icon, its name
+  and, at the right in the keyboard colour, the shortcut your key bindings give it now, rewritten the
+  moment you change one; right-click menus show theirs too. Rows that remove, delete or clear are in red,
+  and an on/off row carries a check mark before its name.
 
 - **Nothing waits for the disk on the window's thread.** The settings and the lists are read before the
   window is built, while the toolkit starts; categories, tags, watch folders, search providers and

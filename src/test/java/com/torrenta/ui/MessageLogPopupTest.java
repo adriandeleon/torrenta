@@ -46,4 +46,30 @@ class MessageLogPopupTest {
         assertTrue(cleared[0], "Clear emptied the log");
         assertFalse(cleared[1]);
     }
+
+    /** MLOG-08: the family's card, 773 wide with a list 336 high, in the window's own scene. */
+    @Test
+    void theCardIsTheFamilysSize() {
+        double[] size = Fx.call(() -> {
+            MessageLog log = new MessageLog();
+            for (int i = 0; i < 40; i++) log.add("line " + i, EngineEvent.Level.INFO, Instant.now());
+            StackPane host = new StackPane(new Label("status"));
+            MessageLogPopup popup = new MessageLogPopup(host, host.getChildren().getFirst(), log, () -> {});
+            Stage stage = new Stage();
+            stage.setScene(new Scene(host, 1100, 800));
+            stage.show();
+            popup.show();
+            host.applyCss();
+            host.layout();
+            double[] measured = popup.sizeForTest();
+            popup.hide();
+            stage.hide();
+            return measured;
+        });
+        assertEquals(MessageLogPopup.WIDTH, size[0], 0.5, "width");
+        assertEquals(MessageLogPopup.LIST_HEIGHT, size[1], 0.5, "the list's height");
+        assertEquals(773, MessageLogPopup.WIDTH);
+        assertEquals(336, MessageLogPopup.LIST_HEIGHT);
+        assertEquals(200, MessageLog.MAX_ENTRIES);
+    }
 }

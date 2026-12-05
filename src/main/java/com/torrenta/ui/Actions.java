@@ -13,11 +13,6 @@ public final class Actions {
     private Actions() {}
 
     /**
-     * Space on a selection: resume if every selected torrent is paused, otherwise pause. Mixed
-     * selections pause, because a person who presses Space on a running torrent expects it to
-     * stop, and a paused one in the same selection staying paused costs nothing.
-     */
-    /**
      * The torrents of a selection, its downloads from links left out: what a command only a torrent
      * understands (recheck, reannounce, the queue, magnets, export…) acts on.
      */
@@ -40,6 +35,11 @@ public final class Actions {
         return selected.stream().anyMatch(t -> !t.direct());
     }
 
+    /**
+     * Space on a selection: resume if every selected torrent is paused, otherwise pause. Mixed
+     * selections pause, because a person who presses Space on a running torrent expects it to
+     * stop, and a paused one in the same selection staying paused costs nothing.
+     */
     public static boolean shouldResume(List<Torrent> selected) {
         return !selected.isEmpty() && selected.stream().allMatch(Torrent::paused);
     }
@@ -133,6 +133,14 @@ public final class Actions {
                 .filter(u -> !u.isEmpty())
                 .distinct()
                 .toList();
+    }
+
+    /**
+     * Whether removing asks first (CONF-07, Pauta 6.2.0): only what cannot be taken back. A removal
+     * that keeps the files, on an engine that can put the torrent back, asks nothing and offers Undo.
+     */
+    public static boolean removeAsks(boolean deleteFiles, boolean undoable) {
+        return deleteFiles || !undoable;
     }
 
     /** The confirmation for removal, worded by what it will do. */

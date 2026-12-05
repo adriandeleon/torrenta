@@ -35,7 +35,7 @@ public final class ArgsToFile {
         System.out.println("second line");
         System.out.println("third line");
         System.out.println("fourth line, not logged");
-        if (sleep) Thread.sleep(60_000);
+        if (sleep) Thread.currentThread().join(60_000); // a child that hangs, until the test's timeout kills it
         System.exit(code);
     }
 

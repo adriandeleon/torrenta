@@ -57,9 +57,54 @@ final class ContextMenus {
     /** {@code menu}, now one of the app's right-click menus; returned for chaining. FX thread. */
     static ContextMenu register(ContextMenu menu) {
         if (REGISTERED.add(menu)) {
-            menu.addEventHandler(WindowEvent.WINDOW_SHOWING, e -> hideAllBut(menu));
+            menu.addEventHandler(WindowEvent.WINDOW_SHOWING, e -> {
+                hideAllBut(menu);
+                showChords(menu.getItems());
+            });
         }
         return menu;
+    }
+
+    /** Where a row keeps the id of the command it runs. */
+    private static final String COMMAND = ContextMenus.class.getName() + ".command";
+
+    /** The chord the active keymap gives a command, as the platform writes it; empty for none. */
+    private static java.util.function.Function<String, String> chords = id -> "";
+
+    /**
+     * {@code item} marked as running command {@code id}, so its menu shows that command's chord
+     * (MENU-15), and drawn as dangerous when the command deletes, discards or clears (MENU-12).
+     */
+    static <T extends javafx.scene.control.MenuItem> T tag(T item, String id) {
+        item.getProperties().put(COMMAND, id);
+        if (MenuRow.destructive(id) && !item.getStyleClass().contains(MenuRow.DANGER))
+            item.getStyleClass().add(MenuRow.DANGER);
+        return item;
+    }
+
+    /** The command a row runs, or null for an untagged row. */
+    static @Nullable String commandOf(javafx.scene.control.MenuItem item) {
+        return item.getProperties().get(COMMAND) instanceof String id ? id : null;
+    }
+
+    /** Where the chords come from: the window's keymap, read again at each showing. */
+    static void setChords(java.util.function.Function<String, String> source) {
+        chords = source;
+    }
+
+    /**
+     * Writes each tagged row's chord into its accelerator column as a hint that never fires
+     * (MENU-15: the active keymap's chord, empty for none), in submenus too. FX thread.
+     */
+    static void showChords(java.util.List<javafx.scene.control.MenuItem> items) {
+        for (javafx.scene.control.MenuItem item : items) {
+            String id = commandOf(item);
+            if (id != null) {
+                String chord = chords.apply(id);
+                item.setAccelerator(chord.isEmpty() ? null : new HintCombination(chord));
+            }
+            if (item instanceof javafx.scene.control.Menu sub) showChords(sub.getItems());
+        }
     }
 
     /** Hides every registered menu showing but {@code keep}. */

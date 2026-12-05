@@ -235,7 +235,7 @@ public final class Autostart {
     /** The real {@link Exec}: no console, stdin from the null device, bounded to ten seconds. */
     static Answer runQuietly(List<String> argv) throws IOException, InterruptedException {
         boolean windows = com.torrenta.Os.isWindows();
-        Process process = new ProcessBuilder(argv)
+        Process process = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(argv))
                 .redirectInput(ProcessBuilder.Redirect.from(new java.io.File(windows ? "NUL" : "/dev/null")))
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start();

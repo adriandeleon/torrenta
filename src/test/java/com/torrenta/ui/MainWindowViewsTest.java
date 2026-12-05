@@ -79,7 +79,7 @@ class MainWindowViewsTest {
             for (Window w : List.copyOf(Window.getWindows())) {
                 if (!(w instanceof ContextMenu menu) || !menu.isShowing()) continue;
                 for (MenuItem item : menu.getItems()) {
-                    if (item.getText() != null && item.getText().startsWith(text) && item.isVisible()) {
+                    if (MenuRow.titleOf(item).startsWith(text) && item.isVisible()) {
                         item.fire();
                         return;
                     }

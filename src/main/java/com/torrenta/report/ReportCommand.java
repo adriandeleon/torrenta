@@ -112,7 +112,7 @@ public final class ReportCommand {
 
     private static void start(List<String> argv) {
         try {
-            new ProcessBuilder(argv)
+            com.torrenta.os.ShellPath.prepare(new ProcessBuilder(argv))
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start();

@@ -165,7 +165,7 @@ final class Welcome extends ScrollPane {
         path.getStyleClass().addAll("mono", "welcome-path");
         path.setMinWidth(0);
         path.setTextOverrun(javafx.scene.control.OverrunStyle.LEADING_ELLIPSIS);
-        path.setTooltip(new javafx.scene.control.Tooltip(text));
+        path.setTooltip(Tooltips.of(text));
         return path;
     }
 
@@ -232,13 +232,15 @@ final class Welcome extends ScrollPane {
         grid.getColumnConstraints().addAll(chords, new ColumnConstraints());
         int row = 0;
         for (Key key : keys) {
-            Label chord = new Label(key.chord());
+            ActionLabel chord = new ActionLabel(key.chord());
             chord.getStyleClass().addAll("welcome-key", "welcome-action");
             chordLabels.add(chord);
-            Label text = new Label(key.text());
+            ActionLabel text = new ActionLabel(key.text());
             text.getStyleClass().addAll("welcome-key-text", "welcome-action");
-            chord.setOnMouseClicked(e -> key.run().run());
-            text.setOnMouseClicked(e -> key.run().run());
+            chord.setAction(() -> key.run().run());
+            text.setAction(() -> key.run().run());
+            // The chord and the words are one button to a screen reader: the words say it.
+            chord.setAccessibleText(key.text() + ", " + key.chord());
             grid.addRow(row++, chord, text);
         }
         return grid;

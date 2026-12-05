@@ -50,7 +50,7 @@ final class Subprocess {
     private Subprocess() {}
 
     static Result run(List<String> argv, Duration ceiling, int keepChars) {
-        ProcessBuilder pb = new ProcessBuilder(windowsSafe(argv));
+        ProcessBuilder pb = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(windowsSafe(argv)));
         pb.redirectErrorStream(true);
         // No terminal and nothing on standard input: a program that asks gets end-of-file.
         pb.redirectInput(ProcessBuilder.Redirect.from(new File(nullDevice())));

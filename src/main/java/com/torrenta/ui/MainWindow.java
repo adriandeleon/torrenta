@@ -51,6 +51,7 @@ import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.TransferMode;
@@ -147,7 +148,7 @@ public final class MainWindow {
     private final Stage stage;
     private final Settings settings;
     private final Consumer<String> opener;
-    private final Label status = new Label();
+    private final ActionLabel status = new ActionLabel();
     /** The status bar's rates, each with its last minute drawn beside it. */
     private final Label downRate = new Label();
 
@@ -155,10 +156,10 @@ public final class MainWindow {
     private final Sparkline downSpark = new Sparkline(Sparkline.Series.DOWN, 64, 14);
     private final Sparkline upSpark = new Sparkline(Sparkline.Series.UP, 64, 14);
     // The status bar's network half (NetworkStatus): port with its dot, DHT, free space.
-    private final Label portStatus = new Label();
+    private final ActionLabel portStatus = new ActionLabel();
     private final Region portDot = new Region();
     /** The leak check's shield, beside the port: hidden while nothing is bound. */
-    private final Label leakPill = new Label();
+    private final ActionLabel leakPill = new ActionLabel();
 
     private LeakCard leakCard;
     /** The exit check's last answers; written by its worker, read by the poll. */
@@ -172,10 +173,10 @@ public final class MainWindow {
     /** Poll thread: the torrents pauseWhenExposed paused, to resume when protected. */
     private Set<String> exposureHeld = Set.of();
 
-    private final Tooltip portTip = new Tooltip();
-    private final Label dhtStatus = new Label();
-    private final Label freeStatus = new Label();
-    private final Tooltip freeTip = new Tooltip();
+    private final Tooltip portTip = Tooltips.of();
+    private final ActionLabel dhtStatus = new ActionLabel();
+    private final ActionLabel freeStatus = new ActionLabel();
+    private final Tooltip freeTip = Tooltips.of();
     /** Poll thread only: running time on an unproven port, and the last free-space reading. */
     private final NetworkStatus.Clock portClock = new NetworkStatus.Clock();
 
@@ -211,11 +212,9 @@ public final class MainWindow {
      * with the user's key bindings laid over them by {@link #applyKeybindings}. A null value is a
      * command the user has left with none.
      */
-    private Map<String, KeyCombination> keyChords = Chords.all();
+    private Map<String, @Nullable KeyCombination> keyChords = Chords.all();
     /** The commands as built, on their default chords; {@link #commands} is these, rebound. */
     private List<Command> baseCommands = List.of();
-    /** The menu items that are not a command's own {@link #menuItem}: the View menu's check items, the palette's. */
-    private final Map<String, MenuItem> chordItems = new java.util.HashMap<>();
     /** The scene accelerators {@link #applyKeybindings} put in, so the next pass can take them out. */
     private final List<KeyCombination> sceneChords = new ArrayList<>();
 
@@ -248,7 +247,7 @@ public final class MainWindow {
     /** Where the session logs are, for the problem report. */
     private final Path configDir;
 
-    private final Label errorBadge = new Label();
+    private final ActionLabel errorBadge = new ActionLabel();
 
     /**
      * Log records, engine events and a command's output lines, handed to the FX thread in batches
@@ -273,9 +272,7 @@ public final class MainWindow {
     /** The key the columns showing are remembered under: {@link SimpleMode#columnsKey}. */
     private String columnsKey = Settings.TABLE_COLUMNS_COMFORTABLE;
 
-    private final javafx.scene.control.ToggleGroup densityGroup = new javafx.scene.control.ToggleGroup();
-    private final java.util.Map<Density, javafx.scene.control.RadioMenuItem> densityItems =
-            new java.util.EnumMap<>(Density.class);
+    private final java.util.Map<Density, MenuRow> densityItems = new java.util.EnumMap<>(Density.class);
     private List<Command> commands = List.of();
     private @Nullable AddDialog currentDialog;
     private @Nullable CreateDialog createDialog;
@@ -336,10 +333,10 @@ public final class MainWindow {
     private MenuItem downloadUpdateItem;
     private MenuBar menuBar;
     private MenuItem skipUpdateItem;
-    private final Label updateBadge = new Label();
-    private final Label altSpeedToggle = new Label();
+    private final ActionLabel updateBadge = new ActionLabel();
+    private final ActionLabel altSpeedToggle = new ActionLabel();
     /** View → Alternative Speed Limits, checked while they are in force. */
-    private CheckMenuItem altSpeedItem;
+    private MenuRow altSpeedItem;
     /** Whether the alternative limits were in force at the last refresh, on the FX thread. */
     private boolean altSpeedOn;
 
@@ -354,10 +351,12 @@ public final class MainWindow {
     private final ViewActions viewActions = new ViewActions();
     /** A check is running; and the last one's failure this session, null when it answered. */
     private boolean updateChecking;
+    /** Whether a check has answered in this run, without an error: what "up to date" needs (ABOUT-04). */
+    private boolean updateAnswered;
 
     private @Nullable String updateError;
     private SettingsSync sync;
-    private final Label syncBadge = new Label(tr("status.syncProblem"));
+    private final ActionLabel syncBadge = new ActionLabel(tr("status.syncProblem"));
     private @Nullable Alert aboutDialog;
     private @Nullable PautaWindow pautaWindow;
     /** On the sidebar when it sits on the right: the rule faces the list. */
@@ -369,9 +368,9 @@ public final class MainWindow {
     /** Where the detail pane is now; {@link #setDetailPlace} moves it. */
     private DetailPlace detailPlace = DetailPlace.HIDDEN;
 
-    private CheckMenuItem detailItem;
-    private CheckMenuItem detailBottomItem;
-    private CheckMenuItem sidebarRightItem;
+    private MenuRow detailItem;
+    private MenuRow detailBottomItem;
+    private MenuRow sidebarRightItem;
     /**
      * Simple mode in force ({@link SimpleMode#active}): the saved switch or {@code --simple}. The
      * commands it leaves out are and-ed with its negation, so their chords and palette rows are
@@ -381,7 +380,7 @@ public final class MainWindow {
     /** {@code --simple}: on for this session, the saved switch untouched; a toggle in the window ends it. */
     private boolean simpleForSession;
 
-    private @Nullable CheckMenuItem simpleItem;
+    private @Nullable MenuRow simpleItem;
     private @Nullable Button simpleButton;
     /** The menu items that are not commands and that Simple mode hides: the sidebar's, the density's. */
     private final List<MenuItem> fullOnlyItems = new ArrayList<>();
@@ -417,8 +416,6 @@ public final class MainWindow {
     private final java.util.concurrent.atomic.AtomicInteger catchUps = new java.util.concurrent.atomic.AtomicInteger();
     private volatile long backOnScreenAt;
     private volatile long catchUpMillis = -1;
-    /** The global share limit as the poll thread applies it; refreshed with the engine settings. */
-    /** Per-torrent share limits as of the last poll, for the status sentences ("ratio 1.2 of 2"). */
 
     /**
      * Set on the FX thread, read by the poll thread and workers: volatile, and copied to a local
@@ -445,20 +442,19 @@ public final class MainWindow {
     private final ProfileStore profiles;
     /** The engine could not start: the empty state says why and offers Retry and another profile. */
     private final javafx.beans.property.BooleanProperty engineDown = new javafx.beans.property.SimpleBooleanProperty();
-    /** Bumped on the FX thread whenever a "pick files when ready" mark is set or cleared. */
     /** What this machine publishes, by the current version's id; FX thread. */
     private Map<String, com.torrenta.engine.Publication> publishedById = Map.of();
     /** Bumped when {@link #publishedById} changes, for the commands' bindings. */
     private final javafx.beans.property.IntegerProperty publicationMarks =
             new javafx.beans.property.SimpleIntegerProperty();
 
+    /** Bumped on the FX thread whenever a "pick files when ready" mark is set or cleared. */
     private final javafx.beans.property.IntegerProperty pickFilesMarks =
             new javafx.beans.property.SimpleIntegerProperty();
 
     private VBox engineProblem;
 
     private Label engineProblemText;
-    /** What the daemon's own blocklist fetch last said, for the IP filter page of a remote engine. */
     /** Opened when the engine is up: a rule's add from a feed fetched before then waits on it. */
     private final java.util.concurrent.CountDownLatch engineUp = new java.util.concurrent.CountDownLatch(1);
 
@@ -529,7 +525,7 @@ public final class MainWindow {
         this.rssStore = stores.rss();
         // A store's file written off the FX thread that failed is said here, as an error (PERF-01).
         com.torrenta.store.StoreWrites.setOnFailure(
-                why -> Platform.runLater(() -> setStatus(tr("status.storeWriteFailed", why), EngineEvent.Level.ERROR)));
+                why -> Platform.runLater(() -> say("status.storeWriteFailed", why)));
         this.session =
                 new Session(settings, configDir, labels, watchStore, rssStore, Platform::runLater, new SessionHost());
         session.addListener(this::polled);
@@ -567,7 +563,9 @@ public final class MainWindow {
 
         BorderPane root = new BorderPane();
         table = buildTable();
-        root.setCenter(buildCenter());
+        javafx.scene.Node centreNode = buildCenter();
+        contentArea = centreNode;
+        root.setCenter(centreNode);
         statusBar = buildStatusBar();
         // Shown unless the person hid it (WIN-01): View → Status Bar, kept as ui.statusBar.
         statusBar.setVisible(settings.statusBar());
@@ -581,12 +579,16 @@ public final class MainWindow {
         commands = baseCommands;
         installWelcome();
         // The toolbar first: the View menu's check item binds to its visibility.
-        ToolBar bar = buildToolbar();
+        HBox bar = buildToolbar();
         // An extended window has no system title bar, so the menu bar takes its place; asking the
         // stage rather than re-reading the setting means the two can never disagree once built.
         MenuBar menuBar = buildMenuBar();
-        root.setTop(new VBox(
-                stage.getStyle() == StageStyle.EXTENDED ? ExtendedWindow.header(menuBar, stage) : menuBar, bar));
+        // One chrome band (TBAR-06): the menu bar, the toolbar and, under them, the view strip share
+        // one ground with no hairline between them; app.css's .chrome-band.
+        VBox band = new VBox(
+                stage.getStyle() == StageStyle.EXTENDED ? ExtendedWindow.header(menuBar, stage) : menuBar, bar);
+        band.getStyleClass().add("chrome-band");
+        root.setTop(band);
         table.setContextMenu(ContextMenus.register(buildContextMenu()));
         ContextMenus.keyboardOpensTheSelectedRow(table);
         ContextMenus.installEverywhere();
@@ -601,7 +603,11 @@ public final class MainWindow {
         pickFilesMarks.addListener(o -> table.refresh());
         palette = new CommandPalette(
                 host, this::focusList, Chords.of("palette.show").getDisplayText());
+        palette.setReasons(c -> unavailableReason(c.id()));
         palette.setResolver(this::typedCommand);
+        // The palette's button looks on while the palette is up (TBAR-07), as Simple mode's does.
+        palette.showingProperty().addListener((o, was, now) -> paletteButton.pseudoClassStateChanged(ON, now));
+        palette.rebind(Chords.of("palette.show").getDisplayText(), paletteKeys(), List.of());
         detail.setSpeedWindow(settings.statsWindowSeconds());
         detail.setOnSpeedWindowChanged(this::rememberStatsWindow);
         messagePopup = new MessageLogPopup(host, statusBar, messages, this::focusList);
@@ -634,13 +640,13 @@ public final class MainWindow {
             ClipboardContent content = new ClipboardContent();
             content.putString(address);
             Clipboard.getSystemClipboard().setContent(content);
-            setStatus(tr("status.copied.address", address));
+            say("status.copied.address", address);
         });
         detail.setOnCopyCommand(command -> {
             ClipboardContent content = new ClipboardContent();
             content.putString(command);
             Clipboard.getSystemClipboard().setContent(content);
-            setStatus(tr("status.copied.command"));
+            say("status.copied.command");
         });
         log.installLogBridge(streamed::add);
         reportDefinitionProblems();
@@ -648,6 +654,7 @@ public final class MainWindow {
 
         WindowGeometry.Bounds opening = openingBounds();
         Scene scene = new Scene(host, opening.width(), opening.height());
+        watchContentFocus(scene);
         scene.getStylesheets().add(UiZoom.sheet("app.css"));
         Fonts.installUiFont(scene);
         // The scene accelerators (the filter's, the palette's, the logs', Ctrl+1/2/3 …) are put in
@@ -728,15 +735,14 @@ public final class MainWindow {
         javafx.beans.InvalidationListener onScreen = o -> onScreenChanged();
         stage.showingProperty().addListener(onScreen);
         stage.iconifiedProperty().addListener(onScreen);
-        setStatus(tr("status.starting"));
+        say("status.starting");
         showRates(Engine.Rates.ZERO, 0);
     }
 
     public void show() {
         // An exception nobody caught is said in the status bar, in red, and kept in the message log
         // (DIAG-04); the trace is the Debug Log's.
-        DebugLog.onUncaught(error -> Platform.runLater(
-                () -> setStatus(tr("status.uncaught", DebugLog.summary(error)), EngineEvent.Level.ERROR)));
+        DebugLog.onUncaught(error -> Platform.runLater(() -> say("status.uncaughtError", DebugLog.summary(error))));
         if (startMinimized && settings.tray()) {
             // Never shown until the icon is up: installTray shows the window if none comes, so a
             // start at login can never leave a program with no way back to it.
@@ -807,10 +813,10 @@ public final class MainWindow {
     /** FX thread, from the Settings page: what turning start at login on or off came to. */
     private void sayAutostart(Autostart.Result result) {
         switch (result) {
-            case ON -> setStatus(tr("status.autostart.on", Autostart.here().where()));
-            case OFF -> setStatus(tr("status.autostart.off"));
-            case NOT_INSTALLED -> setStatus(tr("status.autostart.notInstalled"), EngineEvent.Level.WARNING);
-            case FAILED -> setStatus(tr("status.autostart.failed"), EngineEvent.Level.WARNING);
+            case ON -> say("status.autostart.on", Autostart.here().where());
+            case OFF -> say("status.autostart.off");
+            case NOT_INSTALLED -> say("status.autostart.cannotFromSource");
+            case FAILED -> say("status.autostart.failed");
         }
     }
 
@@ -989,7 +995,7 @@ public final class MainWindow {
                     if (hiddenToTray) comeUpMinimized();
                     // Silence here is the bug a person actually hits: the setting is on, the box
                     // says so, and closing still quits, because no tray ever appeared.
-                    setStatus(tr("status.noTray", attempt.reason(), AppInfo.NAME));
+                    say("status.noTray", attempt.reason(), AppInfo.NAME);
                     return;
                 }
                 TorrentaTray created = attempt.tray().get();
@@ -1205,6 +1211,11 @@ public final class MainWindow {
         sync.shutdown();
     }
 
+    /** The Settings window, built if it was not: the test's. */
+    SettingsWindow settingsWindowForTest() {
+        return settingsWindow();
+    }
+
     /**
      * The Settings window, built and wired the first time anything opens it (PERF-14): the first
      * frame does not wait for its pages. FX thread.
@@ -1241,7 +1252,7 @@ public final class MainWindow {
         sw.setOnTestNotification(session::testNotification);
         sw.setSync(sync);
         sw.setRemoteAccess(webApi::status, this::applyRemoteAccess);
-        sw.setKeyboard(keyboardCommands(), this::applyKeybindings);
+        sw.setKeyboard(this::keyboardCommands, this::applyKeybindings);
         Engine.Capabilities caps = capabilities;
         if (caps != null) sw.applyCapabilities(caps);
         sw.showRemoteStatus(webApi.status());
@@ -1352,12 +1363,12 @@ public final class MainWindow {
         return trayStatus.line();
     }
 
-    /** The status bar's network entries as shown; read by the development capture. */
     /** The status bar's alternative-speed toggle and View's check item, for the capture hook. */
     public String altSpeedText() {
         return "\"" + altSpeedToggle.getText() + "\" checked=" + (altSpeedItem != null && altSpeedItem.isSelected());
     }
 
+    /** The status bar's network entries as shown; read by the development capture. */
     public String networkStatusText() {
         String dot = portDot.getStyleClass().stream()
                 .filter(c -> c.startsWith("port-") && !c.equals("port-dot"))
@@ -1463,26 +1474,26 @@ public final class MainWindow {
         return last;
     }
 
-    /**
-     * The open menu's items for the capture hook, top to bottom: the text, {@code [icon]} when
-     * one is set, {@code ---} for a separator, {@code >} before a submenu.
-     */
     /** The Settings window's rows, every page's, while it shows: the test's. */
     String settingsRowsForTest() {
         return settingsShowing() ? String.valueOf(settingsWindow().visibleRowsForCapture()) : "";
     }
 
-    /** The Settings window's query and page while it shows, else empty: the test's. */
     /** The Settings window's rows as "PAGE title", once it is built: the test's (SET-06). */
     List<String> settingsRowTitlesForTest() {
         SettingsWindow sw = settingsWindowBuilt;
         return sw == null ? List.of() : sw.rowTitlesForTest();
     }
 
+    /** The Settings window's query and page while it shows, else empty: the test's. */
     String settingsStateForTest() {
         return settingsShowing() ? settingsWindow().searchStateForCapture() : "";
     }
 
+    /**
+     * The open menu's items for the capture hook, top to bottom: the text, {@code [icon]} when
+     * one is set, {@code ---} for a separator, {@code >} before a submenu.
+     */
     public List<String> menuLines() {
         if (!(shownPopup() instanceof ContextMenu menu)) return List.of();
         List<String> lines = new ArrayList<>();
@@ -1493,14 +1504,16 @@ public final class MainWindow {
                 lines.add("---");
                 continue;
             }
-            String line = (item instanceof Menu ? "> " : "") + item.getText();
-            if (item.getGraphic() != null) line += " [icon]";
+            String line = (item instanceof Menu ? "> " : "") + MenuRow.titleOf(item);
+            if (MenuRow.hasIcon(item)) line += " [icon]";
+            String chordShown = MenuRow.chordOf(item);
+            if (!(item instanceof Menu) && !chordShown.isEmpty()) line += " {" + chordShown + "}";
             lines.add(line);
             // A submenu's items, indented, so a shot of the parent still says what it holds.
             if (item instanceof Menu sub) {
                 for (MenuItem child : sub.getItems()) {
                     if (child instanceof SeparatorMenuItem || !child.isVisible()) continue;
-                    lines.add("    " + child.getText() + (child.getGraphic() != null ? " [icon]" : ""));
+                    lines.add("    " + MenuRow.titleOf(child) + (MenuRow.hasIcon(child) ? " [icon]" : ""));
                 }
             }
         }
@@ -1748,6 +1761,10 @@ public final class MainWindow {
             settingsWindow().show(stage);
             settingsWindow().chooseLayoutForCapture(ids[0], ids.length > 1 ? ids[1] : "");
             settingsWindow().hideForCapture();
+        } else if (action.startsWith("settings-keymap:")) {
+            // settings-keymap:<cua|emacs|intellij|vscode|sublime>: the Keyboard page's keymap, as a pick.
+            settingsWindow().show(stage);
+            settingsWindow().keymapForCapture(action.substring("settings-keymap:".length()));
         } else if (action.startsWith("settings-profile-add")) {
             // settings-profile-add, settings-profile-add:<url>; the Add Profile dialog, URL filled in
             settingsWindow().show(stage);
@@ -1974,9 +1991,10 @@ public final class MainWindow {
                             "",
                             code,
                             parts.contains("SHIFT"),
-                            parts.contains("CTRL"),
+                            // SHORTCUT is the platform's: Ctrl, or Cmd on macOS, as Shortcut+ chords mean.
+                            parts.contains("CTRL") || (parts.contains("SHORTCUT") && !com.torrenta.Os.isMac()),
                             parts.contains("ALT"),
-                            parts.contains("META")));
+                            parts.contains("META") || (parts.contains("SHORTCUT") && com.torrenta.Os.isMac())));
         } else if (action.startsWith("rename:")) {
             // rename:<name>: the selection's Rename dialog, filled and confirmed ("~" is a space).
             renameForCapture = action.substring("rename:".length()).replace('~', ' ');
@@ -1997,10 +2015,13 @@ public final class MainWindow {
             // Remove (the files kept) on the selection, its question answered yes.
             RemoveConfirm.answerForCapture = true;
             remove(false);
+            // An undoable removal asks nothing (CONF-07): the answer must not wait for the next question.
+            RemoveConfirm.answerForCapture = null;
         } else if (action.equals("remove-data-confirmed")) {
             // Remove with files on the selection, its question answered yes: to the trash by default.
             RemoveConfirm.answerForCapture = true;
             remove(true);
+            RemoveConfirm.answerForCapture = null;
         } else if (action.startsWith("undo-after:")) {
             // Shortcut+Z, that many milliseconds later: after the worker an undoable action ran on.
             javafx.animation.PauseTransition later = new javafx.animation.PauseTransition(javafx.util.Duration.millis(
@@ -2315,6 +2336,7 @@ public final class MainWindow {
                                 ? tr("status.heldPaused", paused.pill())
                                 : tr("status.altSpeed", reason.pill()));
                 altSpeedToggle.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"), alternative);
+                altSpeedToggle.stateChanged();
                 altSpeedOn = alternative;
                 if (altSpeedItem != null) altSpeedItem.setSelected(alternative);
             });
@@ -2446,7 +2468,7 @@ public final class MainWindow {
         settings.setIpFilterBans(bans);
         settings.set(Settings.IPFILTER_ENABLED, "true");
         settings.saveLater();
-        setStatus(tr("status.banned", ip));
+        say("status.banned", ip);
         refreshIpFilter(false);
     }
 
@@ -2516,13 +2538,15 @@ public final class MainWindow {
         updates.check(AppInfo.VERSION, outcome -> {
             updateChecking = false;
             updateError = outcome.error();
+            updateAnswered = outcome.error() == null;
             then.accept(outcome);
             refreshAboutUpdate();
         });
     }
 
     private AboutDialog.UpdateStatus updateStatus() {
-        return new AboutDialog.UpdateStatus(updateChecking, availableUpdate, updateError, settings.lastUpdateCheck());
+        return new AboutDialog.UpdateStatus(
+                updateChecking, availableUpdate, updateError, settings.lastUpdateCheck(), updateAnswered);
     }
 
     private void refreshAboutUpdate() {
@@ -2531,16 +2555,16 @@ public final class MainWindow {
 
     /** The user asked: ignores the interval, the setting and the skipped version, and always reports. */
     private void checkForUpdatesNow() {
-        setStatus(tr("status.checkingUpdates"));
+        say("status.checkingUpdates");
         settings.setLastUpdateCheck(System.currentTimeMillis());
         settings.saveLater();
         startUpdateCheck(outcome -> {
             onUpdateOutcome(outcome, true);
-            if (outcome.error() != null) setStatus(tr("status.updateFailed", outcome.error()), EngineEvent.Level.ERROR);
+            if (outcome.error() != null) say("status.updateFailed", outcome.error());
             else if (outcome.latest() != null)
                 setStatus(tr(
                         "status.updateAvailable", AppInfo.NAME, outcome.latest().version()));
-            else setStatus(tr("status.upToDate", AppInfo.NAME, AppInfo.VERSION));
+            else say("status.upToDate", AppInfo.NAME, AppInfo.VERSION);
         });
     }
 
@@ -2556,7 +2580,7 @@ public final class MainWindow {
         updateBadge.setText(tr("status.updateBadge", availableUpdate.version()));
         updateBadge.setVisible(true);
         updateBadge.setManaged(true);
-        if (!manual) setStatus(tr("status.updateAvailable", AppInfo.NAME, availableUpdate.version()));
+        if (!manual) say("status.updateAvailable", AppInfo.NAME, availableUpdate.version());
     }
 
     /** Help → About: one panel at a time, brought back if it is already open. */
@@ -2591,7 +2615,7 @@ public final class MainWindow {
         if (availableUpdate == null) return;
         settings.setDismissedUpdate(availableUpdate.version());
         settings.saveLater();
-        setStatus(tr("status.updateSkipped", AppInfo.NAME, availableUpdate.version()));
+        say("status.updateSkipped", AppInfo.NAME, availableUpdate.version());
         availableUpdate = null;
         downloadUpdateItem.setVisible(false);
         skipUpdateItem.setVisible(false);
@@ -2687,7 +2711,7 @@ public final class MainWindow {
         settings.saveLater();
         ifSettingsBuilt(sw -> sw.refreshProfiles());
         if (next.id().equals(profile.id()) && engine != null) {
-            setStatus(tr("status.profileInUse", next.displayName()));
+            say("status.profileInUse", next.displayName());
             return;
         }
         engine = null;
@@ -2715,17 +2739,29 @@ public final class MainWindow {
                 .filter(c -> c.profile().id().equals(profile.id()))
                 .findFirst()
                 .orElse(choices.get(0));
-        javafx.scene.control.ChoiceDialog<Choice> dialog = new javafx.scene.control.ChoiceDialog<>(current, choices);
-        dialog.initOwner(stage);
-        DialogPanes.styled(dialog.getDialogPane());
-        dialog.setTitle(tr("dialog.switchProfile.title"));
-        dialog.setHeaderText(tr("dialog.switchProfile.header"));
-        dialog.setContentText(tr("dialog.switchProfile.content"));
-        StockButtons.translate(dialog);
-        promptDialog = dialog;
-        Optional<Choice> picked = dialog.showAndWait();
-        promptDialog = null;
-        picked.ifPresent(c -> switchProfile(c.profile()));
+        pick(tr("dialog.switchProfile.header"), choices, Choice::toString, current, c -> switchProfile(c.profile()));
+    }
+
+    /**
+     * The one picker (QOPEN-01): a card over the window to choose one of {@code items} by typing,
+     * titled {@code what}; {@code chosen} runs once it has closed. The palette, if up, gives way.
+     */
+    private <T> void pick(
+            String what, List<T> items, Function<T, String> label, @Nullable T current, Consumer<T> chosen) {
+        if (palette.isShowing()) palette.hide();
+        Picker<T> picker = new Picker<>(host, this::focusList);
+        picker.setKeys(paletteKeys());
+        openPicker = picker;
+        picker.show(what, items, label, current, chosen);
+    }
+
+    /** The picker last opened: the test's. */
+    private @Nullable Picker<?> openPicker;
+
+    @Nullable
+    Picker<?> pickerForTest() {
+        Picker<?> p = openPicker;
+        return p != null && p.isShowing() ? p : null;
     }
 
     /** The window title: the app's name, and the profile's when the engine is a remote daemon. */
@@ -2787,7 +2823,7 @@ public final class MainWindow {
                     // under what name, unless the setting says to add without asking.
                     if (withoutAsking) {
                         Torrent added = e.addLink(LinkRequest.of(text));
-                        Platform.runLater(() -> setStatus(tr("status.directAdded", added.name())));
+                        Platform.runLater(() -> say("status.directAdded", added.name()));
                     } else {
                         Platform.runLater(() -> openLinkDialog(text));
                     }
@@ -2810,11 +2846,6 @@ public final class MainWindow {
         });
     }
 
-    /**
-     * FX thread. File → Import from another client…: the dialog on the qBittorrent folders found on
-     * this machine (or the capture hook's), each read and planned on a worker, then the chosen
-     * torrents brought over on another; the session logs the summary and each failure.
-     */
     /** File → Export Configuration…: the config folder as a zip named for the time (SET-12). */
     private void exportConfiguration() {
         javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
@@ -2834,10 +2865,10 @@ public final class MainWindow {
             com.torrenta.store.StoreWrites.flush();
             try {
                 int files = com.torrenta.store.ConfigArchive.export(configDir, zip);
-                Platform.runLater(() -> setStatus(tr("status.configExported", files, zip)));
+                Platform.runLater(() -> say("status.configExported", files, zip));
             } catch (IOException | RuntimeException e) {
                 String why = String.valueOf(e.getMessage());
-                Platform.runLater(() -> setStatus(tr("status.configExportFailed", zip, why), EngineEvent.Level.ERROR));
+                Platform.runLater(() -> say("status.configExportFailed", zip, why));
             }
         });
     }
@@ -2857,14 +2888,19 @@ public final class MainWindow {
         Thread.ofVirtual().name("config-import").start(() -> {
             try {
                 int files = com.torrenta.store.ConfigArchive.stage(zip, configDir);
-                Platform.runLater(() -> setStatus(tr("status.configImported", files, zip, AppInfo.NAME)));
+                Platform.runLater(() -> say("status.configImported", files, zip, AppInfo.NAME));
             } catch (IOException | RuntimeException e) {
                 String why = String.valueOf(e.getMessage());
-                Platform.runLater(() -> setStatus(tr("status.configImportFailed", zip, why), EngineEvent.Level.ERROR));
+                Platform.runLater(() -> say("status.configImportFailed", zip, why));
             }
         });
     }
 
+    /**
+     * FX thread. File → Import from another client…: the dialog on the qBittorrent folders found on
+     * this machine (or the capture hook's), each read and planned on a worker, then the chosen
+     * torrents brought over on another; the session logs the summary and each failure.
+     */
     private void importFromClient() {
         if (engine == null || (importDialog != null && importDialog.isShowing())) return;
         Path home = Path.of(System.getProperty("user.home"));
@@ -2896,7 +2932,7 @@ public final class MainWindow {
         importDialog = null;
         table.requestFocus();
         if (chosen.isEmpty()) return;
-        setStatus(tr("status.importing", chosen.get().size()));
+        say("status.importing", chosen.get().size());
         Thread.ofVirtual().name("engine-import").start(() -> {
             try {
                 session.importTorrents(chosen.get());
@@ -2978,7 +3014,7 @@ public final class MainWindow {
         Thread.ofVirtual().name("engine-link").start(() -> {
             try {
                 Torrent added = e.addLink(request.get());
-                Platform.runLater(() -> setStatus(tr("status.directAdded", added.name())));
+                Platform.runLater(() -> say("status.directAdded", added.name()));
             } catch (EngineException ex) {
                 Platform.runLater(() -> setStatus(ex.getMessage()));
             }
@@ -2995,7 +3031,7 @@ public final class MainWindow {
         if (withoutAsking) {
             try {
                 Torrent added = session.add(e, defaults.withoutAsking(source));
-                Platform.runLater(() -> setStatus(tr("status.added", added.name())));
+                Platform.runLater(() -> say("status.added", added.name()));
             } catch (UnsafeContent.Refused refused) {
                 reportFromWorker(EngineEvent.session(EngineEvent.Level.WARNING, refused.line()));
             }
@@ -3012,7 +3048,7 @@ public final class MainWindow {
     private void addFromSearch(SearchResult result) {
         Engine e = engine;
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         String fetching = SearchAdd.fetchingText(result);
@@ -3022,7 +3058,7 @@ public final class MainWindow {
         Thread.ofVirtual().name("search-add").start(() -> {
             try {
                 AddRequest.Source source = session.resolve(SearchAdd.sourceOf(result, new TorrentFetch()::fetch));
-                if (!fetching.isEmpty()) Platform.runLater(() -> setStatus(tr("status.fetched", result.name())));
+                if (!fetching.isEmpty()) Platform.runLater(() -> say("status.fetched", result.name()));
                 addSource(e, source, AddDialog.Via.SEARCH, withoutAsking, defaults);
             } catch (EngineException | IOException | RuntimeException ex) {
                 String message = ex.getMessage() == null ? ex.toString() : ex.getMessage();
@@ -3038,7 +3074,7 @@ public final class MainWindow {
     private void addFromArticle(Article article) {
         Engine e = engine;
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         String fetching = RssAdd.fetchingText(article);
@@ -3048,8 +3084,7 @@ public final class MainWindow {
         Thread.ofVirtual().name("rss-add").start(() -> {
             try {
                 AddRequest.Source source = session.resolve(RuleAdd.sourceOf(article, new TorrentFetch()::fetch));
-                if (!fetching.isEmpty())
-                    Platform.runLater(() -> setStatus(tr("status.fetched", article.displayTitle())));
+                if (!fetching.isEmpty()) Platform.runLater(() -> say("status.fetched", article.displayTitle()));
                 addSource(e, source, AddDialog.Via.RSS, withoutAsking, defaults);
             } catch (EngineException | IOException | RuntimeException ex) {
                 String message = ex.getMessage() == null ? ex.toString() : ex.getMessage();
@@ -3283,7 +3318,7 @@ public final class MainWindow {
             try {
                 TorrentDetail d = e.detail(id);
                 if (d.files().isEmpty()) {
-                    Platform.runLater(() -> setStatus(tr("status.noFileList")));
+                    Platform.runLater(() -> say("status.noFileList"));
                     return;
                 }
                 Torrent t = e.torrents().stream()
@@ -3356,7 +3391,7 @@ public final class MainWindow {
     private void createTorrent() {
         Engine e = engine;
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         if (createDialog == null || !createDialog.isShowing())
@@ -3446,7 +3481,7 @@ public final class MainWindow {
             ClipboardContent content = new ClipboardContent();
             content.putString(p.uri());
             Clipboard.getSystemClipboard().setContent(content);
-            setStatus(tr("status.copied.updatableLink"));
+            say("status.copied.updatableLink");
         });
     }
 
@@ -3502,8 +3537,7 @@ public final class MainWindow {
     private void addFromClipboard() {
         if (currentDialog != null) return;
         clipboardCandidate()
-                .ifPresentOrElse(
-                        text -> addInput(text, AddDialog.Via.CLIPBOARD), () -> setStatus(tr("status.clipboardEmpty")));
+                .ifPresentOrElse(text -> addInput(text, AddDialog.Via.CLIPBOARD), () -> say("status.clipboardEmpty"));
     }
 
     private void onDragOver(DragEvent e) {
@@ -3717,6 +3751,15 @@ public final class MainWindow {
      * saved first, and the new place's comes back.
      */
     private void setDetailPlace(DetailPlace place) {
+        javafx.scene.Node before = focusOwner();
+        try {
+            placeDetail(place);
+        } finally {
+            if (!place.shown()) focusBackFrom(detail, before);
+        }
+    }
+
+    private void placeDetail(DetailPlace place) {
         rememberDivider();
         detailPlace = place;
         detailWanted = place.shown();
@@ -3838,7 +3881,7 @@ public final class MainWindow {
     private final UndoStack undoStack = new UndoStack();
 
     /** The status bar's Undo, shown for {@link UndoStack#OFFER_MS} after something undoable. */
-    private final Label undoOffer = new Label();
+    private final ActionLabel undoOffer = new ActionLabel();
 
     private final javafx.animation.PauseTransition undoOfferTimeout =
             new javafx.animation.PauseTransition(javafx.util.Duration.millis(UndoStack.OFFER_MS));
@@ -3923,8 +3966,8 @@ public final class MainWindow {
     }
 
     /**
-     * FX thread. A typed command on its targets: asked about first when it removes or acts on
-     * more than {@link OmniCommand#ASK_ABOVE}; undoable where the menu's own command is.
+     * FX thread. A typed command on its targets, undoable where the menu's own command is: asked
+     * about first only when it removes what the engine cannot put back (CONF-07).
      */
     private void runTyped(OmniCommand command, List<Torrent> all) {
         boolean torrentsOnly =
@@ -3949,18 +3992,15 @@ public final class MainWindow {
             return;
         }
         if (command.verb() == OmniCommand.Verb.REMOVE) {
-            if (!RemoveConfirm.ask(
-                    stage, tr("common.remove"), Actions.removeQuestion(targets.size(), false), tr("common.remove")))
-                return;
+            if (command.asks(capabilities.has(Engine.Capability.UNDO_REMOVE))
+                    && !RemoveConfirm.ask(
+                            stage,
+                            tr("common.remove"),
+                            Actions.removeQuestion(targets.size(), false),
+                            tr("common.remove"))) return;
             removeTorrents(targets, false);
             return;
         }
-        if (command.asks(targets.size())
-                && !RemoveConfirm.ask(
-                        stage,
-                        tr("omni.confirm.header"),
-                        tr("omni.confirm", command.describe(), targets.size()),
-                        tr("omni.confirm.button"))) return;
         String text = command.text();
         switch (command.verb()) {
             case SET_CATEGORY -> {
@@ -4036,21 +4076,20 @@ public final class MainWindow {
         canUndo.set(undoStack.newest(System.currentTimeMillis()).isPresent());
         undoOffer.setVisible(false);
         if (entry.isEmpty()) {
-            setStatus(tr("status.undo.nothing"));
+            say("status.undo.nothing");
             return;
         }
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         String label = entry.get().label();
         Thread.ofVirtual().name("engine-undo").start(() -> {
             try {
                 entry.get().undo().run(e);
-                Platform.runLater(() -> setStatus(tr("status.undo.done", label)));
+                Platform.runLater(() -> say("status.undo.done", label));
             } catch (EngineException ex) {
-                Platform.runLater(
-                        () -> setStatus(tr("status.undo.failed", label, ex.getMessage()), EngineEvent.Level.ERROR));
+                Platform.runLater(() -> say("status.undo.failed", label, ex.getMessage()));
             }
         });
     }
@@ -4118,7 +4157,7 @@ public final class MainWindow {
     private void toggleSuperSeeding() {
         List<Torrent> seeds = Actions.superSeedTargets(torrentsSelected());
         if (seeds.isEmpty()) {
-            setStatus(tr("status.superSeed.none"));
+            say("status.superSeed.none");
             return;
         }
         boolean on = Actions.shouldEnableSuperSeeding(seeds);
@@ -4142,6 +4181,11 @@ public final class MainWindow {
         if (selected.isEmpty()) return;
         Engine e = engine;
         boolean toTrash = deleteFiles && e != null && session.removesToTrash(e);
+        // What Undo takes back asks nothing (CONF-07): the status bar offers Undo, Shortcut+Z too.
+        if (!Actions.removeAsks(deleteFiles, capabilities.has(Engine.Capability.UNDO_REMOVE))) {
+            removeTorrents(selected, false);
+            return;
+        }
         boolean yes = RemoveConfirm.ask(
                 stage,
                 !deleteFiles
@@ -4313,7 +4357,7 @@ public final class MainWindow {
                 labels.putCategory(new Category(l.category()));
             labels.addTags(l.tags());
         } catch (IOException e) {
-            setStatus(tr("status.labelsWriteFailed", labels.dir(), e.getMessage()));
+            say("status.labelsWriteFailed", labels.dir(), e.getMessage());
         }
         refreshSidebar(rows.list().stream().map(TorrentRow::torrent).toList());
     }
@@ -4354,20 +4398,10 @@ public final class MainWindow {
         for (Category c : labels.categories()) choices.add(c.name());
         choices.add(newChoice);
         String current = selectedTorrents().get(0).category();
-        javafx.scene.control.ChoiceDialog<String> prompt =
-                new javafx.scene.control.ChoiceDialog<>(current.isEmpty() ? noneChoice : current, choices);
-        prompt.initOwner(stage);
-        DialogPanes.styled(prompt.getDialogPane());
-        prompt.setTitle(tr("window.category.title"));
-        prompt.setHeaderText(tr("window.category.header"));
-        prompt.setContentText(tr("window.category.label"));
-        StockButtons.translate(prompt);
-        promptDialog = prompt;
-        Optional<String> answer = prompt.showAndWait();
-        promptDialog = null;
-        if (answer.isEmpty()) return;
-        if (answer.get().equals(newChoice)) newCategory();
-        else setCategory(answer.get().equals(noneChoice) ? "" : answer.get());
+        pick(tr("window.category.header"), choices, s -> s, current.isEmpty() ? noneChoice : current, answer -> {
+            if (answer.equals(newChoice)) newCategory();
+            else setCategory(answer.equals(noneChoice) ? "" : answer);
+        });
     }
 
     /** The "no category" entry of the choice and the submenu; read at use, since the language is chosen at start. */
@@ -4547,7 +4581,7 @@ public final class MainWindow {
                         setOmnibox(Omnibox.EMPTY);
                         refreshSidebar(lastSnapshot);
                         chooseFilter(SidebarFilter.view(views.getLast().slug()));
-                        setStatus(tr("status.viewSaved", name));
+                        say("status.viewSaved", name);
                     });
         });
     }
@@ -4698,12 +4732,86 @@ public final class MainWindow {
     }
 
     private void setSidebarVisible(boolean visible) {
+        javafx.scene.Node before = focusOwner();
         sidebar.setVisible(visible);
+        if (!visible) focusBackFrom(sidebar, before);
+    }
+
+    // ---- focus back to the content (TABS-19) --------------------------------------------------
+
+    /** The window's centre: the views, the list and the details, under the chrome (TABS-19). */
+    private javafx.scene.@Nullable Node contentArea;
+
+    /** The content's last focus owner: the list, a search field, a view's own list. Never a panel's. */
+    private java.lang.ref.WeakReference<javafx.scene.Node> contentFocus = new java.lang.ref.WeakReference<>(null);
+
+    private javafx.scene.@Nullable Node focusOwner() {
+        Scene scene = stage.getScene();
+        return scene == null ? null : scene.getFocusOwner();
+    }
+
+    /** Remembers the focus owner while it is in the content, outside both panels. */
+    private void watchContentFocus(Scene scene) {
+        scene.focusOwnerProperty().addListener((o, was, now) -> {
+            javafx.scene.Node content = contentArea;
+            if (now != null && content != null && within(now, content) && !within(now, sidebar) && !within(now, detail))
+                contentFocus = new java.lang.ref.WeakReference<>(now);
+        });
+    }
+
+    /**
+     * TABS-19 (Pauta 6.2.0): a panel hidden while it held the keyboard gives it back to where it was
+     * in the content, else to the view's list. A panel hidden from elsewhere leaves the focus alone.
+     */
+    private void focusBackFrom(javafx.scene.Node panel, javafx.scene.@Nullable Node before) {
+        if (!within(before, panel)) return;
+        javafx.scene.Node back = contentFocus.get();
+        if (back != null && back.getScene() == stage.getScene() && showing(back) && !back.isDisabled())
+            back.requestFocus();
+        else focusList();
     }
 
     private void focusSidebar() {
         if (!sidebar.isVisible()) setSidebarVisible(true);
         sidebar.focus();
+    }
+
+    /**
+     * ACC-06: the keyboard to the next region of the window, or the previous: the sidebar, the
+     * view's list, the details pane, those that show, in that order, round again at the end.
+     */
+    private void focusRegion(int delta) {
+        javafx.scene.Node owner = stage.getScene().getFocusOwner();
+        boolean[] shown = {showing(sidebar), true, view == View.TRANSFERS && showing(detail)};
+        int current = within(owner, sidebar) ? 0 : within(owner, detail) ? 2 : 1;
+        switch (FocusRegions.step(shown, current, delta)) {
+            case 0 -> sidebar.focus();
+            case 2 -> detail.focus();
+            default -> focusList();
+        }
+    }
+
+    /** Whether {@code node} is in the scene with every ancestor showing. */
+    private static boolean showing(javafx.scene.Node node) {
+        if (node.getScene() == null) return false;
+        for (javafx.scene.Node n = node; n != null; n = n.getParent()) if (!n.isVisible()) return false;
+        return true;
+    }
+
+    private static boolean within(javafx.scene.@Nullable Node node, javafx.scene.Node region) {
+        for (javafx.scene.Node n = node; n != null; n = n.getParent()) if (n == region) return true;
+        return false;
+    }
+
+    /** {@link #focusRegion}, for a test that starts from a known region. */
+    void focusRegionForTest(int delta) {
+        focusRegion(delta);
+    }
+
+    /** Which region has the keyboard now, 0 sidebar, 1 list, 2 details: the test's (ACC-06). */
+    int regionForTest() {
+        javafx.scene.Node owner = stage.getScene().getFocusOwner();
+        return within(owner, sidebar) ? 0 : within(owner, detail) ? 2 : 1;
     }
 
     /** {@code key} names the status sentence ({@code status.copied.*}), given the selection's size. */
@@ -4736,7 +4844,7 @@ public final class MainWindow {
                 ClipboardContent content = new ClipboardContent();
                 content.putString(String.join("\n", links));
                 Clipboard.getSystemClipboard().setContent(content);
-                setStatus(tr("status.copied.magnet", links.size()));
+                say("status.copied.magnet", links.size());
             });
         });
     }
@@ -4750,7 +4858,7 @@ public final class MainWindow {
         List<Torrent> selected = selectedTorrents();
         if (selected.isEmpty() || engine == null || (promptDialog != null && promptDialog.isShowing())) return;
         if (selected.size() > 1) {
-            setStatus(tr("status.rename.one"));
+            say("status.rename.one");
             return;
         }
         Torrent t = selected.get(0);
@@ -4868,28 +4976,82 @@ public final class MainWindow {
     private static final List<String> QUEUE_COMMANDS =
             List.of("torrent.queue.top", "torrent.queue.up", "torrent.queue.down", "torrent.queue.bottom");
 
+    /**
+     * Why a command cannot run now (KBD-04), by the condition its enabled state is: the selection, a
+     * file chosen, an update offered. Filled as the conditions are made; {@link #gate} carries a
+     * condition's reason to the gated binding.
+     */
+    private final Map<javafx.beans.value.ObservableBooleanValue, String> reasonOf = new java.util.IdentityHashMap<>();
+
+    /** The reason key of each command whose condition has one. */
+    private final Map<String, String> reasonKeyById = new java.util.HashMap<>();
+
+    /** {@code condition}, remembered with the catalogue key of the reason it is off. */
+    private <T extends javafx.beans.value.ObservableBooleanValue> T because(T condition, String reasonKey) {
+        reasonOf.put(condition, reasonKey);
+        return condition;
+    }
+
+    /**
+     * Why command {@code id} cannot run now, in the catalogue's words (KBD-04): an engine that cannot
+     * do it, Simple mode, else its condition's reason, else the general one. FX thread.
+     */
+    String unavailableReason(String id) {
+        if (!CapabilityRules.commandShown(id, capabilities)) return tr("unavailable.engine");
+        if (!SimpleMode.keeps(id, simpleOn.get())) return tr("unavailable.simple");
+        String key = reasonKeyById.get(id);
+        if (key == null) return tr("unavailable.now");
+        // What needs a particular kind of torrent asks first for any, while none is selected.
+        if (SELECTION_KINDS.contains(key) && table.getSelectionModel().isEmpty()) return tr("unavailable.selection");
+        return tr(key);
+    }
+
+    /** The reasons of conditions on what kind of torrent is selected, each of which needs one first. */
+    private static final java.util.Set<String> SELECTION_KINDS =
+            java.util.Set.of("unavailable.torrents", "unavailable.filesToChoose", "unavailable.published");
+
+    /**
+     * A key the list handles itself, named as every chord is (INTL-13): the toolkit's own text for
+     * it, never a translation, so it reads as the keyboard and the other chords do.
+     */
+    private static String keyName(KeyCode code, KeyCombination.Modifier... modifiers) {
+        return new KeyCodeCombination(code, modifiers).getDisplayText();
+    }
+
     private List<Command> buildCommands() {
-        BooleanBinding selection = Bindings.isNotEmpty(table.getSelectionModel().getSelectedItems());
+        BooleanBinding selection =
+                because(Bindings.isNotEmpty(table.getSelectionModel().getSelectedItems()), "unavailable.selection");
+        because(canUndo, "unavailable.undo");
+        because(engineDown, "unavailable.engineUp");
+        because(filterSaveable, "unavailable.filter");
+        because(updateOffered, "unavailable.update");
+        because(viewChosen, "unavailable.view");
         BooleanBinding always = Bindings.createBooleanBinding(() -> true);
         // What only a torrent understands is off for a selection of downloads from links alone, and
         // skips the downloads in a mixed one (torrentsSelected).
-        BooleanBinding torrents = Bindings.createBooleanBinding(
-                () -> Actions.anyTorrent(selectedTorrents()),
-                table.getSelectionModel().getSelectedItems());
+        BooleanBinding torrents = because(
+                Bindings.createBooleanBinding(
+                        () -> Actions.anyTorrent(selectedTorrents()),
+                        table.getSelectionModel().getSelectedItems()),
+                "unavailable.torrents");
         // A torrent added with "Add now, pick files when ready" until its files have been chosen;
         // the settings are not observable, so a change of mark bumps pickFilesMarks.
-        BooleanBinding filesToChoose = Bindings.createBooleanBinding(
-                () -> Actions.canChooseFiles(
-                        table.getSelectionModel().getSelectedItems().stream()
-                                .map(TorrentRow::id)
-                                .toList(),
-                        settings::filesToPick),
-                table.getSelectionModel().getSelectedItems(),
-                pickFilesMarks);
-        BooleanBinding published = Bindings.createBooleanBinding(
-                () -> selectedPublication().isPresent(),
-                table.getSelectionModel().getSelectedItems(),
-                publicationMarks);
+        BooleanBinding filesToChoose = because(
+                Bindings.createBooleanBinding(
+                        () -> Actions.canChooseFiles(
+                                table.getSelectionModel().getSelectedItems().stream()
+                                        .map(TorrentRow::id)
+                                        .toList(),
+                                settings::filesToPick),
+                        table.getSelectionModel().getSelectedItems(),
+                        pickFilesMarks),
+                "unavailable.filesToChoose");
+        BooleanBinding published = because(
+                Bindings.createBooleanBinding(
+                        () -> selectedPublication().isPresent(),
+                        table.getSelectionModel().getSelectedItems(),
+                        publicationMarks),
+                "unavailable.published");
         List<Command> all = new ArrayList<>(List.of(
                 new Command("torrent.newVersion", null, gate("torrent.newVersion", published), this::newVersion),
                 new Command(
@@ -4907,7 +5069,7 @@ public final class MainWindow {
                         Chords.of("file.addFromClipboard").getDisplayText(),
                         always,
                         this::addFromClipboard),
-                new Command("torrent.pauseResume", null, tr("key.space"), selection, this::togglePause),
+                new Command("torrent.pauseResume", null, keyName(KeyCode.SPACE), selection, this::togglePause),
                 new Command(
                         "torrent.forceResume",
                         Chords.of("torrent.forceResume"),
@@ -4994,8 +5156,13 @@ public final class MainWindow {
                         Chords.of("torrent.openFolder"),
                         gate("torrent.openFolder", selection),
                         this::openFolder),
-                new Command("torrent.remove", null, tr("key.delete"), selection, () -> remove(false)),
-                new Command("torrent.removeWithData", null, tr("key.shiftDelete"), selection, () -> remove(true)),
+                new Command("torrent.remove", null, keyName(KeyCode.DELETE), selection, () -> remove(false)),
+                new Command(
+                        "torrent.removeWithData",
+                        null,
+                        keyName(KeyCode.DELETE, KeyCombination.SHIFT_DOWN),
+                        selection,
+                        () -> remove(true)),
                 new Command(
                         "speed.toggleAlternative",
                         Chords.of("speed.toggleAlternative"),
@@ -5022,6 +5189,8 @@ public final class MainWindow {
                         "file.importFromClient", null, gate("file.importFromClient", always), this::importFromClient),
                 new Command("app.exportConfiguration", null, always, this::exportConfiguration),
                 new Command("app.importConfiguration", null, always, this::importConfiguration),
+                // SET-19: a sync round on demand, besides the rounds at start and after a change.
+                new Command("app.syncNow", null, always, () -> sync.syncNow()),
                 new Command("engine.retry", null, engineDown, () -> startEngine(profile)),
                 new Command("view.search", Chords.of("view.search"), always, this::showSearch),
                 new Command(
@@ -5092,6 +5261,12 @@ public final class MainWindow {
                         always,
                         () -> setSidebarVisible(!sidebar.isVisible())),
                 new Command("view.focusSidebar", Chords.of("view.focusSidebar"), always, this::focusSidebar),
+                new Command("view.focusNextRegion", Chords.of("view.focusNextRegion"), always, () -> focusRegion(1)),
+                new Command(
+                        "view.focusPreviousRegion",
+                        Chords.of("view.focusPreviousRegion"),
+                        always,
+                        () -> focusRegion(-1)),
                 new Command("view.sidebarSide", null, always, this::switchSidebarSide),
                 new Command("tool.detail", Chords.of("tool.detail"), always, this::toggleDetail),
                 new Command("view.detailSide", null, always, this::switchDetailSide),
@@ -5123,6 +5298,10 @@ public final class MainWindow {
                 openSettingsPage(row.getValue().name());
                 settingsWindow().revealRow(row.getKey(), row.getValue());
             }));
+        for (Command c : all) {
+            String key = reasonOf.get(c.enabled());
+            if (key != null) reasonKeyById.put(c.id(), key);
+        }
         return all.stream().map(this::simpleGate).toList();
     }
 
@@ -5132,11 +5311,11 @@ public final class MainWindow {
      * and a key reach every one. Titled from the catalogue as "Area: Row" where the row's words need their place.
      */
     private List<Command> menuCommands(BooleanBinding always) {
-        BooleanBinding file = detail.fileChosen();
-        BooleanBinding peer = detail.peerChosen();
-        BooleanBinding result = searchPane.resultChosen();
-        BooleanBinding article = rssPane.articleChosen();
-        BooleanBinding feed = rssPane.feedChosen();
+        BooleanBinding file = because(detail.fileChosen(), "unavailable.file");
+        BooleanBinding peer = because(detail.peerChosen(), "unavailable.peer");
+        BooleanBinding result = because(searchPane.resultChosen(), "unavailable.result");
+        BooleanBinding article = because(rssPane.articleChosen(), "unavailable.article");
+        BooleanBinding feed = because(rssPane.feedChosen(), "unavailable.feed");
         return List.of(
                 in("files.open", file, detail::openSelectedFile),
                 in("files.openFolder", file, detail::openSelectedFolder),
@@ -5247,7 +5426,7 @@ public final class MainWindow {
         // The sheets scaled off the FX thread, then swapped in, unless another zoom came first.
         UiZoom.applySoon(percent, p -> p == settings.uiZoom());
         ifSettingsBuilt(SettingsWindow::reloadFromSettings);
-        setStatus(tr("status.zoom", settings.uiZoom()));
+        say("status.zoom", settings.uiZoom());
     }
 
     /** A menu's command: titled from the catalogue ("Peers: Ban Peer"), with no chord until one is given. */
@@ -5284,10 +5463,28 @@ public final class MainWindow {
     private static void addRows(List<String> rows, String path, List<MenuItem> items) {
         for (MenuItem item : items) {
             if (item instanceof SeparatorMenuItem) continue;
-            String here = path + " > " + item.getText();
+            String here = path + " > " + MenuRow.titleOf(item);
             rows.add(here);
             if (item instanceof Menu sub) addRows(rows, here, sub.getItems());
         }
+    }
+
+    /** The menu bar's menus: the test's (MENU-02). */
+    List<Menu> menuBarMenus() {
+        return menuBar.getMenus();
+    }
+
+    /** Command {@code id}'s first row in the menu bar: the test's (MENU-02, MENU-15). */
+    MenuRow barRowForTest(String id) {
+        return barRows.getOrDefault(id, List.of()).getFirst();
+    }
+
+    /** Command {@code id}'s first right-click row: the test's (MENU-15). */
+    MenuItem contextRowForTest(String id) {
+        return commandItems.getOrDefault(id, List.of()).stream()
+                .filter(item -> MenuRow.of(item) == null)
+                .findFirst()
+                .orElseThrow();
     }
 
     /**
@@ -5304,14 +5501,14 @@ public final class MainWindow {
         while (!todo.isEmpty()) {
             var next = todo.pop();
             MenuItem item = next.getValue();
-            String path = next.getKey() + " > " + item.getText();
+            String path = next.getKey() + " > " + MenuRow.titleOf(item);
             if (item instanceof SeparatorMenuItem) continue;
             if (item instanceof Menu sub) {
                 for (MenuItem child : sub.getItems()) todo.add(Map.entry(path, child));
                 continue;
             }
             String id = idOf.get(item);
-            if (id == null || !command(id).label().equals(item.getText())) out.add(path);
+            if (id == null || !command(id).label().equals(MenuRow.titleOf(item))) out.add(path);
         }
         return out;
     }
@@ -5356,9 +5553,6 @@ public final class MainWindow {
         commandItems.forEach((id, items) -> {
             if (items.stream().anyMatch(inBar::contains)) ids.add(id);
         });
-        chordItems.forEach((id, item) -> {
-            if (inBar.contains(item)) ids.add(id);
-        });
         return ids;
     }
 
@@ -5391,9 +5585,7 @@ public final class MainWindow {
      * the list; the choice is kept.
      */
     @Initializer // from the constructor
-    private ToolBar buildToolbar() {
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
+    private HBox buildToolbar() {
         // The palette's command, as every button here runs one (TBAR-08): the menu and the chord run it too.
         paletteButton = Icons.toolbarButton(
                 Icons.palette(),
@@ -5403,33 +5595,48 @@ public final class MainWindow {
         // either mode, so the way back is one click. Search and RSS have no buttons: the view strip
         // right under the toolbar already switches to them.
         simpleButton = toolButton("view.toggleSimple");
+        // The icon cluster overflows into the ToolBar's chevron as the window narrows; the tail,
+        // Simple mode's switch and Settings, is a bar of its own beside it, so the overflow can
+        // never take them (TBAR-15). Hidden and shown as one, under View → Toolbar.
         toolbar = new ToolBar(
                 toolButton("file.create"),
                 toolButton("file.open"),
                 toolButton("file.addMagnet"),
-                new Separator(),
+                new Separator(javafx.geometry.Orientation.VERTICAL),
                 toolButton("torrent.pauseResume"),
                 toolButton("torrent.forceResume"),
                 toolButton("torrent.recheck"),
                 toolButton("torrent.remove"),
-                new Separator(),
+                new Separator(javafx.geometry.Orientation.VERTICAL),
                 toolButton("filter.focus"),
                 toolButton("view.eventLog"),
-                paletteButton,
-                spacer,
-                simpleButton,
-                toolButton("app.settings"));
-        toolbar.getStyleClass().add("main-toolbar");
+                paletteButton);
+        toolbar.getStyleClass().addAll("main-toolbar", "toolbar-cluster");
+        HBox.setHgrow(toolbar, Priority.ALWAYS);
+        toolbar.setMinWidth(0);
+        toolbarTail = new ToolBar(simpleButton, toolButton("app.settings"));
+        toolbarTail.getStyleClass().addAll("main-toolbar", "toolbar-tail");
+        toolbarTail.setMinWidth(Region.USE_PREF_SIZE);
+        HBox band = new HBox(toolbar, toolbarTail);
+        band.getStyleClass().add("main-toolbar-band");
         toolbar.setVisible(settings.toolbar());
-        toolbar.managedProperty().bind(toolbar.visibleProperty());
+        band.visibleProperty().bind(toolbar.visibleProperty());
+        band.managedProperty().bind(toolbar.visibleProperty());
         toolbar.visibleProperty().addListener((o, was, now) -> {
             settings.setToolbar(now);
             settings.saveLater();
         });
-        return toolbar;
+        return band;
     }
 
-    /** A toolbar button for a command: its label and chord as the name, its enabled state followed. */
+    /** The toolbar's pinned tail, beside the icon cluster's bar (TBAR-15). */
+    private ToolBar toolbarTail;
+
+    /** The cluster's bar and the tail's: the test's (TBAR-15). */
+    List<ToolBar> toolbarsForTest() {
+        return List.of(toolbar, toolbarTail);
+    }
+
     /**
      * A toolbar button for command {@code id}, its glyph the one {@link Icons#forCommand} gives the
      * command in the menus too (ICON-20): one lookup, so the two cannot drift apart.
@@ -5454,34 +5661,71 @@ public final class MainWindow {
         return commands.stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();
     }
 
+    /** An on/off row of the menu bar for a toggle command; the caller keeps its check. */
+    private MenuRow checkItem(String id) {
+        return barRow(id, MenuRow.toggle(menuIcon(Icons.forCommand(id)), systemMenu));
+    }
+
     /**
-     * A menu item for a command, with the command's glyph beside it (see {@link Icons#forCommand}),
-     * remembered so a missing capability can hide every copy of it.
+     * A row of the menu bar for command {@code id} (MENU-02): its glyph, title and gate, with no
+     * accelerator; {@link #applyKeybindings} writes its chord in, and the scene fires it.
      */
-    /** A check row for a toggle command: the command's title, chord and gate; the caller keeps the check. */
-    private CheckMenuItem checkItem(String id) {
-        CheckMenuItem item = new CheckMenuItem();
-        asCommandRow(item, id);
-        return item;
+    private MenuItem barItem(String id) {
+        return barRow(id, MenuRow.of(menuIcon(Icons.forCommand(id)), systemMenu))
+                .item();
     }
 
-    /** {@code item} made command {@code id}'s row, as {@link Command#menuItem} makes a plain one. */
-    private void asCommandRow(MenuItem item, String id) {
+    private MenuRow barRow(String id, MenuRow row) {
         Command c = command(id);
-        item.setText(c.label());
-        item.setAccelerator(c.menuAccelerator());
-        item.disableProperty().bind(Bindings.not(c.enabled()));
-        item.setOnAction(e -> command(id).run().run());
-        item.setGraphic(menuIcon(Icons.forCommand(id)));
+        row.setTitle(c.label());
+        row.setChord(c.hint());
+        MenuItem item = row.item();
+        if (systemMenu || !(item instanceof javafx.scene.control.CustomMenuItem custom)) {
+            item.disableProperty().bind(Bindings.not(c.enabled()));
+            item.setOnAction(e -> command(id).run().run());
+        } else {
+            // KBD-04: a row that cannot run stays, grayed, with the reason as its tooltip; pressed, it
+            // says why in the status bar rather than doing nothing.
+            Runnable show = () -> MenuRow.showAvailability(custom, c.enabled().get() ? null : unavailableReason(id));
+            c.enabled().addListener((o, was, now) -> show.run());
+            show.run();
+            item.setOnAction(e -> {
+                if (command(id).enabled().get()) command(id).run().run();
+                else say("status.unavailable", command(id).label(), unavailableReason(id));
+            });
+        }
+        if (MenuRow.destructive(id)) item.getStyleClass().add(MenuRow.DANGER);
         commandItems.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
+        barRows.computeIfAbsent(id, k -> new ArrayList<>()).add(row);
+        return row;
     }
 
+    /**
+     * A right-click menu's row for a command: its glyph and its chord shown as the accelerator's
+     * text, a hint that never fires (MENU-15); the chord itself is the scene's.
+     */
     private MenuItem menuItem(String id) {
-        MenuItem item = command(id).menuItem();
+        MenuItem item = ContextMenus.tag(command(id).menuItem(), id);
         item.setGraphic(menuIcon(Icons.forCommand(id)));
         commandItems.computeIfAbsent(id, k -> new ArrayList<>()).add(item);
         return item;
     }
+
+    /** The menu bar's first row for command {@code id}: the test's. */
+    MenuItem barItemForTest(String id) {
+        return java.util.Objects.requireNonNull(barRows.get(id), id).getFirst().item();
+    }
+
+    /** The menu bar's rows by command id: their chords are written in on a keymap change. */
+    private final Map<String, List<MenuRow>> barRows = new java.util.HashMap<>();
+
+    /**
+     * Whether the menus are macOS's system menu bar's, which draws text alone (MENU-02): on macOS,
+     * except on JavaFX's headless platform (the tests'), which has no system menu bar and draws the
+     * window's own, as Linux and Windows do.
+     */
+    private final boolean systemMenu =
+            com.torrenta.Os.isMac() && !"Headless".equalsIgnoreCase(System.getProperty("glass.platform"));
 
     /** A glyph at the menus' size, or null for none. */
     private static javafx.scene.@Nullable Node menuIcon(Icons.@Nullable Glyph glyph) {
@@ -5493,9 +5737,12 @@ public final class MainWindow {
      * lacks it, so the menu item, the toolbar button, the chord and the palette entry are all dead.
      */
     private ObservableBooleanValue gate(String id, ObservableBooleanValue enabled) {
-        return CapabilityRules.forCommand(id)
+        ObservableBooleanValue gated = CapabilityRules.forCommand(id)
                 .<ObservableBooleanValue>map(c -> Bindings.and(enabled, capabilityOn.get(c)))
                 .orElse(enabled);
+        String reason = reasonOf.get(enabled);
+        if (reason != null) reasonOf.put(gated, reason);
+        return gated;
     }
 
     /**
@@ -5526,18 +5773,35 @@ public final class MainWindow {
             button.setVisible(shown);
             button.setManaged(shown);
         });
+        // Every change of a button's visibility ends in one pass over the bar's separators (TBAR-05).
+        MenuSeparators.tidyBar(toolbar.getItems());
         for (MenuItem item : fullOnlyItems) item.setVisible(SimpleMode.chrome(simple));
         for (Menu menu : menuBar.getMenus()) MenuSeparators.tidy(menu.getItems());
         for (ContextMenu menu : torrentMenus) MenuSeparators.tidy(menu.getItems());
+    }
+
+    /** The mode the menus and the window were last laid out for; null before the first pass (MENU-04). */
+    private @Nullable Boolean simpleApplied;
+
+    /** How many times the menus were laid out for a mode: the test's. */
+    private int simplePasses;
+
+    int simplePassesForTest() {
+        return simplePasses;
     }
 
     /**
      * FX thread. Simple mode as the saved switch and {@code --simple} say: the commands, the
      * sidebar and its filter, the view strip, the status bar's port and DHT, the detail pane's
      * tabs. It hides and never saves, so turning it off puts each back as the settings have it.
+     * Laid out only when the mode differs from the one last applied (MENU-04, Pauta 6.2.0), so an
+     * Appearance change that leaves it alone does not rebuild the menus.
      */
     private void applySimple() {
         boolean simple = SimpleMode.active(settings.simple(), simpleForSession);
+        if (java.util.Objects.equals(simpleApplied, simple)) return;
+        simpleApplied = simple;
+        simplePasses++;
         simpleOn.set(simple);
         applyCommandVisibility();
         applyRows();
@@ -5570,7 +5834,7 @@ public final class MainWindow {
         settings.saveLater();
         applySimple();
         if (settingsShowing()) settingsWindow().reloadFromSettings();
-        setStatus(tr(next ? "status.simple.on" : "status.simple.off"));
+        say(next ? "status.simple.on" : "status.simple.off");
     }
 
     /** Simple mode, one line for the capture hook: in force, why, and what it left. */
@@ -5635,46 +5899,47 @@ public final class MainWindow {
 
     @Initializer // from the constructor
     private MenuBar buildMenuBar() {
-        MenuItem addTorrent = menuItem("file.open");
-        MenuItem addMagnet = menuItem("file.addMagnet");
-        MenuItem addClipboard = menuItem("file.addFromClipboard");
+        MenuItem addTorrent = barItem("file.open");
+        MenuItem addMagnet = barItem("file.addMagnet");
+        MenuItem addClipboard = barItem("file.addFromClipboard");
 
-        MenuItem quit = menuItem("app.quit");
+        MenuItem quit = barItem("app.quit");
 
         Menu file = new Menu(tr("menu.file"));
         file.getItems()
                 .addAll(
-                        menuItem("file.create"),
+                        barItem("file.create"),
                         new SeparatorMenuItem(),
                         addTorrent,
                         addMagnet,
                         addClipboard,
                         new SeparatorMenuItem(),
-                        menuItem("file.importFromClient"),
+                        barItem("file.importFromClient"),
                         new SeparatorMenuItem(),
-                        menuItem("app.exportConfiguration"),
-                        menuItem("app.importConfiguration"),
+                        barItem("app.exportConfiguration"),
+                        barItem("app.importConfiguration"),
+                        barItem("app.syncNow"),
                         new SeparatorMenuItem(),
-                        menuItem("rss.runRules"),
-                        menuItem("app.settings"),
-                        menuItem("engine.switchProfile"),
+                        barItem("rss.runRules"),
+                        barItem("app.settings"),
+                        barItem("engine.switchProfile"),
                         new SeparatorMenuItem(),
                         quit);
 
         Menu torrent = new Menu(tr("menu.torrent"));
-        torrent.getItems().addAll(menuItem("edit.undo"), new SeparatorMenuItem());
-        torrent.getItems().addAll(torrentItems());
+        torrent.getItems().addAll(barItem("edit.undo"), new SeparatorMenuItem());
+        torrent.getItems().addAll(torrentItems(true));
 
         // Every row is a command's (MENU-01): its title, its chord and its gate; a check or a radio row
         // shows the state the window keeps, which the command changes.
-        paletteItem = menuItem("palette.show");
-        CheckMenuItem toolbarItem = checkItem("view.toggleToolbar");
+        paletteItem = barItem("palette.show");
+        MenuRow toolbarItem = checkItem("view.toggleToolbar");
         toolbarItem.setSelected(toolbar.isVisible());
         toolbar.visibleProperty().addListener((o, was, now) -> toolbarItem.setSelected(now));
-        CheckMenuItem statusBarItem = checkItem("view.toggleStatusBar");
+        MenuRow statusBarItem = checkItem("view.toggleStatusBar");
         statusBarItem.setSelected(statusBar.isVisible());
         statusBar.visibleProperty().addListener((o, was, now) -> statusBarItem.setSelected(now));
-        CheckMenuItem sidebarItem = checkItem("tool.sidebar");
+        MenuRow sidebarItem = checkItem("tool.sidebar");
         sidebarItem.setSelected(sidebar.isVisible());
         sidebar.visibleProperty().addListener((o, was, now) -> sidebarItem.setSelected(now));
         sidebarRightItem = checkItem("view.sidebarSide");
@@ -5692,54 +5957,57 @@ public final class MainWindow {
         // so whoever entered it from here finds the way out here.
         simpleItem = checkItem("view.toggleSimple");
         simpleItem.setSelected(simpleOn.get());
-        fullOnlyItems.addAll(List.of(sidebarItem, sidebarRightItem, detailBottomItem));
+        fullOnlyItems.addAll(List.of(sidebarItem.item(), sidebarRightItem.item(), detailBottomItem.item()));
         for (Density d : Density.values()) {
-            javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem();
-            asCommandRow(item, "view.density." + d.id());
-            item.setToggleGroup(densityGroup);
-            item.setSelected(d == density);
-            densityItems.put(d, item);
-            fullOnlyItems.add(item);
+            // A choice of two: the chosen one carries the mark, as a radio row would.
+            MenuRow row = checkItem("view.density." + d.id());
+            row.setSelected(d == density);
+            densityItems.put(d, row);
+            fullOnlyItems.add(row.item());
         }
         Menu view = new Menu(tr("menu.view"));
         view.getItems()
                 .addAll(
-                        menuItem("view.transfers"),
-                        menuItem("view.search"),
-                        menuItem("view.rss"),
-                        menuItem("view.next"),
-                        menuItem("view.previous"),
+                        barItem("view.transfers"),
+                        barItem("view.search"),
+                        barItem("view.rss"),
+                        barItem("view.next"),
+                        barItem("view.previous"),
                         new SeparatorMenuItem(),
-                        toolbarItem,
-                        statusBarItem,
-                        sidebarItem,
-                        sidebarRightItem,
-                        detailItem,
-                        detailBottomItem,
-                        simpleItem,
+                        toolbarItem.item(),
+                        statusBarItem.item(),
+                        sidebarItem.item(),
+                        sidebarRightItem.item(),
+                        detailItem.item(),
+                        detailBottomItem.item(),
+                        simpleItem.item(),
                         new SeparatorMenuItem(),
-                        densityItems.get(Density.COMFORTABLE),
-                        densityItems.get(Density.COMPACT),
+                        java.util.Objects.requireNonNull(densityItems.get(Density.COMFORTABLE))
+                                .item(),
+                        java.util.Objects.requireNonNull(densityItems.get(Density.COMPACT))
+                                .item(),
                         new SeparatorMenuItem(),
-                        menuItem("view.zoomIn"),
-                        menuItem("view.zoomOut"),
-                        menuItem("view.zoomReset"),
+                        barItem("view.zoomIn"),
+                        barItem("view.zoomOut"),
+                        barItem("view.zoomReset"),
                         new SeparatorMenuItem(),
-                        altSpeedItem,
+                        altSpeedItem.item(),
                         new SeparatorMenuItem(),
-                        menuItem("filter.focus"),
-                        menuItem("filter.saveView"),
-                        menuItem("view.focusSidebar"),
-                        menuItem("edit.selectAll"),
-                        menuItem("view.eventLog"),
-                        menuItem("view.statistics"));
+                        barItem("filter.focus"),
+                        barItem("filter.saveView"),
+                        barItem("view.focusSidebar"),
+                        barItem("view.focusNextRegion"),
+                        barItem("view.focusPreviousRegion"),
+                        barItem("edit.selectAll"),
+                        barItem("view.eventLog"),
+                        barItem("view.statistics"));
 
         // The two update items exist from the start and show only once a release is known, so the
         // menu's shape does not change under a hand that has learned it; the version is the status
         // bar's badge.
-        downloadUpdateItem = menuItem("help.downloadUpdate");
+        downloadUpdateItem = barItem("help.downloadUpdate");
         downloadUpdateItem.setVisible(false);
-        skipUpdateItem = menuItem("help.skipUpdate");
+        skipUpdateItem = barItem("help.skipUpdate");
         skipUpdateItem.setVisible(false);
         Menu help = new Menu(tr("menu.help"));
         // Pauta's order (DOCS-07): the palette, the documentation, the keys, updates, the logs, the
@@ -5747,28 +6015,34 @@ public final class MainWindow {
         help.getItems()
                 .addAll(
                         paletteItem,
-                        menuItem("help.documentation"),
-                        menuItem("help.keyboardShortcuts"),
+                        barItem("help.documentation"),
+                        barItem("help.keyboardShortcuts"),
                         new SeparatorMenuItem(),
-                        menuItem("help.checkForUpdates"),
+                        barItem("help.checkForUpdates"),
                         downloadUpdateItem,
                         skipUpdateItem,
                         new SeparatorMenuItem(),
-                        menuItem("view.messageLog"),
-                        menuItem("view.debugLog"),
-                        menuItem("help.reportProblem"),
+                        barItem("view.messageLog"),
+                        barItem("view.debugLog"),
+                        barItem("help.reportProblem"),
                         new SeparatorMenuItem(),
-                        menuItem("help.pauta"),
-                        menuItem("help.about"));
+                        barItem("help.pauta"),
+                        barItem("help.about"));
 
         MenuBar bar = new MenuBar(file, torrent, view, help);
+        // Each menu's chords start at one column, measured as it opens (MENU-02).
+        for (Menu menu : bar.getMenus()) alignOnShowing(menu);
         bar.setUseSystemMenuBar(true);
         menuBar = bar;
         return bar;
     }
 
-    /** The Torrent menu and the context menu show the same items in the same order. */
-    private List<MenuItem> torrentItems() {
+    /**
+     * The Torrent menu and the context menu show the same items in the same order: rows of the
+     * menu bar ({@code bar}) or of a right-click menu.
+     */
+    private List<MenuItem> torrentItems(boolean bar) {
+        java.util.function.Function<String, MenuItem> row = bar ? this::barItem : this::menuItem;
         List<MenuItem> items = new ArrayList<>();
         for (String id : List.of(
                 "torrent.pauseResume",
@@ -5779,14 +6053,14 @@ public final class MainWindow {
                 "torrent.superSeed",
                 "torrent.limits",
                 "torrent.rename")) {
-            items.add(menuItem(id));
+            items.add(row.apply(id));
         }
-        items.add(queueMenu());
-        items.add(menuItem("torrent.setLocation"));
-        items.add(menuItem("torrent.chooseFiles"));
+        items.add(queueMenu(bar));
+        items.add(row.apply("torrent.setLocation"));
+        items.add(row.apply("torrent.chooseFiles"));
         items.add(new SeparatorMenuItem());
-        items.add(categoryMenu());
-        items.add(menuItem("torrent.editTags"));
+        items.add(categoryMenu(bar));
+        items.add(row.apply("torrent.editTags"));
         items.add(new SeparatorMenuItem());
         for (String id : List.of(
                 "torrent.copyName",
@@ -5796,18 +6070,23 @@ public final class MainWindow {
                 "torrent.export",
                 "torrent.newVersion",
                 "torrent.openFolder")) {
-            items.add(menuItem(id));
+            items.add(row.apply(id));
         }
         items.add(new SeparatorMenuItem());
-        for (String id : List.of("torrent.remove", "torrent.removeWithData")) items.add(menuItem(id));
+        for (String id : List.of("torrent.remove", "torrent.removeWithData")) items.add(row.apply(id));
         return items;
     }
 
     /** Queue as a submenu: the four moves, hidden with the whole submenu for an engine without a queue. */
-    private Menu queueMenu() {
+    private Menu queueMenu(boolean bar) {
         Menu menu = new Menu(tr("menu.torrent.queue"));
-        menu.setGraphic(menuIcon(Icons.forCommand("queue")));
-        for (String id : QUEUE_COMMANDS) menu.getItems().add(menuItem(id));
+        if (bar) {
+            MenuRow.submenu(menu, menuIcon(Icons.forCommand("queue")), systemMenu);
+            alignOnShowing(menu);
+        } else {
+            menu.setGraphic(menuIcon(Icons.forCommand("queue")));
+        }
+        for (String id : QUEUE_COMMANDS) menu.getItems().add(bar ? barItem(id) : menuItem(id));
         menu.disableProperty().bind(Bindings.not(command("torrent.queue.top").enabled()));
         menu.visibleProperty().bind(menu.getItems().get(0).visibleProperty());
         return menu;
@@ -5817,38 +6096,63 @@ public final class MainWindow {
      * Set Category as a submenu: the categories that exist, with the selection's current one
      * checked, then None and New Category…. Rebuilt each time it opens, since the list changes.
      */
-    private Menu categoryMenu() {
+    private Menu categoryMenu(boolean bar) {
         Menu menu = new Menu(tr("menu.torrent.setCategory"));
-        menu.setGraphic(menuIcon(Icons.forCommand("torrent.setCategory")));
+        if (bar) MenuRow.submenu(menu, menuIcon(Icons.forCommand("torrent.setCategory")), systemMenu);
+        else menu.setGraphic(menuIcon(Icons.forCommand("torrent.setCategory")));
         fullOnlyItems.add(menu);
         menu.disableProperty().bind(Bindings.not(command("torrent.setCategory").enabled()));
         menu.setOnShowing(e -> {
             List<Torrent> selected = selectedTorrents();
             List<MenuItem> items = new ArrayList<>();
             for (Category c : labels.categories()) {
-                CheckMenuItem item = new CheckMenuItem(c.name());
-                item.setSelected(!selected.isEmpty()
-                        && selected.stream().allMatch(t -> t.category().equals(c.name())));
+                boolean on = !selected.isEmpty()
+                        && selected.stream().allMatch(t -> t.category().equals(c.name()));
+                MenuItem item;
+                if (bar) {
+                    MenuRow choice = MenuRow.toggle(null, systemMenu);
+                    choice.setTitle(c.name());
+                    choice.setSelected(on);
+                    item = choice.item();
+                } else {
+                    CheckMenuItem check = new CheckMenuItem(c.name());
+                    check.setSelected(on);
+                    item = check;
+                }
                 item.setOnAction(a -> setCategory(c.name()));
                 items.add(item);
             }
             if (!items.isEmpty()) items.add(new SeparatorMenuItem());
-            MenuItem none = new MenuItem(noneChoice());
+            MenuItem none = plainRow(noneChoice(), bar);
             none.setOnAction(a -> setCategory(""));
-            MenuItem fresh = new MenuItem(newChoice());
+            MenuItem fresh = plainRow(newChoice(), bar);
             fresh.setOnAction(a -> newCategory());
             items.add(none);
             items.add(fresh);
             menu.getItems().setAll(items);
+            if (bar) MenuRow.alignColumns(menu.getItems());
         });
         // Never empty, or the submenu arrow has nothing to open and some platforms drop it.
-        menu.getItems().add(new MenuItem(noneChoice()));
+        menu.getItems().add(plainRow(noneChoice(), bar));
         return menu;
+    }
+
+    /** A row with a title and no command (a category's choice): drawn as the bar's rows are, or plain. */
+    private MenuItem plainRow(String title, boolean bar) {
+        if (!bar) return new MenuItem(title);
+        MenuRow row = MenuRow.of(null, systemMenu);
+        row.setTitle(title);
+        return row.item();
+    }
+
+    /** Lines up {@code menu}'s chord column each time it opens, after anything else it does then. */
+    private static void alignOnShowing(Menu menu) {
+        menu.addEventHandler(Menu.ON_SHOWING, e -> MenuRow.alignColumns(menu.getItems()));
     }
 
     private ContextMenu buildContextMenu() {
         ContextMenu menu = new ContextMenu();
-        menu.getItems().addAll(torrentItems());
+        menu.getItems().addAll(torrentItems(false));
         torrentMenus.add(menu);
         return menu;
     }
@@ -6055,18 +6359,13 @@ public final class MainWindow {
     // ---- the RSS tab ----------------------------------------------------------------------------
 
     /**
-     * The fetch thread. A rule's add: the article's magnet, or its {@code .torrent} fetched, added
-     * with the rule's save path, category and paused choice and the rest of the defaults; the
-     * engine's refusal is the reason thrown.
-     */
-    /**
      * FX thread. The article's torrent added at once with the defaults, no dialog, and the article
      * marked downloaded: the context menu's Download.
      */
     private void downloadArticle(Article article) {
         Engine e = engine;
         if (e == null) {
-            setStatus(tr("status.engineStarting"));
+            say("status.engineStarting");
             return;
         }
         String fetching = RssAdd.fetchingText(article);
@@ -6077,7 +6376,7 @@ public final class MainWindow {
                 AddRequest.Source source = session.resolve(RuleAdd.sourceOf(article, new TorrentFetch()::fetch));
                 Torrent added = session.add(e, defaults.withoutAsking(source));
                 rss.markDownloaded(article.feedId(), article.identity());
-                Platform.runLater(() -> setStatus(tr("status.added", added.name())));
+                Platform.runLater(() -> say("status.added", added.name()));
             } catch (UnsafeContent.Refused refused) {
                 reportFromWorker(EngineEvent.session(EngineEvent.Level.WARNING, refused.line()));
             } catch (EngineException | IOException | RuntimeException ex) {
@@ -6216,6 +6515,37 @@ public final class MainWindow {
         };
     }
 
+    /** The keys the active keymap gives the palette: its line, page and cancel chords (PAL-06, PAL-07). */
+    private PaletteKeys paletteKeys() {
+        return PaletteKeys.of(Keymap.load(settings.keymap(), Keybindings.MAC), Keybindings.MAC);
+    }
+
+    /**
+     * Every chord in force, as the menus show them: each command's, and the palette's own moving and
+     * cancelling keys. The palette's help chord is the first candidate none of these takes (PAL-08).
+     */
+    private java.util.Set<String> chordsInForce() {
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        for (Command c : commands) if (!c.hint().isEmpty()) taken.add(c.hint());
+        PaletteKeys keys = paletteKeys();
+        for (var chord : keys.moveChords()) taken.add(chord.getDisplayText());
+        var cancel = keys.cancelChord();
+        if (cancel != null) taken.add(cancel.getDisplayText());
+        for (var chord : keys.pageDown()) taken.add(chord.getDisplayText());
+        for (var chord : keys.pageUp()) taken.add(chord.getDisplayText());
+        return taken;
+    }
+
+    /** Every registered command, as the palette lists them: the command sweep's (QUAL-11). */
+    List<Command> commandsForTest() {
+        return offeredCommands();
+    }
+
+    /** The palette, for a test that drives it. */
+    CommandPalette paletteForTest() {
+        return palette;
+    }
+
     /** The view that is showing takes the focus back: after a dialog, after the palette. */
     private void focusList() {
         switch (view) {
@@ -6230,7 +6560,6 @@ public final class MainWindow {
         void apply(Engine engine, String id) throws EngineException;
     }
 
-    /** {@code key} names the status sentence for success; the torrent's name is its one placeholder. */
     /** An action on one torrent by id that hands back how to take it back; null when there is nothing to. */
     private interface UndoableIdAction {
         UndoStack.@Nullable Undo apply(Engine engine, String id) throws EngineException;
@@ -6267,6 +6596,7 @@ public final class MainWindow {
                 .orElse(null);
     }
 
+    /** {@code key} names the status sentence for success; the torrent's name is its one placeholder. */
     private void onTorrent(String key, String id, IdAction action) {
         if (engine == null) return;
         Engine e = engine;
@@ -6431,13 +6761,12 @@ public final class MainWindow {
         chipRow.getChildren().clear();
         for (int i = 0; i < chips.size(); i++) {
             FilterQuery.Chip chip = chips.get(i);
-            Label label = new Label(chip.label());
+            ActionLabel label = new ActionLabel(chip.label());
             label.getStyleClass().add("filter-chip");
             if (!chip.valid()) label.getStyleClass().add("invalid");
-            label.setTooltip(new javafx.scene.control.Tooltip(
-                    chip.valid() ? chip.term() : tr("omnibox.chip.notUnderstood", chip.term())));
+            label.setTooltip(Tooltips.of(chip.valid() ? chip.term() : tr("omnibox.chip.notUnderstood", chip.term())));
             int index = i;
-            label.setOnMouseClicked(e -> setOmnibox(omnibox.removeChip(index)));
+            label.setAction(() -> setOmnibox(omnibox.removeChip(index)));
             chipRow.getChildren().add(label);
         }
         chipRow.setVisible(!chips.isEmpty());
@@ -6555,9 +6884,7 @@ public final class MainWindow {
      */
     private void applyRows() {
         Density saved = Density.byId(settings.density(), Density.DEFAULT);
-        densityItems
-                .getOrDefault(saved, new javafx.scene.control.RadioMenuItem())
-                .setSelected(true);
+        densityItems.forEach((d, row) -> row.setSelected(d == saved));
         Density next = SimpleMode.density(saved, simpleOn.get());
         String key = SimpleMode.columnsKey(next, simpleOn.get());
         if (next == density && key.equals(columnsKey)) return;
@@ -6593,6 +6920,13 @@ public final class MainWindow {
         applyDetailPlace();
         applyWindowStyle();
         applySimple();
+        // The rows' density and columns follow an Appearance change whether or not the mode moved.
+        applyRows();
+    }
+
+    /** Settings → General's Appearance rows as they apply: the test's. */
+    void applyAppearanceForTest() {
+        applyAppearance();
     }
 
     /**
@@ -6603,7 +6937,7 @@ public final class MainWindow {
     private void applyWindowStyle() {
         boolean wanted = ExtendedWindow.enabled(settings.extendedWindow(), com.torrenta.Os.name());
         if (ExtendedWindow.restartNeeded(wanted, stage.getStyle() == StageStyle.EXTENDED)) {
-            setStatus(tr("status.restartWindowStyle"));
+            say("status.restartWindowStyle");
         }
     }
 
@@ -6661,15 +6995,14 @@ public final class MainWindow {
     }
 
     /**
-     * Every command the Keyboard page lists, under the menu it lives in, on its default chord: the
-     * {@link Chords} table in its order (Select All, the list's own key, left out), then every
-     * other command, which has none until the user gives it one. After the menus, which say where
+     * Every command the Keyboard page lists, under the menu it lives in, on the chord the keymap in
+     * force gives it: the {@link Chords} table in its order (Select All, the list's own key, left
+     * out), then every other command, which has none unless the keymap or the user gives it one. After the menus, which say where
      * a command is.
      */
     private List<Keybindings.Command> keyboardCommands() {
         Map<MenuItem, String> idOfItem = new java.util.IdentityHashMap<>();
         commandItems.forEach((id, items) -> items.forEach(item -> idOfItem.put(item, id)));
-        chordItems.forEach((id, item) -> idOfItem.put(item, id));
         // Each command's menu and its place there, in the menus' order.
         Map<String, String> menuOf = new LinkedHashMap<>();
         for (Menu menu : menuBar.getMenus()) collectMenu(menu, menu.getText(), idOfItem, menuOf);
@@ -6679,7 +7012,9 @@ public final class MainWindow {
         String other = tr("settings.keys.group.other");
         List<Keybindings.Command> out = new ArrayList<>();
         Set<String> listed = new HashSet<>();
-        Chords.rebindable().forEach((id, chord) -> {
+        // The keymap's chords are the defaults the user's own are laid over (KBD-11).
+        Keymap keymap = Keymap.load(settings.keymap(), Keybindings.MAC);
+        Chords.rebindable(keymap).forEach((id, chord) -> {
             String table = Chords.group(id);
             String group = menuOf.getOrDefault(id, table == null ? other : tableGroups.getOrDefault(table, other));
             out.add(new Keybindings.Command(id, group, keyLabel(id), chord));
@@ -6687,7 +7022,8 @@ public final class MainWindow {
         });
         for (Command c : baseCommands) {
             if (listed.contains(c.id()) || Chords.fixed().containsKey(c.id())) continue;
-            out.add(new Keybindings.Command(c.id(), menuOf.getOrDefault(c.id(), other), c.label(), null));
+            out.add(new Keybindings.Command(
+                    c.id(), menuOf.getOrDefault(c.id(), other), c.label(), keymap.chord(c.id())));
             listed.add(c.id());
         }
         // Under each menu in turn, File first, and in the menu's own order within it; what is on
@@ -6735,8 +7071,8 @@ public final class MainWindow {
     private void applyKeybindings() {
         Scene scene = host.getScene();
         List<Keybindings.Command> keyboard = keyboardCommands();
-        keyChords = Keybindings.resolve(Keybindings.defaults(keyboard), settings.keyBindings(), Keybindings.MAC);
-        Map<String, KeyCombination> withFixed = new java.util.LinkedHashMap<>(keyChords);
+        Map<String, @Nullable KeyCombination> withFixed = new java.util.LinkedHashMap<>(
+                Keybindings.resolve(Keybindings.defaults(keyboard), settings.keyBindings(), Keybindings.MAC));
         withFixed.putAll(Chords.fixed());
         keyChords = java.util.Collections.unmodifiableMap(withFixed);
         commands = baseCommands.stream()
@@ -6751,13 +7087,16 @@ public final class MainWindow {
             for (KeyCombination k : sceneChords) scene.getAccelerators().remove(k);
         }
         sceneChords.clear();
-        commandItems.values().forEach(items -> items.forEach(item -> item.setAccelerator(null)));
-        chordItems.values().forEach(item -> item.setAccelerator(null));
+        // No row fires a chord (MENU-02): a bar row shows it in its chord cell, a right-click row as
+        // its accelerator's text, a hint that never matches (MENU-15); the scene fires every chord.
         commandItems.forEach((id, items) -> {
             KeyCombination shown = command(id).menuAccelerator();
-            items.forEach(item -> item.setAccelerator(shown));
+            items.forEach(item -> {
+                if (MenuRow.of(item) == null) item.setAccelerator(shown);
+            });
         });
-        chordItems.forEach((id, item) -> item.setAccelerator(chord(id)));
+        barRows.forEach(
+                (id, list) -> list.forEach(row -> row.setChord(command(id).hint())));
         if (scene != null) {
             Map<String, Runnable> actions = sceneActions();
             actions.forEach((id, action) -> putSceneChord(scene, chord(id), () -> {
@@ -6767,8 +7106,7 @@ public final class MainWindow {
             for (Command c : commands) {
                 String id = c.id();
                 if (actions.containsKey(id) || byFilter(id) || Chords.fixed().containsKey(id)) continue;
-                if (commandItems.containsKey(id) || chordItems.containsKey(id)) continue;
-                // On no menu (the palette's alone): the scene is the only place its chord can live.
+                // No menu row carries an accelerator (MENU-02): the scene is where every chord lives.
                 putSceneChord(scene, c.accelerator(), () -> {
                     Command now = command(id);
                     if (now.enabled().get()) now.run().run();
@@ -6778,7 +7116,15 @@ public final class MainWindow {
 
         commandButtons.forEach((id, button) -> Icons.name(button, toolName(command(id))));
         if (paletteButton != null) Icons.name(paletteButton, paletteButtonName());
-        palette.setOpenerChord(chordText("palette.show"));
+        // A keymap switch reaches the palette's chip, legend, keys and rows (PAL-09).
+        palette.rebind(chordText("palette.show"), paletteKeys(), offeredCommands());
+        palette.setHelp(PaletteKeys.helpChord(chordsInForce()), opener);
+        // Every right-click row shows its command's chord as its menu opens (MENU-15).
+        ContextMenus.setChords(id -> commands.stream()
+                .filter(c -> c.id().equals(id))
+                .findFirst()
+                .map(Command::hint)
+                .orElseGet(() -> chordText(id)));
         viewStrip.showChords(v -> chordText(Chords.viewName(v)));
         filterBadge.setText(chordText("filter.focus"));
         filterBadge.setVisible(!filterBadge.getText().isEmpty());
@@ -6868,7 +7214,7 @@ public final class MainWindow {
 
         NameCell() {
             link.getStyleClass().add("row-link");
-            Tooltip.install(link, new Tooltip(tr("row.directTooltip")));
+            Tooltip.install(link, Tooltips.of(tr("row.directTooltip")));
             name.setGraphicTextGap(6);
             glyph.getStyleClass().addAll("state-glyph", "row-glyph");
             name.getStyleClass().add("row-name");
@@ -7158,27 +7504,30 @@ public final class MainWindow {
                 .bind(Bindings.createStringBinding(() -> tr("status.errors", unreadErrors.get()), unreadErrors));
         errorBadge.visibleProperty().bind(unreadErrors.greaterThan(0));
         errorBadge.managedProperty().bind(errorBadge.visibleProperty());
-        errorBadge.setOnMouseClicked(e -> command("view.messageLog").run().run());
+        errorBadge.setAction(() -> command("view.messageLog").run().run());
         // "0.9.0 available", persistent where the status text is not; a click opens the download.
         updateBadge.getStyleClass().add("update-badge");
         updateBadge.setVisible(false);
         updateBadge.setManaged(false);
-        updateBadge.setOnMouseClicked(e -> downloadUpdate());
+        updateBadge.setAction(() -> downloadUpdate());
         // "Sync ⚠" while the last sync failed; a click opens the Sync page. Cleared by a good one.
         syncBadge.getStyleClass().add("error-badge");
         syncBadge.setVisible(false);
         syncBadge.setManaged(false);
-        syncBadge.setOnMouseClicked(e -> {
+        syncBadge.setAction(() -> {
             settingsWindow().show(stage);
             settingsWindow().selectPageForCapture("Sync");
         });
         // The alternative-speed toggle: a click flips the manual switch; the schedule shows too.
         altSpeedToggle.getStyleClass().add("alt-speed");
         altSpeedToggle.setText(tr("status.altSpeed", com.torrenta.session.SpeedMode.Reason.NONE.pill()));
-        altSpeedToggle.setOnMouseClicked(e -> toggleAlternativeSpeed());
+        altSpeedToggle.setAction(() -> toggleAlternativeSpeed());
+        // A switch to a screen reader, on while the alternative limits are (ACC-02).
+        altSpeedToggle.setToggle(
+                () -> altSpeedToggle.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("active")));
         // The status text is the door to its own history: a click shows what scrolled past.
         status.getStyleClass().add("status-message");
-        status.setOnMouseClicked(e -> messagePopup.toggle());
+        status.setAction(() -> messagePopup.toggle());
         // The rates lead the right-hand group, as the redesign has them: each with its minute.
         downRate.getStyleClass().add("status-rate-down");
         upRate.getStyleClass().add("status-rate-up");
@@ -7198,19 +7547,18 @@ public final class MainWindow {
         portStatus.setGraphic(portDot);
         portStatus.getStyleClass().add("network-status");
         portStatus.setTooltip(portTip);
-        portStatus.setOnMouseClicked(e -> openSettingsPage("CONNECTION"));
+        portStatus.setAction(() -> openSettingsPage("CONNECTION"));
         dhtStatus.getStyleClass().add("network-status");
-        dhtStatus.setTooltip(new Tooltip(tr("status.dht.tip")));
-        dhtStatus.setOnMouseClicked(e -> openSettingsPage("PROTOCOL"));
+        dhtStatus.setTooltip(Tooltips.of(tr("status.dht.tip")));
+        dhtStatus.setAction(() -> openSettingsPage("PROTOCOL"));
         freeStatus.getStyleClass().add("network-status");
         freeStatus.setTooltip(freeTip);
-        freeStatus.setOnMouseClicked(
-                e -> opener.accept(settings.downloadDir().toUri().toString()));
+        freeStatus.setAction(() -> opener.accept(settings.downloadDir().toUri().toString()));
         for (Label l : List.of(portStatus, dhtStatus, freeStatus)) reveal(l, false);
         // The leak check's shield: only while something is bound; a click opens its card.
         leakPill.getStyleClass().add("leak-pill");
         leakPill.setGraphic(Icons.shield().at(14));
-        leakPill.setOnMouseClicked(e -> leakCard.toggle());
+        leakPill.setAction(() -> leakCard.toggle());
         reveal(leakPill, false);
         // The message is the one that gives way: the rates, the switch and the counts keep their width.
         status.setMinWidth(0);
@@ -7222,7 +7570,7 @@ public final class MainWindow {
         undoOffer.setMinWidth(Region.USE_PREF_SIZE);
         undoOffer.managedProperty().bind(undoOffer.visibleProperty());
         undoOffer.setVisible(false);
-        undoOffer.setOnMouseClicked(e -> undoNewest());
+        undoOffer.setAction(() -> undoNewest());
         undoOfferTimeout.setOnFinished(e -> undoOffer.setVisible(false));
         // The echo area at the left (WIN-01, WIN-16): the message and its Undo; the network's
         // entries open the right-hand group.
@@ -7314,7 +7662,7 @@ public final class MainWindow {
             free = readFree(dir);
         } else if (!freeReading) {
             freeReading = true;
-            Thread.startVirtualThread(() -> {
+            Thread.ofVirtual().name("free-space").start(() -> {
                 try {
                     free = readFree(dir);
                 } finally {
@@ -7441,7 +7789,7 @@ public final class MainWindow {
         } else {
             if (!nicsReading) {
                 nicsReading = true;
-                Thread.startVirtualThread(() -> {
+                Thread.ofVirtual().name("interface-watch").start(() -> {
                     try {
                         nicsRead = InterfaceWatch.system();
                     } finally {
@@ -7522,24 +7870,31 @@ public final class MainWindow {
                     javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
                     content.putString(url);
                     javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
-                    setStatus(tr("status.streamCopied", name));
+                    say("status.streamCopied", name);
                 });
                 return;
             }
             Optional<Path> player = com.torrenta.stream.Player.forThisMachine(chosen);
             if (player.isEmpty()) {
-                Platform.runLater(() -> setStatus(tr("status.noPlayer"), EngineEvent.Level.WARNING));
+                Platform.runLater(() -> say("status.player.cannotFind"));
                 return;
             }
             try {
                 com.torrenta.stream.Player.launch(player.get(), url);
                 String which = com.torrenta.stream.Player.nameOf(player.get());
-                Platform.runLater(() -> setStatus(tr("status.streaming", name, which)));
+                Platform.runLater(() -> say("status.streaming", name, which));
             } catch (java.io.IOException e) {
-                Platform.runLater(
-                        () -> setStatus(tr("status.playerFailed", e.getMessage()), EngineEvent.Level.WARNING));
+                Platform.runLater(() -> say("status.playerFailed", e.getMessage()));
             }
         });
+    }
+
+    /**
+     * The status bar says catalogue message {@code key}, its severity read off the key (MLOG-05):
+     * {@code status.*Failed} red, {@code status.*Cannot…} amber, anything else plain.
+     */
+    private void say(String key, @Nullable Object... args) {
+        setStatus(tr(key, args), StatusSeverity.ofKey(key));
     }
 
     private void setStatus(String text) {

@@ -65,13 +65,13 @@ public final class RssStore {
         this.dir = configDir.resolve(DIR);
     }
 
-    /** Reads the feed list, every feed's articles and the rules; missing is empty, unreadable is empty and a log line. */
     /** A feed's file a newer Torrenta wrote is kept beside itself before it is written over (SET-10). */
     private static void keepIfNewer(Path file, Exception e) {
         if (e instanceof com.torrenta.store.ConfigSchema.NewerThanThisBuild newer)
             com.torrenta.store.ConfigSchema.keepNewer(file, newer.version());
     }
 
+    /** Reads the feed list, every feed's articles and the rules; missing is empty, unreadable is empty and a log line. */
     public synchronized void load() {
         feeds.clear();
         states.clear();

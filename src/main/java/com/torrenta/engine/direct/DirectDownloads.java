@@ -570,7 +570,7 @@ public final class DirectDownloads {
             long have = sizeOf(part);
             long limit = shareOf(d);
             Curl.Request request = new Curl.Request(d.url(), part, headers, have > 0, limit, proxy, userAgent);
-            ProcessBuilder pb = new ProcessBuilder(Curl.command(o.curl()))
+            ProcessBuilder pb = com.torrenta.os.ShellPath.prepare(new ProcessBuilder(Curl.command(o.curl())))
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(errors.toFile());
             Process process = pb.start();

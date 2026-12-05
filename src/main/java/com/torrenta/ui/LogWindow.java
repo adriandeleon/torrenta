@@ -103,8 +103,10 @@ final class LogWindow {
         clear.setOnAction(e -> clearLog());
         // The table's own menu (MENU-05): the bar's two, which the window's commands run too.
         javafx.scene.control.MenuItem copyItem = new javafx.scene.control.MenuItem(tr("common.copy"));
+        ContextMenus.tag(copyItem, "eventLog.copy");
         copyItem.setOnAction(e -> copyVisible());
         javafx.scene.control.MenuItem clearItem = new javafx.scene.control.MenuItem(tr("eventLog.clear"));
+        ContextMenus.tag(clearItem, "eventLog.clear");
         clearItem.setOnAction(e -> clearLog());
         table.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(copyItem, clearItem)));
         Region spacer = new Region();

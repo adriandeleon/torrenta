@@ -60,25 +60,54 @@ final class RemoveConfirm {
         return ask(owner, header(kind), question(kind, name), tr("common.remove"));
     }
 
-    /** FX thread. The question itself, for a removal worded its own way; true on {@code button}. */
     /** The capture hook's answer to the next question, which is then not shown; null for a person's. */
     static @Nullable Boolean answerForCapture;
 
+    /** FX thread. The question itself, for a removal worded its own way; true on {@code button}. */
     static boolean ask(Window owner, String header, String text, String button) {
-        Boolean captured = answerForCapture;
-        if (captured != null) {
-            boolean answer = captured;
-            answerForCapture = null;
-            return answer;
-        }
+        return ask(owner, header, header, text, button);
+    }
+
+    /**
+     * FX thread. A question before a destructive action whose window title is not its header (CONF-12:
+     * every question goes through here, so the capture hook answers it and a test never presses a
+     * native button); true on {@code button}.
+     */
+    static boolean ask(Window owner, String title, String header, String text, String button) {
+        Boolean captured = takeCaptured();
+        if (captured != null) return captured;
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, text);
-        confirm.setTitle(header);
+        confirm.setTitle(title);
         confirm.setHeaderText(header);
         if (owner != null) confirm.initOwner(owner);
         DialogPanes.styled(confirm.getDialogPane());
         ButtonType yes = destructive(confirm, button);
         Optional<ButtonType> answer = confirm.showAndWait();
         return answer.isPresent() && answer.get() == yes;
+    }
+
+    /**
+     * FX thread. A question before something that is not destructive (connecting Settings Sync,
+     * which takes in another machine's settings): OK and Cancel, OK the default; true on OK. The
+     * capture hook answers it as it answers {@link #ask} (CONF-12).
+     */
+    static boolean askPlain(Window owner, String header, String text) {
+        Boolean captured = takeCaptured();
+        if (captured != null) return captured;
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, text);
+        confirm.setTitle(header);
+        confirm.setHeaderText(header);
+        if (owner != null) confirm.initOwner(owner);
+        DialogPanes.styled(confirm.getDialogPane());
+        StockButtons.translate(confirm);
+        return StockButtons.confirmed(confirm.showAndWait());
+    }
+
+    /** The hook's answer, taken so it answers one question only; null for a person's. */
+    private static @Nullable Boolean takeCaptured() {
+        Boolean captured = answerForCapture;
+        answerForCapture = null;
+        return captured;
     }
 
     /**

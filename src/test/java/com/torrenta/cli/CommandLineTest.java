@@ -84,6 +84,17 @@ class CommandLineTest {
         assertFalse(CommandLine.parse("a.torrent").simple());
     }
 
+    /** CLI-03: --new-instance is a second process, not the hand-off; inputs still ride along. */
+    @Test
+    void newInstanceIsAskedForAndNamedInTheHelp() {
+        CommandLine cli = CommandLine.parse("--new-instance", "--config-dir", "/tmp/other", "a.torrent");
+        assertTrue(cli.newInstance());
+        assertEquals("/tmp/other", cli.configDir());
+        assertEquals(java.util.List.of("a.torrent"), cli.inputs());
+        assertFalse(CommandLine.parse("a.torrent").newInstance());
+        assertTrue(CommandLine.usage("torrenta").contains("--new-instance"));
+    }
+
     @Test
     void minimizedIsWhatAStartAtLoginPasses() {
         CommandLine cli = CommandLine.parse("--minimized", "a.torrent");

@@ -32,7 +32,20 @@ own installers and JReleaser is handed the finished files.
 | `macos-arm64` | `macos-latest` | `Torrenta-X.Y.Z-macos-arm64.dmg` |
 | `windows-x64` | `windows-latest` | `Torrenta-X.Y.Z-windows-x64.msi` |
 
-Plus `checksums_sha256.txt`. The release body is the install text in
+Plus `checksums_sha256.txt`. There is no `linux-arm64` or `macos-x64` leg (REL-01): libtorrent4j
+2.1.0-39 ships a 32-bit ARM Linux library and an arm64-only macOS one, so neither image could load
+its engine; a libtorrent4j that builds them is what adds the two legs.
+
+Before anything is attested or published, the release job checks that every file `jreleaser.yml`
+attaches is there (REL-07): a release is immutable, and a file missing then can never be added.
+Each image is packaged with its start-up cache (REL-10, `scripts/aot-train.sh`: one launch of the
+packaged app, under `xvfb-run` on Linux, records `torrenta.aot` beside the app; a release fails
+without it, and the launcher starts uncached when it is missing or stale). The Windows `.msi` is
+signed by `signtool` once the repository holds `WINDOWS_CERT_PFX` (the certificate, base64) and
+`WINDOWS_CERT_PASSWORD` (REL-17); until a certificate is chosen it ships unsigned, and the run
+says so.
+
+The release body is the install text in
 [`.github/release-notes.md`](../.github/release-notes.md) followed by the version's section of
 [`CHANGELOG.md`](../CHANGELOG.md), written by
 [`scripts/release/ReleaseNotes.java`](../scripts/release/ReleaseNotes.java). JReleaser allows a
@@ -66,7 +79,16 @@ changed.
      the top of `<releases>` in `packaging/linux/io.github.adriandeleon.Torrenta.metainfo.xml`.
      GNOME Software lists the newest one there as the latest, and says "No details for this
      release" for one without a description.
-2. Once CI is green on the merge commit, tag it and push the tag:
+2. Before tagging, a person makes a screen-reader pass of the release candidate's build (ACC-07,
+   Pauta 6.2.0), on Windows with **Narrator** and on macOS with **VoiceOver**: open the Command
+   Palette, run a command from it, and move through Settings, hearing each control's name and role
+   (a switch says it is one and whether it is on, a list says its row). CI's smoke test has nobody
+   listening, so this step is a person's. A control that reads as nothing, or as the wrong thing,
+   is a bug to fix before the tag. Once both passes are clean, record them in
+   `src/main/resources/com/torrenta/pauta.json`'s `checked` list, one entry for ACC-07 with the
+   `edition`, the `date` and this release's `version` (PAUTA-18), in the same pull request as step 1,
+   and remove ACC-07's exception if it is still there.
+3. Once CI is green on the merge commit, tag it and push the tag:
 
    ```bash
    git tag v0.X.0 && git push origin v0.X.0
@@ -74,14 +96,16 @@ changed.
 
    Only version-shaped tags start the workflow (`vX.Y.Z`, optionally `-rc1` or another suffix,
    which publishes a pre-release).
-3. The preflight stops the release in seconds when the tag and the pom disagree, when the pom is
+4. The preflight stops the release in seconds when the tag and the pom disagree, when the pom is
    still a snapshot, or when `CHANGELOG.md` has no `## [X.Y.Z]` section. It then requires CI to have
    passed on the tagged commit: it waits for a run in progress, and when there is none (or the
    newest was cancelled by a later push to `master`) it starts one on the tag and waits up to an
    hour. A failed run stops it; if the failure had nothing to do with the code, re-run CI and then
    the Release workflow.
-4. After the release, reopen `master`: the next commit sets `<version>` to the next `-SNAPSHOT`.
-   The same pull request records the release's torrent store for `UpgradeRestoreTest`:
+5. After the release, reopen `master`: the `bump` job opens a pull request that sets `<version>`
+   to the next patch `-SNAPSHOT` (REL-06; close and reopen it to run the checks, since a pull
+   request opened by `GITHUB_TOKEN` starts none). Add to it the release's torrent store
+   for `UpgradeRestoreTest`:
    `scripts/upgrade-fixture.sh vX.Y.Z` (Linux, a few minutes) writes
    `src/test/resources/com/torrenta/engine/libtorrent/upgrade/X.Y.Z/`, and the version goes into
    the test's `@ValueSource`. Every later build then proves it brings that release's torrents back.

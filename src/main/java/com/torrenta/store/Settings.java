@@ -33,6 +33,15 @@ public final class Settings {
     private static final Logger LOG = Logger.getLogger(Settings.class.getName());
 
     public static final String FILE_NAME = "settings.properties";
+
+    /**
+     * The session's state beside the preferences (SET-08, Pauta 6.2.0): where the window was and how
+     * it was laid out, which detail tab showed. One map in memory, two files on disk: {@link #write}
+     * puts {@link #SESSION_KEYS} here and everything else in {@link #FILE_NAME}; a file an older build
+     * wrote with them in the preferences is split at its next save.
+     */
+    public static final String SESSION_FILE_NAME = "session.properties";
+
     public static final String DOWNLOAD_DIR = "download.dir";
     /** Downloads start here and move to their save path when complete; the folder is this machine's. */
     public static final String INCOMPLETE_ENABLED = "download.incompleteEnabled";
@@ -83,6 +92,12 @@ public final class Settings {
      * on restart. A preference, so it syncs.
      */
     public static final String UI_LANGUAGE = "ui.language";
+    /**
+     * The keymap the user's key bindings are laid over (KBD-09, KBD-11): {@code cua} (the default),
+     * {@code emacs}, {@code intellij}, {@code vscode} or {@code sublime}; the UI falls back to CUA on
+     * any other. Applied live; a preference, so it syncs.
+     */
+    public static final String UI_KEYMAP = "ui.keymap";
     /** The Search tab's results columns, the same shape. */
     public static final String SEARCH_COLUMNS = "search.columns";
     /** The declarative search providers switched off, by id, space-separated; syncs. */
@@ -440,8 +455,32 @@ public final class Settings {
 
     private final Path file;
     private final Properties properties = new Properties();
+
+    /** The keys {@link #SESSION_FILE_NAME} holds: the window's geometry and what it showed. */
+    public static final java.util.Set<String> SESSION_KEYS = java.util.Set.of(
+            WINDOW_BOUNDS,
+            WINDOW_MAXIMIZED,
+            DETAIL_DIVIDER,
+            DETAIL_DIVIDER_RIGHT,
+            UI_SIDEBAR_WIDTH,
+            UI_SIDEBAR_COLLAPSED,
+            DETAIL_TAB);
+
+    /** Whether {@code key} is session state rather than a preference. Pure. */
+    public static boolean isSessionKey(String key) {
+        return SESSION_KEYS.contains(key);
+    }
+
+    /** The session file beside the preferences. */
+    public Path sessionFile() {
+        return file.resolveSibling(SESSION_FILE_NAME);
+    }
+
     private volatile boolean adoptedSecret;
     private @Nullable Runnable onSaved;
+
+    /** Everyone else told of a save (SET-05): an open Settings window, which reloads what changed elsewhere. */
+    private final java.util.List<Runnable> savedListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     /**
      * Every torrent's own share limit, parsed: the poll thread reads it each second, so it is not
      * a walk of the file's keys each time. Rebuilt by the writer whenever a share key changes,
@@ -476,11 +515,6 @@ public final class Settings {
     }
 
     /**
-     * Missing or unreadable file: defaults, and a line in the log. Never an exception: a file that
-     * will not decode (a malformed {@code \\uXXXX} escape from a hand edit throws
-     * {@code IllegalArgumentException}) is kept as {@code settings.properties.corrupt.bak} first.
-     */
-    /**
      * The file's schema (SET-09): 1 added the {@code schema} key, which older builds read as an
      * unknown setting and ignore. The key is the file's, never a setting: read, then left out of
      * the map, so it reaches no reader, no Reset and no sync.
@@ -490,6 +524,11 @@ public final class Settings {
     /** One step per version below {@link #SCHEMA_VERSION}, {@code v → v+1}: 0 to 1 added the key alone. */
     static final List<java.util.function.Consumer<Properties>> MIGRATIONS = List.of(p -> {});
 
+    /**
+     * Missing or unreadable file: defaults, and a line in the log. Never an exception: a file that
+     * will not decode (a malformed {@code \\uXXXX} escape from a hand edit throws
+     * {@code IllegalArgumentException}) is kept as {@code settings.properties.corrupt.bak} first.
+     */
     public void load() {
         properties.clear();
         if (!Files.isRegularFile(file)) return;
@@ -511,9 +550,28 @@ public final class Settings {
             ConfigBackup.keepCorrupt(file, e);
             properties.clear();
         } finally {
+            loadSession();
             adoptProxyPassword();
             rebuildTorrentMarks();
         }
+    }
+
+    /** The session file's keys over the preferences' (SET-08); a file that will not read is set aside. */
+    private void loadSession() {
+        Path session = sessionFile();
+        if (!Files.isRegularFile(session)) return;
+        Properties state = new Properties();
+        try (InputStream in = Files.newInputStream(session)) {
+            state.load(in);
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Could not read " + session, e);
+            return;
+        } catch (RuntimeException e) {
+            ConfigBackup.keepCorrupt(session, e);
+            return;
+        }
+        for (String key : state.stringPropertyNames())
+            if (isSessionKey(key)) properties.setProperty(key, state.getProperty(key));
     }
 
     /**
@@ -555,19 +613,31 @@ public final class Settings {
         }
         Runnable listener = onSaved;
         if (listener != null) listener.run();
+        for (Runnable each : savedListeners) each.run();
     }
 
     private void write() throws IOException {
-        Files.createDirectories(file.getParent());
-        Path tmp = Files.createTempFile(file.getParent(), "settings", ".part");
+        Properties preferences = new Properties();
+        Properties session = new Properties();
+        for (String key : properties.stringPropertyNames())
+            (isSessionKey(key) ? session : preferences).setProperty(key, properties.getProperty(key));
+        writeAtomically(file, preferences, "Torrenta settings. Edited by the app; hand edits are honoured.");
+        // The session's state apart (SET-08): no file at all until there is some.
+        if (!session.isEmpty() || Files.exists(sessionFile()))
+            writeAtomically(sessionFile(), session, "Torrenta's window as it was left. Not synced.");
+    }
+
+    private static void writeAtomically(Path target, Properties entries, String comment) throws IOException {
+        Files.createDirectories(target.getParent());
+        Path tmp = Files.createTempFile(target.getParent(), "settings", ".part");
         try {
             try (OutputStream out = Files.newOutputStream(tmp)) {
-                // The schema first, then the settings (SET-09).
+                // The schema first, then the entries (SET-09).
                 out.write((ConfigSchema.FIELD + "=" + SCHEMA_VERSION + "\n")
                         .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
-                properties.store(out, "Torrenta settings. Edited by the app; hand edits are honoured.");
+                entries.store(out, comment);
             }
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } finally {
             Files.deleteIfExists(tmp);
         }
@@ -576,6 +646,22 @@ public final class Settings {
     /** Runs after every successful save, on the saving thread: settings sync listens here. */
     public void setOnSaved(@Nullable Runnable listener) {
         onSaved = listener;
+    }
+
+    /** Adds a listener run after every successful save, on the saving thread, beside {@link #setOnSaved}'s. */
+    public void addSavedListener(Runnable listener) {
+        savedListeners.add(listener);
+    }
+
+    /**
+     * The preferences as they stand, without the session's state or a torrent's marks: what a window
+     * that shows them compares to see whether a change elsewhere touched them (SET-05).
+     */
+    public Map<String, String> preferences() {
+        Map<String, String> out = new java.util.HashMap<>();
+        for (String name : properties.stringPropertyNames())
+            if (!isSessionKey(name) && !name.startsWith("torrent.")) out.put(name, properties.getProperty(name, ""));
+        return out;
     }
 
     /** Every entry as it stands, sorted: the problem report's summary reads it (DIAG-06). */
@@ -780,7 +866,6 @@ public final class Settings {
         if (isMarkKey(key)) rebuildTorrentMarks();
     }
 
-    /** For callers that have nowhere to report a failed write but the log: a UI change listener. */
     /** Saves now on the caller's thread; a failure is a log line. Not from the FX thread: {@link #saveLater()}. */
     public void saveQuietly() {
         try {
@@ -923,6 +1008,16 @@ public final class Settings {
         properties.setProperty(UI_LANGUAGE, code == null || code.isBlank() ? "system" : code.trim());
     }
 
+    /** The keymap as written, trimmed; {@code cua} when unset. */
+    public String keymap() {
+        String value = properties.getProperty(UI_KEYMAP, "cua").trim();
+        return value.isEmpty() ? "cua" : value;
+    }
+
+    public void setKeymap(String id) {
+        properties.setProperty(UI_KEYMAP, id == null || id.isBlank() ? "cua" : id.trim());
+    }
+
     public boolean stateColors() {
         return readBoolean(UI_STATE_COLORS, true);
     }
@@ -1060,7 +1155,6 @@ public final class Settings {
         properties.setProperty(UI_SIDEBAR, String.valueOf(shown));
     }
 
-    /** The sidebar's side as written, trimmed; empty when unset. The UI maps it and falls back. */
     /** The main window's last normal bounds as stored, or empty for none. */
     public String windowBounds() {
         return properties.getProperty(WINDOW_BOUNDS, "").trim();
@@ -1075,6 +1169,7 @@ public final class Settings {
         properties.setProperty(WINDOW_MAXIMIZED, String.valueOf(maximized));
     }
 
+    /** The sidebar's side as written, trimmed; empty when unset. The UI maps it and falls back. */
     public String sidebarSide() {
         return properties.getProperty(UI_SIDEBAR_SIDE, "").trim();
     }

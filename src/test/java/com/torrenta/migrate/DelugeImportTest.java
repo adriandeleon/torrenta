@@ -91,7 +91,7 @@ class DelugeImportTest {
         long until = System.currentTimeMillis() + 30_000;
         while (System.currentTimeMillis() < until) {
             if (condition.getAsBoolean()) return;
-            Thread.sleep(50);
+            com.torrenta.Await.look(50);
         }
         fail("timed out waiting: " + what + " "
                 + engine.torrents().stream()
@@ -127,7 +127,10 @@ class DelugeImportTest {
                     "the seed whole, the pack's wanted file whole",
                     () -> progress(engine, seed) == 1.0 && progress(engine, pack) == 1.0,
                     engine);
-            Thread.sleep(1000);
+            com.torrenta.Await.holds(
+                    "still whole: nothing checked",
+                    java.time.Duration.ofSeconds(1),
+                    () -> progress(engine, seed) == 1.0 && progress(engine, pack) == 1.0);
             assertEquals(1.0, progress(engine, seed), 1e-9, "still whole: nothing checked");
             assertEquals(1.0, progress(engine, pack), 1e-9, "still whole");
             Torrent s = byId(engine, seed.id());

@@ -190,8 +190,6 @@ final class LimitsDialog {
         DialogFit.install(stage);
     }
 
-    /** Blocks on a nested event loop, as a dialog does; empty when cancelled. */
-
     /**
      * Hides the rows the engine has no capability for: upload slots, first and last pieces, the
      * super seeding action. Before showing.
@@ -212,6 +210,7 @@ final class LimitsDialog {
         action.setValue(chosen);
     }
 
+    /** Blocks on a nested event loop, as a dialog does; empty when cancelled. */
     Optional<Result> showAndWait() {
         download.requestFocus();
         stage.showAndWait();

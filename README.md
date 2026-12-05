@@ -29,7 +29,10 @@ Working toward [Pauta (the adl desktop apps guidelines)](https://pauta-project.d
 features, documentation, keybindings and release news.
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Torrenta's main window: the sidebar, the torrent list with five downloads and seeds, and the detail pane's Overview of the selected torrent with its pieces and speed graph" width="860">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png">
+    <img src="docs/images/screenshot-light.png" alt="Torrenta's main window: the sidebar, the torrent list with five downloads and seeds, and the detail pane's Overview of the selected torrent with its pieces and speed graph" width="860">
+  </picture>
 </p>
 
 ## Highlights
@@ -96,6 +99,9 @@ Options:
                          session; the saved setting is left as it is
       --minimized        Start behind the tray icon (minimised where there is no
                          tray), as a start at login does
+      --new-instance     Start another Torrenta rather than handing what is on the
+                         command line to the one running; give it its own
+                         --config-dir, or the two write over each other
       --set-remote-password
                          Read a password for Remote access from the terminal (or
                          a line of stdin), keep its hash in the settings and exit
@@ -108,7 +114,7 @@ A second Torrenta started on the same config folder hands its torrents to the ru
 ## Config folder
 
 Everything lives in `~/.torrenta`, the same place on every system: the settings
-(`settings.properties`), each torrent's resume data (`torrents/`), the categories, tags, feeds and
+(`settings.properties`, and the window's size and layout in `session.properties`), each torrent's resume data (`torrents/`), the categories, tags, feeds and
 search providers. `--config-dir DIR` moves it, `--dev` uses `~/.torrenta-dev`, and so does
 `TORRENTA_CONFIG_DIR`, in that order. Passwords and API keys are never in it: they go to the
 system's keychain.

@@ -126,11 +126,9 @@ class SettingsListsFxTest {
         Button remove = Fx.call(() -> Modals.all(
                         f.root(), Button.class, b -> b.getText().equals(tr("common.remove")))
                 .getFirst());
-        Modals.later(remove::fire);
-        Modals.answer(removeTitle(RemoveConfirm.Kind.CATEGORY), false);
+        Answer.next(false, remove::fire);
         assertEquals(2, f.labels.categories().size(), "a no keeps it");
-        Modals.later(remove::fire);
-        Modals.answer(removeTitle(RemoveConfirm.Kind.CATEGORY), true);
+        Answer.next(true, remove::fire);
         Fx.pulse();
         assertEquals(
                 List.of("Books"),
@@ -144,8 +142,7 @@ class SettingsListsFxTest {
         Modals.later(() -> name.fireEvent(new javafx.event.ActionEvent()));
         acknowledgeFailure();
         Fx.run(() -> table.getSelectionModel().select(0));
-        Modals.later(remove::fire);
-        Modals.answer(removeTitle(RemoveConfirm.Kind.CATEGORY), true);
+        Answer.next(true, remove::fire);
         acknowledgeFailure();
     }
 
@@ -169,10 +166,8 @@ class SettingsListsFxTest {
         Button remove = Fx.call(() -> Modals.all(
                         f.root(), Button.class, b -> b.getText().equals(tr("common.remove")))
                 .getLast());
-        Modals.later(remove::fire);
-        Modals.answer(removeTitle(RemoveConfirm.Kind.TAG), false);
-        Modals.later(remove::fire);
-        Modals.answer(removeTitle(RemoveConfirm.Kind.TAG), true);
+        Answer.next(false, remove::fire);
+        Answer.next(true, remove::fire);
         Fx.pulse();
         assertEquals(List.of("seen"), f.labels.tags());
         assertTrue(f.told.contains("tag-deleted keep"), f.told.toString());
@@ -182,8 +177,7 @@ class SettingsListsFxTest {
         Modals.later(() -> tag.fireEvent(new javafx.event.ActionEvent()));
         acknowledgeFailure();
         Fx.run(() -> list.getSelectionModel().select("seen"));
-        Modals.later(remove::fire);
-        Modals.answer(removeTitle(RemoveConfirm.Kind.TAG), true);
+        Answer.next(true, remove::fire);
         acknowledgeFailure();
     }
 
@@ -248,8 +242,7 @@ class SettingsListsFxTest {
         Modals.gone(tr("dialog.watchFolder.title.add"));
         assertEquals(edited, f.watch.entries().getFirst());
 
-        Modals.later(() -> f.button("common.remove").fire());
-        Modals.answer(removeTitle(RemoveConfirm.Kind.WATCH_FOLDER), true);
+        Answer.next(true, () -> f.button("common.remove").fire());
         Fx.pulse();
         assertEquals(List.of(), f.watch.entries());
 
@@ -351,8 +344,7 @@ class SettingsListsFxTest {
         Modals.gone(tr("dialog.profile.title.edit"));
         assertEquals("Box", f.profiles.entries().getFirst().name());
 
-        Modals.later(() -> f.button("common.remove").fire());
-        Modals.answer(removeTitle(RemoveConfirm.Kind.ENGINE_PROFILE), true);
+        Answer.next(true, () -> f.button("common.remove").fire());
         Fx.pulse();
         assertEquals(List.of(), f.profiles.entries());
         assertEquals(EngineProfile.LOCAL_ID, f.settings.engineProfile(), "the next start goes back to local");
@@ -441,8 +433,7 @@ class SettingsListsFxTest {
         Modals.gone(tr("dialog.provider.title.edit"));
         assertEquals("Renamed", f.search.entries().getFirst().name());
 
-        Modals.later(() -> f.button("common.remove").fire());
-        Modals.answer(removeTitle(RemoveConfirm.Kind.SEARCH_PROVIDER), true);
+        Answer.next(true, () -> f.button("common.remove").fire());
         Fx.pulse();
         assertEquals(List.of(), f.search.entries());
 

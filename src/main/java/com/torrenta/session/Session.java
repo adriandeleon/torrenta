@@ -325,34 +325,30 @@ public final class Session {
             tellEvent(event);
         });
         host.engineCreated(fresh);
-        Thread starter = new Thread(
-                () -> {
-                    try {
-                        fresh.start();
-                    } catch (EngineException e) {
-                        // A start overtaken by a newer one says nothing: the newer one will.
-                        if (generation.get() == mine) host.engineFailed(e);
-                        return;
-                    } catch (RuntimeException e) {
-                        LOG.log(Level.WARNING, "The engine failed to start", e);
-                        if (generation.get() == mine)
-                            host.engineFailed(
-                                    new EngineException(e.getMessage() == null ? e.toString() : e.getMessage(), e));
-                        return;
-                    }
-                    synchronized (this) {
-                        if (generation.get() != mine) {
-                            fresh.stop();
-                            return;
-                        }
-                        running = fresh;
-                        start(fresh);
-                    }
-                    host.engineReady(fresh);
-                    flushInputs();
-                },
-                "engine-start");
-        starter.setDaemon(true);
+        Thread starter = Thread.ofPlatform().daemon().name("engine-start").unstarted(() -> {
+            try {
+                fresh.start();
+            } catch (EngineException e) {
+                // A start overtaken by a newer one says nothing: the newer one will.
+                if (generation.get() == mine) host.engineFailed(e);
+                return;
+            } catch (RuntimeException e) {
+                LOG.log(Level.WARNING, "The engine failed to start", e);
+                if (generation.get() == mine)
+                    host.engineFailed(new EngineException(e.getMessage() == null ? e.toString() : e.getMessage(), e));
+                return;
+            }
+            synchronized (this) {
+                if (generation.get() != mine) {
+                    fresh.stop();
+                    return;
+                }
+                running = fresh;
+                start(fresh);
+            }
+            host.engineReady(fresh);
+            flushInputs();
+        });
         starter.start();
     }
 

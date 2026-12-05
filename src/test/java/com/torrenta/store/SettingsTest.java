@@ -63,6 +63,47 @@ class SettingsTest {
         assertEquals("settings-write", savedOn.get());
     }
 
+    /** SET-08 (Pauta 6.2.0): the window's geometry is session state, in a file of its own. */
+    @Test
+    void theWindowsStateIsKeptApartFromThePreferences(@TempDir Path dir) throws IOException {
+        Settings s = new Settings(dir.resolve(Settings.FILE_NAME));
+        s.setWindow("10,20,800,600", true);
+        s.setDensity("compact");
+        s.save();
+
+        String preferences = Files.readString(dir.resolve(Settings.FILE_NAME));
+        String session = Files.readString(dir.resolve(Settings.SESSION_FILE_NAME));
+        assertFalse(preferences.contains(Settings.WINDOW_BOUNDS), preferences);
+        assertFalse(preferences.contains(Settings.WINDOW_MAXIMIZED), preferences);
+        assertTrue(preferences.contains("ui.density=compact"), preferences);
+        assertTrue(session.contains(Settings.WINDOW_BOUNDS + "=10,20,800,600"), session);
+        assertFalse(session.contains("ui.density"), session);
+
+        Settings back = new Settings(dir.resolve(Settings.FILE_NAME));
+        back.load();
+        assertEquals("10,20,800,600", back.windowBounds());
+        assertTrue(back.windowMaximized());
+        assertEquals("compact", back.density());
+        assertFalse(back.preferences().containsKey(Settings.WINDOW_BOUNDS), "not a preference");
+    }
+
+    /** SET-08: a file an older build wrote with the geometry among the preferences is split at the next save. */
+    @Test
+    void anOlderFilesGeometryMovesToTheSessionFile(@TempDir Path dir) throws IOException {
+        Files.writeString(
+                dir.resolve(Settings.FILE_NAME), Settings.WINDOW_BOUNDS + "=1,2,300,400\nui.density=compact\n");
+        Settings s = new Settings(dir.resolve(Settings.FILE_NAME));
+        s.load();
+        assertEquals("1,2,300,400", s.windowBounds());
+        assertFalse(Files.exists(dir.resolve(Settings.SESSION_FILE_NAME)), "nothing written by a load");
+        s.save();
+        assertFalse(Files.readString(dir.resolve(Settings.FILE_NAME)).contains(Settings.WINDOW_BOUNDS));
+        assertTrue(Files.readString(dir.resolve(Settings.SESSION_FILE_NAME))
+                .contains(Settings.WINDOW_BOUNDS + "=1,2,300,400"));
+        assertTrue(Settings.isSessionKey(Settings.DETAIL_DIVIDER));
+        assertFalse(Settings.isSessionKey(Settings.UI_DENSITY));
+    }
+
     @Test
     void roundTrip(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("cfg").resolve(Settings.FILE_NAME);

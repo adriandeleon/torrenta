@@ -104,10 +104,8 @@ public final class WebApiService implements AutoCloseable {
             api = fresh;
             return status = running(started, next);
         } catch (BindException e) {
-            return status = new Status(
-                    State.FAILED,
-                    tr("webapi.status.portInUse", String.valueOf(next.port())),
-                    freePort(bind, next.port()));
+            return status =
+                    new Status(State.FAILED, tr("webapi.status.portInUse", next.port()), freePort(bind, next.port()));
         } catch (GeneralSecurityException | IOException e) {
             LOG.log(Level.WARNING, "Remote access did not start on " + next.url(), e);
             String reason = e.getMessage() == null ? e.toString() : e.getMessage();

@@ -57,30 +57,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "DOCS-13",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-13",
-      "kind": "pending",
-      "reason": "Only the first few design decisions have a decision record so far.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DOCS-15",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-15",
-      "kind": "pending",
-      "reason": "Some source comments are stacked where one documents nothing.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "DOCS-18",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-18",
-      "kind": "pending",
-      "reason": "The README's screenshot has no dark version.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "QUAL-03",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/quality/#qual-03",
@@ -89,347 +65,27 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "QUAL-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/quality/#qual-07",
-      "kind": "pending",
-      "reason": "A few tests still wait by sleeping.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "QUAL-11",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/quality/#qual-11",
-      "kind": "pending",
-      "reason": "No test yet runs every command in a real window.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "QUAL-13",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/quality/#qual-13",
-      "kind": "pending",
-      "reason": "No test yet shows that every setting survives a restart.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-04",
-      "kind": "pending",
-      "reason": "Not every background thread is named and a daemon.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-09",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-09",
-      "kind": "pending",
-      "reason": "Some hot paths still allocate more than they need.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-16",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-16",
-      "kind": "pending",
-      "reason": "The settings are not yet read in parallel with the toolkit's start.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-17",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-17",
-      "kind": "pending",
-      "reason": "The stylesheets are not yet shipped precompiled.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-19",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-19",
-      "kind": "pending",
-      "reason": "Start-up time is not yet measured by a script.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PERF-20",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/performance/#perf-20",
-      "kind": "pending",
-      "reason": "The app cannot yet sample its interface thread when it stalls.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "KBD-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-04",
-      "kind": "pending",
-      "reason": "Some commands that cannot run are hidden rather than shown grayed with a reason.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-06",
-      "kind": "pending",
-      "reason": "The palette does not yet match over a command's id or keywords.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-09",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-09",
-      "kind": "pending",
-      "reason": "Torrenta does not ship Emacs and CUA keymaps.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-10",
-      "kind": "pending",
-      "reason": "Torrenta does not ship IntelliJ, VS Code and Sublime keymaps.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-21",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-21",
-      "kind": "pending",
-      "reason": "There are no macOS variants of keymaps yet.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-13",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-13",
-      "kind": "pending",
-      "reason": "A few translated sentences still have a chord written into them.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
+      "kind": "deviation",
+      "reason": "The menus hide what the engine in use cannot do and what Simple mode puts away; the palette lists them grayed with the reason.",
+      "link": "https://github.com/adriandeleon/torrenta/blob/master/docs/decisions/0005-menus-hide-what-the-engine-and-simple-mode-leave-out.md"
     },
     {
       "rule": "KBD-14",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-14",
-      "kind": "pending",
-      "reason": "There are no multi-key chords, so no hint lists the next key.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "KBD-18",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/keyboard/#kbd-18",
-      "kind": "pending",
-      "reason": "Some on-off settings are check boxes rather than switches.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ACC-02",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-02",
-      "kind": "pending",
-      "reason": "Some controls drawn by the app do not tell a screen reader what they are.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ACC-03",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-03",
-      "kind": "pending",
-      "reason": "The pieces strip and speed graphs are not described to a screen reader.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ACC-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-06",
-      "kind": "pending",
-      "reason": "There is no command that moves focus between the window's regions.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
+      "kind": "not-applicable",
+      "reason": "No keymap binds a key sequence of more than one chord, so there is no prefix to list the next keys of.",
+      "link": null
     },
     {
       "rule": "ACC-07",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-07",
       "kind": "pending",
-      "reason": "No screen-reader pass on Windows and macOS has been recorded before a release.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ACC-08",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-08",
-      "kind": "pending",
-      "reason": "The palette's chosen row is not yet announced to a screen reader.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ACC-09",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/accessibility/#acc-09",
-      "kind": "pending",
-      "reason": "Windows' high-contrast mode does not yet switch the theme.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "WIN-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/window-shell/#win-04",
-      "kind": "pending",
-      "reason": "Native dialogs do not all go through one helper that styles them.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ICON-05",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-05",
-      "kind": "pending",
-      "reason": "The default theme pair is not yet Caret & Ink.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ICON-18",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/icons-and-color/#icon-18",
-      "kind": "pending",
-      "reason": "Some state colours are used for decoration.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-14",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-14",
-      "kind": "pending",
-      "reason": "Tooltips do not all show after the same delay.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-06",
-      "kind": "pending",
-      "reason": "The bars at the top of the window are not yet one band.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-04",
-      "kind": "pending",
-      "reason": "The toolbar separates its groups with rules rather than spacing.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-05",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-05",
-      "kind": "pending",
-      "reason": "Hiding a group of toolbar buttons can leave stray separators.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-07",
-      "kind": "pending",
-      "reason": "Some toolbar toggles do not look on while they are on.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TBAR-15",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/toolbars-and-tooltips/#tbar-15",
-      "kind": "pending",
-      "reason": "The toolbar has no pinned tail that stays in reach.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "TABS-19",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/tabs-and-panels/#tabs-19",
-      "kind": "pending",
-      "reason": "Closing a panel does not yet return focus to where it was.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-15",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-15",
-      "kind": "pending",
-      "reason": "Some menus drawn by the app do not show a command's chord.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-18",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-18",
-      "kind": "pending",
-      "reason": "Menu rows are not yet the family's height and spacing.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-02",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-02",
-      "kind": "pending",
-      "reason": "Menu rows still use the toolkit's own accelerators.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-04",
-      "kind": "pending",
-      "reason": "Simple mode does not yet rebuild a shorter menu.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MENU-12",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/menus/#menu-12",
-      "kind": "pending",
-      "reason": "Destructive menu rows are not shown in red.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-05",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-05",
-      "kind": "pending",
-      "reason": "A setting changed in one window does not always reach the others at once.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-08",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-08",
-      "kind": "pending",
-      "reason": "Preferences and session state share one file.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-16",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-16",
-      "kind": "pending",
-      "reason": "Some options that weaken security are offered in Settings.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-19",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-19",
-      "kind": "pending",
-      "reason": "Settings Sync does not yet run on every change.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "SET-20",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/settings/#set-20",
-      "kind": "pending",
-      "reason": "Settings Sync takes no backup before it overwrites a value changed on both sides.",
+      "reason": "The release guide has the screen-reader step; nobody has made the pass with Narrator and VoiceOver for a release yet.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -441,107 +97,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "CLI-03",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/command-line/#cli-03",
-      "kind": "pending",
-      "reason": "A second instance cannot be started on purpose.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "CLI-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/command-line/#cli-10",
-      "kind": "pending",
-      "reason": "External tools are not looked up through the login shell's path.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "INTL-09",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/i18n/#intl-09",
-      "kind": "pending",
-      "reason": "A few translations do not yet write apostrophes as the catalogue format needs.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "INTL-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/i18n/#intl-10",
-      "kind": "pending",
-      "reason": "Port numbers in messages may be shown with digit grouping.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "INTL-12",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/i18n/#intl-12",
-      "kind": "pending",
-      "reason": "Some messages with a count do not yet word it for the count.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "INTL-13",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/i18n/#intl-13",
-      "kind": "pending",
-      "reason": "A few chord names are translated.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PAL-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-06",
-      "kind": "pending",
-      "reason": "The palette's selection does not yet move with every keymap's chords.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PAL-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-07",
-      "kind": "pending",
-      "reason": "Cancelling the palette does not always return focus where it was.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PAL-08",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-08",
       "kind": "pending",
-      "reason": "The palette cannot yet open a command's page in the documentation.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PAL-09",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-09",
-      "kind": "pending",
-      "reason": "There is no keymap switch for the palette to follow.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "QOPEN-01",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/quick-open/#qopen-01",
-      "kind": "pending",
-      "reason": "List choices do not yet share one picker.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ABOUT-04",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/about/#about-04",
-      "kind": "pending",
-      "reason": "About may say Torrenta is up to date before a check has answered.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "ABOUT-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/about/#about-10",
-      "kind": "pending",
-      "reason": "An available update in About is not shown in amber.",
+      "reason": "The palette's help key opens a command's row on the website's key list, which is not yet versioned and still names the commands as they were.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -553,67 +113,11 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "CONF-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/confirm-dialog/#conf-07",
-      "kind": "pending",
-      "reason": "Some actions that could be undone ask first instead.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "CONF-12",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/confirm-dialog/#conf-12",
-      "kind": "pending",
-      "reason": "Some confirmation questions cannot yet be tested without a screen.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MLOG-08",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/message-log/#mlog-08",
-      "kind": "pending",
-      "reason": "The message history card is not yet anchored as the family's.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "MLOG-05",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/message-log/#mlog-05",
-      "kind": "pending",
-      "reason": "A message's severity does not yet come from its key.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "REL-01",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/release/#rel-01",
       "kind": "pending",
-      "reason": "Installers are built for three targets rather than five.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REL-06",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/release/#rel-06",
-      "kind": "pending",
-      "reason": "No job opens the version bump after a release.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REL-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/release/#rel-07",
-      "kind": "pending",
-      "reason": "The release does not check that every expected file is there before publishing.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "REL-10",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/release/#rel-10",
-      "kind": "pending",
-      "reason": "The installers do not ship a start-up cache.",
+      "reason": "There are no Linux arm64 or Intel macOS installers yet, because the torrent engine's library is not built for them.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
@@ -621,7 +125,7 @@
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/release/#rel-17",
       "kind": "pending",
-      "reason": "The Windows installer is not signed.",
+      "reason": "The Windows installer is signed once a certificate is chosen; the release signs it as soon as one is set.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     }
   ]

@@ -232,26 +232,51 @@ class MainWindowEdgesTest {
         }
     }
 
+    /** CONF-07: a typed command over many torrents asks nothing; it is one Undo. */
     @Test
-    void aTypedCommandOverTwentyTorrentsAsksFirst(@TempDir Path dir) {
+    void aTypedCommandOverTwentyTorrentsIsOneUndoNotAQuestion(@TempDir Path dir) {
         FakeEngine engine = new FakeEngine();
         for (int i = 0; i < 21; i++) engine.put(FakeEngine.torrent("t%03d".formatted(i), "Torrent " + i));
         try (WindowFixture f = WindowFixture.open(dir, engine)) {
             f.action("select-all");
-            RemoveConfirm.answerForCapture = false;
-            f.action("omnibox:>pause");
-            f.action("focus-key:ENTER");
-            assertFalse(anyCall(engine, "pause "), "a no leaves them");
-            f.action("select-all");
-            RemoveConfirm.answerForCapture = true;
-            f.action("omnibox:>pause");
-            f.action("focus-key:ENTER");
+            RemoveConfirm.answerForCapture = false; // a question would be answered no, and nothing would run
+            try {
+                f.action("omnibox:>pause");
+                f.action("focus-key:ENTER");
+                Fx.waitUntil(
+                        "all paused",
+                        () -> engine.calls().stream()
+                                        .filter(c -> c.startsWith("pause "))
+                                        .count()
+                                == 21);
+                assertEquals(Boolean.FALSE, RemoveConfirm.answerForCapture, "no question was asked");
+            } finally {
+                RemoveConfirm.answerForCapture = null;
+            }
+            f.action("undo-after:10");
             Fx.waitUntil(
-                    "all paused",
+                    "all resumed by one Undo",
                     () -> engine.calls().stream()
-                                    .filter(c -> c.startsWith("pause "))
+                                    .filter(c -> c.startsWith("resume "))
                                     .count()
                             == 21);
+        }
+    }
+
+    /** CONF-07: Remove with the files kept, on an engine that can put it back, asks nothing. */
+    @Test
+    void anUndoableRemovalAsksNothing(@TempDir Path dir) {
+        FakeEngine engine = oneTorrent();
+        try (WindowFixture f = WindowFixture.open(dir, engine)) {
+            f.action("select-first");
+            RemoveConfirm.answerForCapture = false;
+            try {
+                f.action("torrent.remove");
+                f.awaitCall("detach aaaa");
+                assertEquals(Boolean.FALSE, RemoveConfirm.answerForCapture, "no question was asked");
+            } finally {
+                RemoveConfirm.answerForCapture = null;
+            }
         }
     }
 
@@ -406,11 +431,9 @@ class MainWindowEdgesTest {
             f.awaitCall("reannounce aaaa");
             Fx.run(() -> trackerTable(f).getSelectionModel().select(0));
             Button remove = button(f, tr("common.remove"));
-            Modals.later(remove::fire);
-            Modals.answer(tr("confirm.remove.tracker.header"), false);
+            Answer.next(false, remove::fire);
             assertFalse(f.engine.calls().stream().anyMatch(c -> c.startsWith("removeTracker")), "a no keeps it");
-            Modals.later(remove::fire);
-            Modals.answer(tr("confirm.remove.tracker.header"), true);
+            Answer.next(true, remove::fire);
             f.awaitCall("removeTracker aaaa https://tracker.example.org/announce");
             Button add = button(f, tr("detail.trackers.add"));
             Platform.runLater(add::fire);
@@ -463,11 +486,11 @@ class MainWindowEdgesTest {
             f.awaitWindow(tr("dialog.tags.title", "Film"));
             assertTrue(Fx.call(() -> f.window.captureScene() != f.stage.getScene()));
             f.cancelDialogs();
+            // The category picker is a card in the window's own scene (QOPEN-01), not a window.
             f.action("set-category");
-            f.awaitWindow(tr("window.category.title"));
-            f.action("select-first");
-            assertTrue(Fx.call(() -> f.window.captureScene() != f.stage.getScene()));
-            f.cancelDialogs();
+            Picker<?> picker = Pick.await(f);
+            Pick.press(picker, javafx.scene.input.KeyCode.ESCAPE);
+            assertTrue(Fx.call(() -> f.window.pickerForTest() == null), "Esc closed it");
             f.action("import-from:" + dir);
             f.awaitWindow(tr("dialog.import.title"));
             assertTrue(Fx.call(() -> f.window.captureScene() != f.stage.getScene()));

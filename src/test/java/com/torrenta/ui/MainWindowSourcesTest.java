@@ -9,8 +9,6 @@ import java.util.List;
 import java.util.function.Function;
 
 import javafx.scene.Node;
-import javafx.scene.control.ComboBox;
-import javafx.stage.Stage;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -285,16 +283,11 @@ class MainWindowSourcesTest {
         FakeEngine engine = new FakeEngine().put(FakeEngine.torrent("aaaa", "Film"));
         try (WindowFixture f = WindowFixture.open(dir, engine)) {
             // The same profile again says it is in use.
-            f.actionLater("engine.switchProfile");
-            f.pressDefault(tr("dialog.switchProfile.title"));
+            f.action("engine.switchProfile");
+            Pick.chooseSelected(f);
             assertEquals(tr("status.profileInUse", EngineProfile.LOCAL.displayName()), f.status());
-            f.actionLater("engine.switchProfile");
-            Stage choice = f.awaitWindow(tr("dialog.switchProfile.title"));
-            Fx.run(() -> {
-                ComboBox<?> box = (ComboBox<?>) choice.getScene().getRoot().lookup(".combo-box");
-                box.getSelectionModel().select(1);
-            });
-            f.pressDefault(tr("dialog.switchProfile.title"));
+            f.action("engine.switchProfile");
+            Pick.choose(f, "NAS");
             Fx.waitUntil(
                     "the remote profile in the title", () -> f.stage.getTitle().contains("NAS"));
             Fx.waitUntil("the engine back up", () -> f.engine.description().equals(f.window.engineDescription()));

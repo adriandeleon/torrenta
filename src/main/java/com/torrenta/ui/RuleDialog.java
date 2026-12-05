@@ -75,7 +75,6 @@ final class RuleDialog {
     private final TextField episodeFilter = new TextField();
     private final CheckBox smartFilter = new CheckBox(tr("dialog.rule.smartFilter"));
     private final Spinner<Integer> ignoreDays = new Spinner<>();
-    /** Each feed's tick, by its id, in the feeds' order; the list draws only the visible rows (PERF-08). */
     /** Every feed ticked ({@code on}) or none: the feed list's menu and the window's commands (KBD-01). */
     void tickAllFeeds(boolean on) {
         feedTicks.values().forEach(t -> t.set(on));
@@ -90,6 +89,7 @@ final class RuleDialog {
         javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
     }
 
+    /** Each feed's tick, by its id, in the feeds' order; the list draws only the visible rows (PERF-08). */
     private final java.util.Map<String, javafx.beans.property.BooleanProperty> feedTicks =
             new java.util.LinkedHashMap<>();
 
@@ -188,8 +188,10 @@ final class RuleDialog {
         feedList.getStyleClass().add("rule-feeds");
         // Its right-click menu (MENU-05): every feed ticked or none; the window's commands run it too.
         javafx.scene.control.MenuItem allFeeds = new javafx.scene.control.MenuItem(tr("dialog.rule.feeds.all"));
+        ContextMenus.tag(allFeeds, "rule.allFeeds");
         allFeeds.setOnAction(e -> tickAllFeeds(true));
         javafx.scene.control.MenuItem noFeeds = new javafx.scene.control.MenuItem(tr("dialog.rule.feeds.noneTicked"));
+        ContextMenus.tag(noFeeds, "rule.noFeeds");
         noFeeds.setOnAction(e -> tickAllFeeds(false));
         feedList.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(allFeeds, noFeeds)));
         // Every row's height and the border's: two feeds show whole, a long list scrolls.
@@ -245,6 +247,7 @@ final class RuleDialog {
         matches.setPlaceholder(new Label(tr("dialog.rule.matches.placeholder")));
         matches.setFocusTraversable(false);
         javafx.scene.control.MenuItem copyMatch = new javafx.scene.control.MenuItem(tr("common.copy"));
+        ContextMenus.tag(copyMatch, "rule.copyMatch");
         copyMatch.setOnAction(e -> copySelectedMatch());
         matches.setContextMenu(ContextMenus.register(new javafx.scene.control.ContextMenu(copyMatch)));
         VBox.setVgrow(matches, Priority.ALWAYS);

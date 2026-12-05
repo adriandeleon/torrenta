@@ -33,7 +33,7 @@ class SettingsKeyboardFxTest {
 
     private static SettingsFixture open(Path dir, AtomicInteger changed) {
         SettingsFixture f = SettingsFixture.open(dir);
-        Fx.run(() -> f.window.setKeyboard(COMMANDS, changed::incrementAndGet));
+        Fx.run(() -> f.window.setKeyboard(() -> COMMANDS, changed::incrementAndGet));
         f.page(SettingsWindow.Category.KEYBOARD);
         return f;
     }
@@ -82,11 +82,9 @@ class SettingsKeyboardFxTest {
         Button resetRecheck = Fx.call(() -> Modals.all(
                         f.root(), Button.class, b -> b.getText().equals(tr("settings.keys.reset")))
                 .getFirst());
-        Modals.later(resetRecheck::fire);
-        Modals.answer(tr("settings.keys.reset"), false);
+        Answer.next(false, resetRecheck::fire);
         assertEquals("Shortcut+R", f.settings.keyBindings().get("torrent.limits"), "a no keeps it where it is");
-        Modals.later(resetRecheck::fire);
-        Modals.answer(tr("settings.keys.reset"), true);
+        Answer.next(true, resetRecheck::fire);
         Fx.pulse();
         assertEquals(null, f.settings.keyBindings().get("torrent.recheck"), "recheck is on its default again");
         assertEquals("none", f.settings.keyBindings().get("torrent.limits"), "and limits has none");
@@ -135,11 +133,9 @@ class SettingsKeyboardFxTest {
         SettingsFixture f = open(dir, changed);
         press(f, "limits:Shortcut+Shift+L");
         Button resetAll = f.button("settings.keys.resetAll");
-        Modals.later(resetAll::fire);
-        Modals.answer(tr("settings.keys.resetAll"), false);
+        Answer.next(false, resetAll::fire);
         assertEquals("Shortcut+Shift+L", f.settings.keyBindings().get("torrent.limits"));
-        Modals.later(resetAll::fire);
-        Modals.answer(tr("settings.keys.resetAll"), true);
+        Answer.next(true, resetAll::fire);
         Fx.pulse();
         assertEquals(Map.of(), f.settings.keyBindings());
         assertEquals(2, changed.get());

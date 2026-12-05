@@ -50,7 +50,7 @@ class SettingsRemoteFxTest {
         SettingsFixture f = r.f();
         assertTrue(f.says("Port 8080 is in use"));
         Button useFree = Fx.call(() -> Modals.first(
-                        f.root(), Button.class, b -> b.getText().equals(tr("settings.remote.useFree", "8091")))
+                        f.root(), Button.class, b -> b.getText().equals(tr("settings.remote.useFree", 8091)))
                 .orElseThrow());
         Fx.run(useFree::fire);
         assertEquals(8091, f.settings.webApi().port());
@@ -65,7 +65,7 @@ class SettingsRemoteFxTest {
         assertTrue(f.settings.webApi().enabled());
         assertTrue(f.says(tr("settings.remote.exposed")), "a wildcard address over plain HTTP is warned of");
         Fx.run(() -> f.window.showRemoteStatus(WebApiService.Status.off()));
-        assertFalse(f.says(tr("settings.remote.useFree", "8091")), "no offer without a taken port");
+        assertFalse(f.says(tr("settings.remote.useFree", 8091)), "no offer without a taken port");
     }
 
     @Test

@@ -50,6 +50,17 @@ final class SpeedGraph extends VBox {
     private @Nullable SpeedHistory history;
     private long now;
     private @Nullable SpeedPlot lastPlot;
+    /**
+     * The paint's points, kept from one paint to the next and grown only when a window holds more
+     * samples than they do (PERF-09): a paint a second, up to 1,440 samples a line.
+     */
+    private double[] downX = new double[0], downY = new double[0], upX = new double[0], upY = new double[0];
+    /** The face of the grid's labels, made once. */
+    private static final Font LABEL_FONT = Font.font("Inter", 11);
+    /** The wash under the download line, and the colour it was made from. */
+    private @Nullable Color wash;
+
+    private @Nullable Color washOf;
 
     /**
      * @param windowSeconds the span to start with, one of {@link SpeedHistory#WINDOWS}
@@ -190,7 +201,7 @@ final class SpeedGraph extends VBox {
         Color grid = colorOf(gridSwatch, GRID_FALLBACK);
         Color text = colorOf(textSwatch, TEXT_FALLBACK);
 
-        g.setFont(Font.font("Inter", 11));
+        g.setFont(LABEL_FONT);
         g.setLineWidth(1);
         for (long rate : plot.gridRates()) {
             double y = Math.round(plot.y(rate)) + 0.5;
@@ -201,38 +212,51 @@ final class SpeedGraph extends VBox {
         }
 
         if (samples.isEmpty()) return;
-        double[][] downLine = plot.downloadLine();
-        double[][] upLine = plot.uploadLine();
         int n = samples.size();
+        // Two more for the area: the line closed down to the baseline at both ends.
+        if (downX.length < n + 2) {
+            int size = Math.max(n + 2, downX.length * 2);
+            downX = new double[size];
+            downY = new double[size];
+            upX = new double[size];
+            upY = new double[size];
+        }
+        plot.fill(true, downX, downY);
+        plot.fill(false, upX, upY);
         // The area under the download line, washed; then the two lines, upload under download.
-        double[] areaX = new double[n + 2];
-        double[] areaY = new double[n + 2];
-        System.arraycopy(downLine[0], 0, areaX, 0, n);
-        System.arraycopy(downLine[1], 0, areaY, 0, n);
-        areaX[n] = downLine[0][n - 1];
-        areaY[n] = h;
-        areaX[n + 1] = downLine[0][0];
-        areaY[n + 1] = h;
-        g.setFill(down.deriveColor(0, 1, 1, 0.18));
-        g.fillPolygon(areaX, areaY, n + 2);
+        double lastX = downX[n - 1], firstX = downX[0], lastY = downY[n - 1];
+        downX[n] = lastX;
+        downY[n] = h;
+        downX[n + 1] = firstX;
+        downY[n + 1] = h;
+        if (wash == null || !down.equals(washOf)) {
+            wash = down.deriveColor(0, 1, 1, 0.18);
+            washOf = down;
+        }
+        g.setFill(wash);
+        g.fillPolygon(downX, downY, n + 2);
         g.setLineWidth(1.5);
         g.setLineJoin(StrokeLineJoin.ROUND);
         if (n == 1) {
             g.setFill(up);
-            g.fillOval(upLine[0][0] - 2, upLine[1][0] - 2, 4, 4);
+            g.fillOval(upX[0] - 2, upY[0] - 2, 4, 4);
             g.setFill(down);
-            g.fillOval(downLine[0][0] - 2, downLine[1][0] - 2, 4, 4);
+            g.fillOval(firstX - 2, lastY - 2, 4, 4);
             return;
         }
         g.setStroke(up);
-        g.strokePolyline(upLine[0], upLine[1], n);
+        g.strokePolyline(upX, upY, n);
         g.setStroke(down);
-        g.strokePolyline(downLine[0], downLine[1], n);
+        g.strokePolyline(downX, downY, n);
     }
 
     private void showLegend(long down, long peakDown, long up, long peakUp) {
         downLegend.setText(StatsText.legend("↓", down, peakDown));
         upLegend.setText(StatsText.legend("↑", up, peakUp));
+        // The painted graph, summed up for a screen reader (ACC-03).
+        canvas.setAccessibleRole(javafx.scene.AccessibleRole.TEXT);
+        canvas.setAccessibleText(
+                StatsText.spokenRate(true, down, peakDown) + "; " + StatsText.spokenRate(false, up, peakUp));
     }
 
     /** A region of no size whose background the theme paints; see the class comment. */

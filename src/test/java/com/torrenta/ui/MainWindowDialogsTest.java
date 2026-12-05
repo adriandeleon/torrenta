@@ -4,7 +4,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import javafx.scene.control.ComboBox;
 import javafx.stage.Stage;
 
 import com.torrenta.engine.FakeEngine;
@@ -349,19 +348,12 @@ class MainWindowDialogsTest {
         try (WindowFixture f = WindowFixture.open(dir, engine)) {
             f.action("select-first");
             f.action("set-category");
-            Stage choice = f.awaitWindow(tr("window.category.title"));
-            Fx.run(() -> {
-                @SuppressWarnings("unchecked")
-                ComboBox<String> box =
-                        (ComboBox<String>) choice.getScene().getRoot().lookup(".combo-box");
-                box.getSelectionModel().select(tr("window.category.new"));
-            });
-            f.pressDefault(tr("window.category.title"));
+            Pick.choose(f, tr("window.category.new"));
             f.pressDefault(tr("window.newCategory.title"), "Films");
             f.awaitCall("setCategory aaaa Films");
             // The choice again, now with Films in it, picking None clears it.
             f.action("set-category");
-            f.pressDefault(tr("window.category.title"));
+            Pick.chooseSelected(f);
             Fx.waitUntil(
                     "the category to be Films",
                     () -> engine.calls().stream()
@@ -387,8 +379,9 @@ class MainWindowDialogsTest {
         }
     }
 
+    /** CONF-07: the files kept, the engine able to take it back: no question, Undo instead. */
     @Test
-    void removeAsksThenDetachesAndUndoBringsItBack(@TempDir Path dir) {
+    void removeAsksNothingThenDetachesAndUndoBringsItBack(@TempDir Path dir) {
         FakeEngine engine = oneTorrent().put(FakeEngine.torrent("bbbb", "Album"));
         try (WindowFixture f = WindowFixture.open(dir, engine)) {
             f.action("select-first");
@@ -397,21 +390,7 @@ class MainWindowDialogsTest {
                     .findFirst()
                     .orElseThrow());
             String id = first.contains("*Album") ? "bbbb" : "aaaa";
-            f.actionLater("remove");
-            // Cancel is the default (Pauta CONF-13): Enter keeps the torrent, the red Remove removes.
-            Stage question = f.awaitWindow(tr("common.remove"));
-            assertTrue(
-                    Fx.call(() -> {
-                        javafx.scene.control.DialogPane pane = (javafx.scene.control.DialogPane)
-                                question.getScene().getRoot();
-                        return pane.getButtonTypes().stream()
-                                .filter(t -> ((javafx.scene.control.Button) pane.lookupButton(t)).isDefaultButton())
-                                .map(javafx.scene.control.ButtonType::getButtonData)
-                                .toList()
-                                .equals(List.of(javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE));
-                    }),
-                    "Cancel, alone, is the default");
-            Modals.answer(tr("common.remove"), true);
+            f.action("remove");
             f.awaitCall("detach " + id);
             Fx.waitUntil("one row left", () -> f.rows() == 1);
             f.action("undo");

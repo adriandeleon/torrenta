@@ -76,8 +76,13 @@ class OmniCommandTest {
 
     @Test
     void aRemovalAlwaysAsksAndAnythingElseAboveTwenty() {
-        assertTrue(ready("remove").asks(1));
-        assertFalse(ready("pause").asks(OmniCommand.ASK_ABOVE));
-        assertTrue(ready("pause").asks(OmniCommand.ASK_ABOVE + 1));
+        // CONF-07: only a removal the engine cannot take back asks; the rest is one Undo.
+        assertTrue(ready("remove").asks(false));
+        assertFalse(ready("remove").asks(true));
+        assertFalse(ready("pause").asks(false));
+        assertFalse(ready("pause").asks(true));
+        assertTrue(Actions.removeAsks(true, true), "the files go: asks");
+        assertTrue(Actions.removeAsks(false, false), "an engine with no undo: asks");
+        assertFalse(Actions.removeAsks(false, true), "kept files, undoable: Undo instead");
     }
 }

@@ -29,7 +29,12 @@ public enum Theme {
     NORD_LIGHT("nord-light", false, NordLight::new),
     NORD_DARK("nord-dark", true, NordDark::new),
     CUPERTINO_LIGHT("cupertino-light", false, CupertinoLight::new),
-    CUPERTINO_DARK("cupertino-dark", true, CupertinoDark::new);
+    CUPERTINO_DARK("cupertino-dark", true, CupertinoDark::new),
+    /** ACC-09: white on black, a yellow accent, 7:1; Windows' high-contrast mode switches to it. */
+    HIGH_CONTRAST("high-contrast", true, null);
+
+    /** The preference JavaFX reports Windows' high-contrast mode by (ACC-09). */
+    static final String WINDOWS_HIGH_CONTRAST = "Windows.SPI.HighContrast";
 
     /** The first-run theme, and the fallback for a name the settings file holds that is not one. */
     public static final Theme DEFAULT = EDITORA_DARK;
@@ -87,6 +92,9 @@ public enum Theme {
     }
 
     private String resolve(Class<?> owner, String path) {
+        // The precompiled form where the release build made one (PERF-17): it loads without a parse.
+        var bss = StyleCompiler.precompiled(owner, path);
+        if (bss != null) return bss.toExternalForm();
         var url = owner.getResource(path);
         if (url == null) throw new IllegalStateException("missing stylesheet for theme " + id + ": " + path);
         return url.toExternalForm();
@@ -95,9 +103,22 @@ public enum Theme {
     /** The setting's value for "follow the system": the Editora pair, light or dark as the desktop is (ICON-16). */
     public static final String SYSTEM = "system";
 
-    /** The theme a setting asks for, the desktop's scheme read now; any thread after the toolkit is up. */
+    /**
+     * The theme a setting asks for, the desktop's scheme and Windows' high-contrast mode read now; any
+     * thread after the toolkit is up.
+     */
     public static Theme forSetting(String id) {
-        return forSetting(id, Platform.getPreferences().getColorScheme() == ColorScheme.DARK);
+        return forSetting(id, Platform.getPreferences().getColorScheme() == ColorScheme.DARK, highContrastOn());
+    }
+
+    /** Whether Windows' high-contrast mode is on: never elsewhere, where JavaFX reports no such thing. */
+    static boolean highContrastOn() {
+        return Boolean.TRUE.equals(Platform.getPreferences().get(WINDOWS_HIGH_CONTRAST));
+    }
+
+    /** Pure: while the high-contrast mode is on it wins over any setting (ACC-09); else as the setting says. */
+    static Theme forSetting(String id, boolean systemDark, boolean highContrast) {
+        return highContrast ? HIGH_CONTRAST : forSetting(id, systemDark);
     }
 
     /** Pure: {@link #SYSTEM} is Editora's light or dark by {@code systemDark}, else the theme named, else the default. */
@@ -140,7 +161,17 @@ public enum Theme {
             Supplier<String> s = followedSetting;
             Runnable a = followedAfter;
             if (s == null || a == null || !SYSTEM.equals(s.get())) return;
-            forSetting(SYSTEM, now == ColorScheme.DARK).apply();
+            forSetting(SYSTEM, now == ColorScheme.DARK, highContrastOn()).apply();
+            a.run();
+        });
+        // ACC-09: Windows' high-contrast mode switches to the high-contrast theme while it is on, and
+        // back to the chosen one when it ends, whatever the setting.
+        Platform.getPreferences().addListener((javafx.collections.MapChangeListener<String, Object>) change -> {
+            if (!WINDOWS_HIGH_CONTRAST.equals(change.getKey())) return;
+            Supplier<String> s = followedSetting;
+            Runnable a = followedAfter;
+            if (s == null || a == null) return;
+            forSetting(s.get()).apply();
             a.run();
         });
     }
