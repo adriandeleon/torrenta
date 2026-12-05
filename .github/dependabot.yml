@@ -18,3 +18,10 @@ updates:
     open-pull-requests-limit: 5
     ignore:
       - dependency-name: 'org.libtorrent4j:*'
+    # JUnit's platform and Jupiter are released together and run only at matching versions
+    # (platform 1.14 with Jupiter 5.14, 6.x with 6.x): moved apart, every test fails to load
+    # with a NoSuchMethodError in the platform. One pull request moves them both.
+    groups:
+      junit:
+        patterns:
+          - 'org.junit.*'
