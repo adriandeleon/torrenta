@@ -27,7 +27,7 @@
         <jacoco.version>0.8.13</jacoco.version>
         <javafx.plugin.version>0.0.8</javafx.plugin.version>
         <junit.version>5.14.4</junit.version>
-        <junit.platform.version>1.14.4</junit.platform.version>
+        <junit.platform.version>6.1.3</junit.platform.version>
         <!-- The update check reads a GitHub release payload: a large JSON document with
              user-authored text in it, so it gets a real parser. jackson-core only — no databind —
              and it is a proper JPMS module, so jlink links it without moditect. -->
