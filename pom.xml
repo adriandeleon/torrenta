@@ -868,7 +868,7 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>exec-maven-plugin</artifactId>
-                        <version>3.5.0</version>
+                        <version>3.8.0</version>
                         <executions>
                             <!-- PERF-17: the stylesheets precompiled to .bss beside each .css, in the
                                  classes the image is linked from; UiZoom and Theme load the .bss. -->
