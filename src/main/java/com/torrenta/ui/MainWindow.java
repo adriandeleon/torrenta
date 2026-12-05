@@ -1991,9 +1991,10 @@ public final class MainWindow {
                             "",
                             code,
                             parts.contains("SHIFT"),
-                            parts.contains("CTRL"),
+                            // SHORTCUT is the platform's: Ctrl, or Cmd on macOS, as Shortcut+ chords mean.
+                            parts.contains("CTRL") || (parts.contains("SHORTCUT") && !com.torrenta.Os.isMac()),
                             parts.contains("ALT"),
-                            parts.contains("META")));
+                            parts.contains("META") || (parts.contains("SHORTCUT") && com.torrenta.Os.isMac())));
         } else if (action.startsWith("rename:")) {
             // rename:<name>: the selection's Rename dialog, filled and confirmed ("~" is a space).
             renameForCapture = action.substring("rename:".length()).replace('~', ' ');
@@ -5719,7 +5720,12 @@ public final class MainWindow {
     private final Map<String, List<MenuRow>> barRows = new java.util.HashMap<>();
 
     /** Whether the menus are the macOS system menu bar's, which draws text alone (MENU-02). */
-    private final boolean systemMenu = com.torrenta.Os.isMac();
+    /**
+     * Whether the menus are the system menu bar's: on macOS, except on JavaFX's headless platform
+     * (the tests'), which has no system menu bar and draws the window's own, as Linux and Windows do.
+     */
+    private final boolean systemMenu =
+            com.torrenta.Os.isMac() && !"Headless".equalsIgnoreCase(System.getProperty("glass.platform"));
 
     /** A glyph at the menus' size, or null for none. */
     private static javafx.scene.@Nullable Node menuIcon(Icons.@Nullable Glyph glyph) {

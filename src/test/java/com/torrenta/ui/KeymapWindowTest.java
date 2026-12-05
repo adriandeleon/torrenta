@@ -34,7 +34,7 @@ class KeymapWindowTest {
                     "the user's own chord is laid over the keymap");
             f.action("select-first");
             int calls = Fx.call(() -> engine.calls().size());
-            f.action("focus-key:CTRL+ALT+K");
+            f.action("focus-key:SHORTCUT+ALT+K");
             Fx.waitUntil(
                     "the user's chord still runs Force Recheck",
                     () -> engine.calls().stream().skip(calls).anyMatch(c -> c.startsWith("recheck")));

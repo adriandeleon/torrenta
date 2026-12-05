@@ -79,7 +79,7 @@ class MenuRowsTest {
                     "a right-click row only shows its chord");
             Fx.run(() -> ContextMenus.hideAllBut(null));
             int calls = Fx.call(() -> engine.calls().size());
-            f.action("focus-key:CTRL+ALT+K");
+            f.action("focus-key:SHORTCUT+ALT+K");
             Fx.waitUntil(
                     "the chord ran Force Recheck",
                     () -> engine.calls().stream().skip(calls).anyMatch(c -> c.startsWith("recheck")));
@@ -163,7 +163,8 @@ class MenuRowsTest {
 
     private static String css(String name) {
         try (InputStream in = MenuRowsTest.class.getResourceAsStream("/com/torrenta/styles/" + name)) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            // A Windows checkout writes CRLF; the rules are compared as written, with LF.
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

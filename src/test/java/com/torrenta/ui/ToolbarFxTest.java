@@ -158,7 +158,8 @@ class ToolbarFxTest {
 
     private static String css() {
         try (InputStream in = ToolbarFxTest.class.getResourceAsStream("/com/torrenta/styles/app.css")) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            // A Windows checkout writes CRLF; the rules are compared as written, with LF.
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
