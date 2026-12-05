@@ -31,7 +31,7 @@
         <!-- The update check reads a GitHub release payload: a large JSON document with
              user-authored text in it, so it gets a real parser. jackson-core only — no databind —
              and it is a proper JPMS module, so jlink links it without moditect. -->
-        <jackson.version>2.22.1</jackson.version>
+        <jackson.version>2.23.0</jackson.version>
         <!-- Null checking (AGENTS.md, "Null annotations"): NullAway, an Error Prone plugin,
              checks every @NullMarked package of the main compile and fails the build on a null it
              cannot prove safe. JSpecify supplies the annotations. Error Prone reaches into javac,
