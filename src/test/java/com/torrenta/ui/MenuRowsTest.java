@@ -6,15 +6,25 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
+import javafx.scene.input.MouseButton;
+import javafx.scene.layout.StackPane;
+import javafx.scene.robot.Robot;
+import javafx.stage.Stage;
+import javafx.stage.Window;
 
 import com.torrenta.engine.FakeEngine;
 import com.torrenta.engine.TorrentState;
@@ -107,6 +117,51 @@ class MenuRowsTest {
             assertFalse(widths.isEmpty());
             assertTrue(widths.getFirst() > 0, "measured");
             for (double w : widths) assertEquals(widths.getFirst(), w, 0.01);
+        }
+    }
+
+    /**
+     * JavaFX fires a CustomMenuItem only on a click on its content node, so the row's padding was
+     * dead: a click there left the menu open and needed a second. A click anywhere on the row runs it.
+     */
+    @Test
+    void aClickAnywhereOnARowRunsItTheFirstTime() {
+        AtomicInteger fired = new AtomicInteger();
+        ContextMenu menu = Fx.call(() -> {
+            Stage stage = new Stage();
+            StackPane root = new StackPane();
+            Scene scene = new Scene(root, 400, 300);
+            scene.getStylesheets().add(UiZoom.sheet("app.css"));
+            stage.setScene(scene);
+            stage.show();
+            MenuRow row = MenuRow.of(null, false);
+            row.setTitle("Probe");
+            row.item().setOnAction(e -> fired.incrementAndGet());
+            return new ContextMenu(row.item());
+        });
+        // At the row's centre, in its top padding, its bottom padding and its left padding.
+        double[][] spots = {{0.5, 0.5}, {0.5, 0.06}, {0.5, 0.94}, {0.03, 0.5}};
+        for (double[] spot : spots) {
+            int before = fired.get();
+            Fx.run(() -> menu.show(Window.getWindows().getFirst(), 40, 40));
+            Fx.pulse();
+            Fx.pulse();
+            double[] at = Fx.call(() -> {
+                Node container = menu.getScene().getRoot().lookup(".menu-item");
+                Bounds b = container.localToScreen(container.getBoundsInLocal());
+                return new double[] {b.getMinX() + b.getWidth() * spot[0], b.getMinY() + b.getHeight() * spot[1]};
+            });
+            Fx.run(() -> {
+                Robot robot = new Robot();
+                robot.mouseMove(at[0], at[1]);
+                robot.mousePress(MouseButton.PRIMARY);
+                robot.mouseRelease(MouseButton.PRIMARY);
+            });
+            Fx.pulse();
+            Fx.pulse();
+            String where = spot[0] + "," + spot[1];
+            assertEquals(before + 1, fired.get(), "one click at " + where + " runs the row once");
+            assertFalse(Fx.call(menu::isShowing), "and closes the menu, at " + where);
         }
     }
 

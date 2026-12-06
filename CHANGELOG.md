@@ -6,6 +6,12 @@ anything user-visible.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A menu row answers the first click anywhere on it.** A click near a row's edge, in the space
+  around its name, did nothing and left the menu open, so the row had to be clicked again; about
+  half of every row in the menu bar's menus was such a margin.
+
 ## [0.5.0] - 2026-12-05
 
 ### Added
