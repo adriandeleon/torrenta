@@ -66,7 +66,7 @@ class UpgradeRestoreTest {
             List.of("single", "multi", "partial", "magnet", "finished", "suffixed");
 
     @ParameterizedTest(name = "a store written by Torrenta {0}")
-    @ValueSource(strings = {"0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.4.1", "0.5.0"})
+    @ValueSource(strings = {"0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.4.1", "0.5.0", "0.5.1"})
     void comesBackAsTheReleaseLeftIt(String version, @TempDir Path dir) throws Exception {
         Properties seen = fixture(version);
         Path downloads = dir.resolve("downloads");
