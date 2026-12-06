@@ -17,20 +17,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StatsStoreTest {
 
     @Test
-    void roundTrip() {
+    void roundTripThroughJson() throws IOException {
         StatsStore.Totals totals = new StatsStore.Totals(12_345_678_901L, 987_654_321L, 86_400 * 3 + 7);
-        String text = StatsStore.encode(totals);
-        assertEquals(totals, StatsStore.decode(text));
-        assertEquals(text, StatsStore.encode(StatsStore.decode(text)), "the same totals are the same bytes");
-        assertTrue(text.contains("download.bytes=12345678901\n"), text);
+        String text = ConfigJson.text(StatsStore.content(totals));
+        assertEquals(totals, StatsStore.totals(ConfigJson.parse(text, StatsStore.StatsFile.class)));
+        assertEquals(text, ConfigJson.text(StatsStore.content(totals)), "the same totals are the same bytes");
+        assertTrue(text.contains("\"downloadBytes\" : 12345678901"), text);
+        assertTrue(text.contains("\"schema\" : 2"), text);
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> StatsStore.totals(new StatsStore.StatsFile(2, -1, 0, 0)),
+                "a negative count is an error");
     }
 
     @Test
-    void aMissingKeyIsZeroAndNonsenseIsAnError() {
-        assertEquals(new StatsStore.Totals(0, 5, 0), StatsStore.decode("upload.bytes=5\n"));
-        assertEquals(StatsStore.Totals.ZERO, StatsStore.decode(""));
-        assertThrows(IllegalArgumentException.class, () -> StatsStore.decode("download.bytes=lots\n"));
-        assertThrows(IllegalArgumentException.class, () -> StatsStore.decode("active.seconds=-1\n"));
+    void anOlderBuildsPropertiesAreReadAndMovedToJson(@TempDir Path dir) throws IOException {
+        Path legacy = dir.resolve(StatsStore.LEGACY_FILE_NAME);
+        Files.writeString(legacy, "schema=1\ndownload.bytes=7\nupload.bytes=8\nactive.seconds=9\n");
+        StatsStore store = new StatsStore(dir.resolve(StatsStore.FILE_NAME));
+        assertEquals(new StatsStore.Totals(7, 8, 9), store.load());
+        assertTrue(Files.isRegularFile(store.file()), "written as JSON at once");
+        assertFalse(Files.exists(legacy), "the old file set aside");
+        assertTrue(Files.isRegularFile(dir.resolve(StatsStore.LEGACY_FILE_NAME + Settings.LEGACY_SUFFIX)));
+        assertEquals(new StatsStore.Totals(7, 8, 9), store.load(), "read from the JSON the next time");
+    }
+
+    @Test
+    void aMissingKeyIsZeroAndNonsenseIsAnErrorInTheOldFile() {
+        assertEquals(new StatsStore.Totals(0, 5, 0), StatsStore.decodeLegacy("upload.bytes=5\n"));
+        assertEquals(StatsStore.Totals.ZERO, StatsStore.decodeLegacy(""));
+        assertThrows(IllegalArgumentException.class, () -> StatsStore.decodeLegacy("download.bytes=lots\n"));
+        assertThrows(IllegalArgumentException.class, () -> StatsStore.decodeLegacy("active.seconds=-1\n"));
     }
 
     @Test
@@ -38,7 +55,7 @@ class StatsStoreTest {
         StatsStore store = new StatsStore(dir.resolve("deeper").resolve(StatsStore.FILE_NAME));
         assertEquals(StatsStore.Totals.ZERO, store.load());
         Files.createDirectories(dir.resolve("deeper"));
-        Files.writeString(store.file(), "download.bytes=garbage\n");
+        Files.writeString(store.file(), "{\"downloadBytes\": \"garbage\"");
         assertEquals(StatsStore.Totals.ZERO, store.load(), "a broken file costs the totals, not the start");
     }
 

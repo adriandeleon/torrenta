@@ -28,7 +28,7 @@ public final class SyncBackup {
 
     /** The files a round may write, as named in the config folder. */
     static final List<String> FILES =
-            List.of("settings.properties", "categories.json", "tags.json", "search-providers.json");
+            List.of(com.torrenta.store.Settings.FILE_NAME, "categories.json", "tags.json", "search-providers.json");
 
     /** The definition files' folder. */
     static final String DEFINITIONS = "search-providers";

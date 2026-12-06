@@ -22,6 +22,7 @@ class NoticeTest {
             "atlantafx-", "AtlantaFX",
             "libtorrent4j", "libtorrent4j",
             "jackson-core", "Jackson core",
+            "jackson-databind", "Jackson databind",
             "dbus-java-", "dbus-java",
             "slf4j-", "SLF4J");
 

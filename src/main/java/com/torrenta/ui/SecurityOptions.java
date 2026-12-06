@@ -9,7 +9,7 @@ import com.torrenta.store.Settings;
 
 /**
  * The options that weaken a protection the app gives (SET-16, Pauta 6.2.0) have no control that can
- * write their weaker value: it exists only as a key in {@code settings.properties}. Adding flagged
+ * write their weaker value: it exists only as a key in {@code settings.json}. Adding flagged
  * content anyway ({@code add.unsafeContent=ADD}) switches off the content check's Skip, and a
  * {@code *} in {@code webapi.domains} switches off the {@code Host} check that keeps a website from
  * reaching remote access through DNS rebinding. Settings shows such a value when the file holds it,

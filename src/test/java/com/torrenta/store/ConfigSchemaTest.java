@@ -103,17 +103,27 @@ class ConfigSchemaTest {
         settings.load();
         settings.setTheme("nord-dark");
         settings.save();
-        assertTrue(Files.readString(file).startsWith("schema=1\n"));
+        assertTrue(Files.readString(file).contains("\"schema\" : 2"), Files.readString(file));
         Settings read = new Settings(file);
         read.load();
         assertEquals("nord-dark", read.theme());
         assertEquals(null, read.get(ConfigSchema.FIELD, null), "the schema is the file's, not a setting");
 
-        Files.writeString(file, "schema=2\nui.theme=nord-light\n");
-        Settings newer = new Settings(file);
-        newer.load();
-        assertFalse("nord-light".equals(newer.theme()), "a newer file's settings are not taken");
-        assertEquals("schema=2\nui.theme=nord-light\n", Files.readString(ConfigSchema.backupOf(file, 2)));
+        String newer = "{\"schema\": 3, \"settings\": {\"ui.theme\": \"nord-light\"}}\n";
+        Files.writeString(file, newer);
+        Settings later = new Settings(file);
+        later.load();
+        assertFalse("nord-light".equals(later.theme()), "a newer file's settings are not taken");
+        assertEquals(newer, Files.readString(ConfigSchema.backupOf(file, 3)));
+
+        // An older build's file newer than this build is kept aside as well.
+        Files.delete(file);
+        Path legacy = dir.resolve(Settings.LEGACY_FILE_NAME);
+        Files.writeString(legacy, "schema=3\nui.theme=nord-light\n");
+        Settings fromLegacy = new Settings(file);
+        fromLegacy.load();
+        assertFalse("nord-light".equals(fromLegacy.theme()));
+        assertTrue(Files.exists(ConfigSchema.backupOf(legacy, 3)));
     }
 
     @Test
@@ -121,11 +131,11 @@ class ConfigSchemaTest {
         Path file = dir.resolve(StatsStore.FILE_NAME);
         StatsStore stats = new StatsStore(file);
         stats.save(new StatsStore.Totals(10, 20, 30));
-        assertTrue(Files.readString(file).contains("\nschema=1\n"));
+        assertTrue(Files.readString(file).contains("\"schema\" : 2"));
         assertEquals(new StatsStore.Totals(10, 20, 30), stats.load());
-        Files.writeString(file, "schema=2\ndownload.bytes=99\n");
+        Files.writeString(file, "{\"schema\": 3, \"downloadBytes\": 99}");
         assertEquals(StatsStore.Totals.ZERO, stats.load());
-        assertTrue(Files.exists(ConfigSchema.backupOf(file, 2)));
+        assertTrue(Files.exists(ConfigSchema.backupOf(file, 3)));
     }
 
     @Test

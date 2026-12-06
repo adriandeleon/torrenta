@@ -10,9 +10,9 @@ import java.util.Properties;
 import java.util.logging.Logger;
 
 /**
- * The all-time totals that outlive a session: bytes down and up, seconds active. One small
- * properties file, {@code stats.properties} in the config folder, this machine's and never
- * synced: it is a record of what this computer moved, not a preference.
+ * The all-time totals that outlive a session: bytes down and up, seconds active. One small JSON
+ * file, {@code stats.json} in the config folder (a {@link StatsFile}, PLAT-14), this machine's and
+ * never synced: it is a record of what this computer moved, not a preference.
  *
  * <p>The engine owns the arithmetic: it loads the totals at start, and writes {@code loaded +
  * this session} every few minutes and at stop, so a crash costs a few minutes of counting and
@@ -22,14 +22,20 @@ public final class StatsStore {
 
     private static final Logger LOG = Logger.getLogger(StatsStore.class.getName());
 
-    public static final String FILE_NAME = "stats.properties";
+    public static final String FILE_NAME = "stats.json";
 
-    /** The file's schema (SET-09): 1 added the {@code schema} key, which older builds ignore. */
-    public static final int SCHEMA_VERSION = 1;
+    /** Where builds before 0.5.2 kept the totals; read once, then set aside as {@code .pre-json.bak}. */
+    public static final String LEGACY_FILE_NAME = "stats.properties";
+
+    /** The file's schema (SET-09): 1 added the {@code schema} key, 2 moved the totals to JSON. */
+    public static final int SCHEMA_VERSION = 2;
 
     static final String DOWNLOAD = "download.bytes";
     static final String UPLOAD = "upload.bytes";
     static final String ACTIVE = "active.seconds";
+
+    /** The file's content. */
+    record StatsFile(int schema, long downloadBytes, long uploadBytes, long activeSeconds) {}
 
     private final Path file;
 
@@ -41,49 +47,79 @@ public final class StatsStore {
         return file;
     }
 
-    /** The totals on disk; zero when there is no file yet or it cannot be read (and said once). */
+    /**
+     * The totals on disk; zero when there is no file yet or it cannot be read (and said once). An
+     * older build's {@code stats.properties} is read when there is no {@code stats.json}, written
+     * as JSON at once and set aside.
+     */
     public Totals load() {
-        if (!Files.isRegularFile(file)) return Totals.ZERO;
+        if (!Files.isRegularFile(file)) return loadLegacy(file.resolveSibling(LEGACY_FILE_NAME));
         try {
-            String text = Files.readString(file, StandardCharsets.UTF_8);
-            Properties p = new Properties();
-            p.load(new StringReader(text));
-            int version = ConfigSchema.propertiesVersion(p);
+            int version = ConfigJson.schemaOf(file);
             if (version > SCHEMA_VERSION) {
                 // A newer Torrenta's totals: kept aside, counted from zero here (SET-10).
                 ConfigSchema.keepNewer(file, version);
                 return Totals.ZERO;
             }
-            // 0 to 1 added the key alone: nothing to migrate.
-            return decode(text);
+            return totals(ConfigJson.read(file, StatsFile.class));
         } catch (IOException | IllegalArgumentException e) {
             LOG.warning("The statistics file " + file + " is unreadable (" + e.getMessage() + "); starting from zero");
             return Totals.ZERO;
         }
     }
 
-    public void save(Totals totals) throws IOException {
-        Files.createDirectories(file.toAbsolutePath().getParent());
-        Path tmp = Files.createTempFile(file.toAbsolutePath().getParent(), FILE_NAME, ".part");
+    private Totals loadLegacy(Path legacy) {
+        if (!Files.isRegularFile(legacy)) return Totals.ZERO;
+        Totals totals;
         try {
-            Files.writeString(tmp, encode(totals), StandardCharsets.UTF_8);
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } finally {
-            Files.deleteIfExists(tmp);
+            String text = Files.readString(legacy, StandardCharsets.UTF_8);
+            Properties p = new Properties();
+            p.load(new StringReader(text));
+            int version = ConfigSchema.propertiesVersion(p);
+            if (version > SCHEMA_VERSION) {
+                ConfigSchema.keepNewer(legacy, version);
+                return Totals.ZERO;
+            }
+            totals = decodeLegacy(text);
+        } catch (IOException | IllegalArgumentException e) {
+            LOG.warning(
+                    "The statistics file " + legacy + " is unreadable (" + e.getMessage() + "); starting from zero");
+            return Totals.ZERO;
         }
+        try {
+            save(totals);
+            Files.move(
+                    legacy,
+                    legacy.resolveSibling(legacy.getFileName() + Settings.LEGACY_SUFFIX),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            LOG.warning(
+                    "Could not move the statistics to " + file + " (" + e.getMessage() + "); read again next start");
+        }
+        return totals;
     }
 
-    /** The file's text, fixed so two saves of the same totals are the same bytes. */
-    public static String encode(Totals totals) {
-        return "# Torrenta all-time statistics; this machine's, never synced.\n"
-                + ConfigSchema.FIELD + "=" + SCHEMA_VERSION + "\n"
-                + DOWNLOAD + "=" + totals.download() + "\n"
-                + UPLOAD + "=" + totals.upload() + "\n"
-                + ACTIVE + "=" + totals.activeSeconds() + "\n";
+    public void save(Totals totals) throws IOException {
+        ConfigJson.write(file, content(totals));
     }
 
-    /** The totals in the text; a missing key is zero, a value that is not a number is an error. */
-    public static Totals decode(String text) {
+    /** The file's content for {@code totals}. Pure. */
+    static StatsFile content(Totals totals) {
+        return new StatsFile(SCHEMA_VERSION, totals.download(), totals.upload(), totals.activeSeconds());
+    }
+
+    /** The totals in a file's content; a negative count is an error. Pure. */
+    static Totals totals(StatsFile read) {
+        for (long n : new long[] {read.downloadBytes(), read.uploadBytes(), read.activeSeconds()})
+            if (n < 0) throw new IllegalArgumentException("a negative count: " + n);
+        return new Totals(read.downloadBytes(), read.uploadBytes(), read.activeSeconds());
+    }
+
+    /**
+     * The totals in an older build's {@code stats.properties}; a missing key is zero, a value that is
+     * not a number is an error.
+     */
+    static Totals decodeLegacy(String text) {
         Properties p = new Properties();
         try {
             p.load(new StringReader(text));

@@ -27,7 +27,7 @@ How code is written here, carried from Termina and Editora.
 - **An option that switches off a protection has no control that writes its weaker value**
   (SET-16): `ui.SecurityOptions` lists them (Add flagged content anyway, a `*` in remote access's
   domains); the row shows the value when the file holds it and never offers it. Such a value is a
-  line in `settings.properties`, nothing else. A feature (remote access, a proxy) is not one.
+  key in `settings.json`, nothing else. A feature (remote access, a proxy) is not one.
 - **A removal that cannot be taken back asks, through `RemoveConfirm`** (a `Kind` with its
   `confirm.remove.*` header and question, or the free form the torrent list uses), and its button
   says Remove; one Undo can take back asks nothing and offers Undo (CONF-07: `Actions.removeAsks`).

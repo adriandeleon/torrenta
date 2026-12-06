@@ -200,11 +200,12 @@ final class SettingsFixture {
         try {
             Path file = dir.resolve(Settings.FILE_NAME);
             if (!Files.exists(file)) return out;
-            java.util.Properties p = new java.util.Properties();
-            try (var in = Files.newInputStream(file)) {
-                p.load(in);
-            }
-            for (String key : p.stringPropertyNames()) out.put(key, p.getProperty(key));
+            // The file as the app reads it: the "settings" object's values as their text.
+            com.fasterxml.jackson.databind.JsonNode settings =
+                    com.torrenta.store.ConfigJson.MAPPER.readTree(file.toFile()).path("settings");
+            Map<String, Object> values = com.torrenta.store.ConfigJson.MAPPER.convertValue(
+                    settings, new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {});
+            if (values != null) out.putAll(com.torrenta.store.ConfigJson.texts(values));
         } catch (IOException e) {
             throw new AssertionError(e);
         }

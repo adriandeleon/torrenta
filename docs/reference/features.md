@@ -209,7 +209,7 @@ running app at 1 MiB/s, so a seeding torrent in the config folder shows an uploa
 ## Files
 
 Everything lives in one folder, `~/.torrenta` (`--config-dir DIR`, `--dev` for `~/.torrenta-dev`, or
-`TORRENTA_CONFIG_DIR` to move it, in that order): `settings.properties`, hand-editable; `session.properties`, the window's size, place and layout and the detail tab it showed, this machine's and never synced; `backups/sync-<time>/`, the files a sync round was about to change, the last ten; `stats.properties`, the all-time totals (bytes down and
+`TORRENTA_CONFIG_DIR` to move it, in that order): `settings.json`, hand-editable JSON (`settings.properties` before 0.5.2, read once and kept as `.pre-json.bak`); `session.json`, the window's size, place and layout and the detail tab it showed, this machine's and never synced; `backups/sync-<time>/`, the files a sync round was about to change, the last ten; `stats.json`, the all-time totals (bytes down and
 up, seconds active) the Statistics window adds this session to, written every five minutes and
 at quit, this machine's and never synced; `torrents/<info-hash>.fastresume`, one per torrent,
 libtorrent's resume data with the info dictionary inside, so deleting one file forgets one torrent;
@@ -346,7 +346,7 @@ alternative speed limits by hand; the schedule in Settings switches them by the 
 there are errors, and a click on it opens the log.
 
 The list's columns (eighteen, from the header's ⋮ menu, Category, Tags and Queue among them) keep
-their order, widths and visibility in `settings.properties`.
+their order, widths and visibility in `settings.json`.
 
 ## BitTorrent engine
 

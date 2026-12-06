@@ -69,14 +69,14 @@ class SavedViewTest {
     @Test
     void settingsWriteTheViewsAndForgetTheOnesRemoved(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
             throws Exception {
-        Settings settings = new Settings(dir.resolve("settings.properties"));
+        Settings settings = new Settings(dir.resolve(Settings.FILE_NAME));
         List<SavedView> two = SavedView.added(SavedView.added(List.of(), "A", "tag:a"), "B", "tag:b");
         settings.setSavedViews(two);
         assertEquals(two, settings.savedViews());
         settings.setSavedViews(SavedView.removed(two, "a"));
         assertEquals(List.of(new SavedView("b", "B", "tag:b")), settings.savedViews());
         settings.save();
-        String file = java.nio.file.Files.readString(dir.resolve("settings.properties"));
+        String file = java.nio.file.Files.readString(dir.resolve(Settings.FILE_NAME));
         assertTrue(!file.contains("ui.view.a."), "a removed view leaves no keys behind: " + file);
     }
 }

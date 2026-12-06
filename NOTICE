@@ -22,6 +22,15 @@ Copyright FasterXML, LLC
 Licensed under Apache-2.0. Used as an unmodified dependency, the streaming JSON
 reader and writer under the Transmission RPC client and the stores.
 
+Jackson databind — https://github.com/FasterXML/jackson-databind
+Copyright FasterXML, LLC
+Licensed under Apache-2.0. Used as an unmodified dependency, the ObjectMapper that
+reads and writes the config folder's JSON files as plain records.
+
+Jackson annotations — https://github.com/FasterXML/jackson-annotations
+Copyright FasterXML, LLC
+Licensed under Apache-2.0. Used as an unmodified dependency of Jackson databind.
+
 --------------------------------------------------------------------------------
 libtorrent4j — https://github.com/aldenml/libtorrent4j
 Copyright Alden Torres

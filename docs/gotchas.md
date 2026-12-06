@@ -741,7 +741,7 @@ code does about it. Read the entries for the part you are about to change before
   engine copies the counters it names (`LibtorrentEngine.Counter`, strings only, indices from
   `find_metric_idx_ex` at start, since that is native) into a volatile array, and `stats()` reads
   the array, so the Statistics window costs no session call. The all-time totals are
-  `stats.properties`, written as loaded + this session every five minutes and at stop, never as
+  `stats.json`, written as loaded + this session every five minutes and at stop, never as
   last write + delta. A canvas cannot read `-color-*`; `SpeedGraph` keeps a zero-sized `Region`
   per colour with a style class app.css paints and reads its background after CSS. A peer on the
   local network ignores the session's rate limits (so a loopback capture cannot throttle the

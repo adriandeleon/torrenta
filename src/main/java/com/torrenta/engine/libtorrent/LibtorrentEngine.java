@@ -455,7 +455,7 @@ public final class LibtorrentEngine implements Engine {
         this(downloadDir, store, settings, new StatsStore(store.dir().resolveSibling(StatsStore.FILE_NAME)));
     }
 
-    /** @param stats where the all-time totals live: {@code stats.properties} in the config folder */
+    /** @param stats where the all-time totals live: {@code stats.json} in the config folder */
     public LibtorrentEngine(
             java.util.function.Supplier<Path> downloadDir,
             TorrentStore store,

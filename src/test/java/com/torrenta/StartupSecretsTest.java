@@ -23,7 +23,7 @@ class StartupSecretsTest {
 
     @Test
     void theStartTakesEverySecretOutOfTheFiles(@TempDir Path dir) throws Exception {
-        Files.writeString(dir.resolve(Settings.FILE_NAME), "proxy.password=proxy-pw\nui.theme=nord-dark\n");
+        Files.writeString(dir.resolve(Settings.LEGACY_FILE_NAME), "proxy.password=proxy-pw\nui.theme=nord-dark\n");
         Files.writeString(
                 dir.resolve(ProfileStore.FILE),
                 "[{\"id\":\"k7x\",\"name\":\"Box\",\"kind\":\"remote\",\"url\":\"http://box:9091\","
@@ -45,7 +45,8 @@ class StartupSecretsTest {
                     assertFalse(text.contains(secret), name + " still holds a secret: " + text);
             }
             assertTrue(
-                    Files.readString(dir.resolve(Settings.FILE_NAME)).contains("ui.theme=nord-dark"), "the rest kept");
+                    Files.readString(dir.resolve(Settings.FILE_NAME)).contains("\"ui.theme\" : \"nord-dark\""),
+                    "the rest kept");
 
             Settings settings = new Settings(dir.resolve(Settings.FILE_NAME));
             settings.load();

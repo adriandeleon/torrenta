@@ -31,8 +31,14 @@ class ConfigArchiveTest {
     @Test
     void theSettingsListsAndResumeDataTravelThisRunsStateAndSecretsDoNot() {
         for (String yes : List.of(
-                "settings.properties", "watch-folders.json", "rss/feeds.json", "torrents/abc.fastresume", "tags.json"))
-            assertTrue(ConfigArchive.travels(yes), yes);
+                "settings.json",
+                "session.json",
+                "stats.json",
+                "settings.properties",
+                "watch-folders.json",
+                "rss/feeds.json",
+                "torrents/abc.fastresume",
+                "tags.json")) assertTrue(ConfigArchive.travels(yes), yes);
         for (String no : List.of(
                 "instance.lock",
                 "instance.port",
@@ -43,6 +49,7 @@ class ConfigArchiveTest {
                 "keys/mine.key",
                 "torrenta-session.log",
                 "settings.properties.corrupt.bak",
+                "settings.properties.pre-json.bak",
                 "import-pending/settings.properties",
                 "../outside",
                 "/etc/passwd",
@@ -79,6 +86,25 @@ class ConfigArchiveTest {
         assertEquals("resume", Files.readString(other.resolve("torrents/abc.fastresume")));
         assertEquals("[]", Files.readString(other.resolve("tags.json")), "a file the zip lacks is left");
         assertEquals(0, ConfigArchive.applyPending(other), "once");
+    }
+
+    /** An export from a build before 0.5.2 carries settings.properties: it replaces the JSON there. */
+    @Test
+    void anOlderExportsSettingsReplaceTheJsonAtTheNextStart(@TempDir Path dir) throws IOException {
+        Path zip = zip(dir.resolve("old.zip"), Settings.LEGACY_FILE_NAME);
+        Path config = Files.createDirectories(dir.resolve("config"));
+        Settings here = new Settings(config.resolve(Settings.FILE_NAME));
+        here.setTheme("nord-light");
+        here.save();
+        assertEquals(1, ConfigArchive.stage(zip, config));
+        Files.writeString(
+                config.resolve(ConfigArchive.PENDING).resolve(Settings.LEGACY_FILE_NAME), "ui.theme=nord-dark\n");
+
+        ConfigArchive.applyPending(config);
+        Settings after = new Settings(config.resolve(Settings.FILE_NAME));
+        after.load();
+        assertEquals("nord-dark", after.theme(), "the imported settings, not the JSON that was there");
+        assertTrue(Files.isRegularFile(config.resolve(Settings.FILE_NAME)), "and written as JSON again");
     }
 
     @Test

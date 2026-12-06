@@ -28,7 +28,8 @@ for i in $(seq "$runs"); do
     config="$work/config-$i"
     mkdir -p "$config"
     # Nothing that reaches outside the run: no desktop handler, tray, badge, update check or autostart.
-    printf 'os.handler=false\nos.badge=false\nui.tray=false\nupdates.check=false\n' > "$config/settings.properties"
+    printf '{"schema": 2, "settings": {"os.handler": false, "os.badge": false, "ui.tray": false, "updates.check": false}}\n' \
+        > "$config/settings.json"
     marks="$work/marks-$i.txt"
     JAVA_TOOL_OPTIONS="-Dtorrenta.startupMarks=$marks" "${display[@]}" "$launcher" --config-dir "$config" \
         > "$work/run-$i.log" 2>&1 || true

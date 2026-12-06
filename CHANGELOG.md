@@ -6,6 +6,16 @@ anything user-visible.
 
 ## [Unreleased]
 
+### Changed
+
+- **The settings are JSON.** `settings.json` holds the preferences, `session.json` the window's
+  size and layout, and `stats.json` the all-time totals, read and written through one JSON library
+  (Pauta PLAT-14). The first start of this version reads the `.properties` files and keeps them as
+  `.pre-json.bak` beside the new ones, so going back to 0.5.1 means renaming them back; one that
+  held the proxy's password is deleted instead, since the password is in the keychain. Settings
+  sync still exchanges `settings.properties`, so machines on 0.5.1 keep syncing, and an export
+  from 0.5.1 still imports.
+
 ### Fixed
 
 - **A packaged Torrenta no longer logs a stylesheet error at every start.** The Debug Log showed
