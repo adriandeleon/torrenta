@@ -40,8 +40,8 @@ class ProfileStoreTest {
         StoreWrites.flush(); // the file is written on the store-write thread
         assertTrue(Files.isRegularFile(dir.resolve(ProfileStore.FILE)));
         String text = Files.readString(dir.resolve(ProfileStore.FILE));
-        assertTrue(text.contains("\"id\":\"k7x\""), text);
-        assertFalse(text.contains("\"kind\":\"local\""), "the local engine is never written");
+        assertTrue(text.contains("\"id\" : \"k7x\""), text);
+        assertFalse(text.contains("\"kind\" : \"local\""), "the local engine is never written");
 
         ProfileStore again = new ProfileStore(dir);
         again.load();
@@ -110,8 +110,8 @@ class ProfileStoreTest {
         assertEquals("a", parsed.get(0).id());
         assertEquals("A", parsed.get(0).name());
         assertEquals(EngineProfile.Kind.REMOTE, parsed.get(0).kind());
-        assertEquals("[]\n", ProfileStore.format(List.of()));
-        assertEquals("[]\n", ProfileStore.format(List.of(EngineProfile.LOCAL)));
+        assertEquals("[ ]\n", ProfileStore.format(List.of()));
+        assertEquals("[ ]\n", ProfileStore.format(List.of(EngineProfile.LOCAL)));
         assertEquals(
                 List.of(BOX.withPassword("")),
                 ProfileStore.parse(ProfileStore.format(List.of(BOX))),
@@ -137,7 +137,7 @@ class ProfileStoreTest {
     void aPasswordInTheFileMovesToTheVaultAndOutOfTheFile(@TempDir Path dir) throws Exception {
         Files.writeString(
                 dir.resolve(ProfileStore.FILE),
-                "[{\"id\":\"k7x\",\"name\":\"Box\",\"kind\":\"remote\",\"url\":\"http://box:9091\","
+                "[{\"id\" : \"k7x\",\"name\":\"Box\",\"kind\":\"remote\",\"url\":\"http://box:9091\","
                         + "\"username\":\"alice\",\"password\":\"s3cret\"}]");
         ProfileStore store = new ProfileStore(dir);
         store.load();

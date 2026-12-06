@@ -37,8 +37,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class RssStore {
 
-    private static final Logger LOG = Logger.getLogger(RssStore.class.getName());
     private static final JsonFactory JSON = new JsonFactory();
+    private static final Logger LOG = Logger.getLogger(RssStore.class.getName());
 
     public static final String DIR = "rss";
     public static final String FEEDS_FILE = "feeds.json";
@@ -225,64 +225,32 @@ public final class RssStore {
 
     // ---- the formats, pure ----------------------------------------------------------------------
 
-    /** {@code [{"id":"…","url":"…","name":"…","refreshMinutes":0}, …]}, one feed per line. */
+    /** One feed as the file holds it. */
+    record FeedEntry(
+            @Nullable String id,
+            @Nullable String url,
+            @Nullable String name,
+            @Nullable Integer refreshMinutes) {}
+
+    /** {@code [{"id":"…","url":"…","name":"…","refreshMinutes":0}, …]}. */
     public static String formatFeeds(Collection<Feed> list) {
-        StringBuilder sb = new StringBuilder("[");
-        int i = 0;
-        for (Feed f : list) {
-            StringWriter out = new StringWriter();
-            try (JsonGenerator g = JSON.createGenerator(out)) {
-                g.writeStartObject();
-                g.writeStringField("id", f.id());
-                g.writeStringField("url", f.url());
-                g.writeStringField("name", f.name());
-                g.writeNumberField("refreshMinutes", f.refreshMinutes());
-                g.writeEndObject();
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
-            }
-            sb.append(i++ == 0 ? "\n  " : ",\n  ").append(out);
-        }
-        if (!list.isEmpty()) sb.append('\n');
-        return sb.append("]\n").toString();
+        return com.torrenta.store.ConfigJson.list(list.stream()
+                .map(f -> new FeedEntry(f.id(), f.url(), f.name(), f.refreshMinutes()))
+                .toList());
     }
 
     /** The inverse; a feed without an id or a URL is skipped; anything unreadable throws. */
     public static List<Feed> parseFeeds(String text) throws IOException {
         List<Feed> out = new ArrayList<>();
-        try (JsonParser p = JSON.createParser(text == null ? "" : text)) {
-            if (p.nextToken() != JsonToken.START_ARRAY) throw new IOException("not a list of feeds");
-            JsonToken entry;
-            while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                if (entry == null) throw new IOException("the list is cut short");
-                if (entry != JsonToken.START_OBJECT) {
-                    p.skipChildren();
-                    continue;
-                }
-                String id = "";
-                String url = "";
-                String name = "";
-                int minutes = 0;
-                while (p.nextToken() == JsonToken.FIELD_NAME) {
-                    String field = p.currentName();
-                    JsonToken value = p.nextToken();
-                    if (value == JsonToken.VALUE_STRING) {
-                        switch (field) {
-                            case "id" -> id = p.getText();
-                            case "url" -> url = p.getText();
-                            case "name" -> name = p.getText();
-                            default -> {}
-                        }
-                    } else if (field.equals("refreshMinutes") && value == JsonToken.VALUE_NUMBER_INT) {
-                        minutes = p.getIntValue();
-                    } else {
-                        p.skipChildren();
-                    }
-                }
-                if (!id.isBlank() && !url.isBlank()) out.add(new Feed(id, url, name, minutes));
-            }
-        } catch (RuntimeException e) {
-            throw new IOException("not a list of feeds: " + e.getMessage(), e);
+        for (FeedEntry e : com.torrenta.store.ConfigJson.items(text == null ? "" : text, FeedEntry.class, "feeds")) {
+            String id = e.id() == null ? "" : e.id();
+            String url = e.url() == null ? "" : e.url();
+            if (!id.isBlank() && !url.isBlank())
+                out.add(new Feed(
+                        id,
+                        url,
+                        e.name() == null ? "" : e.name(),
+                        e.refreshMinutes() == null ? 0 : e.refreshMinutes()));
         }
         return out;
     }
@@ -414,142 +382,90 @@ public final class RssStore {
         return new Article(feedId, guid, title, link, torrent, published, description, read, downloaded);
     }
 
+    /** One rule as the file holds it; {@code lastMatch} is absent when the rule never matched. */
+    record RuleEntry(
+            @Nullable String name,
+            @Nullable Boolean enabled,
+            @Nullable String mustContain,
+            @Nullable String mustNotContain,
+            @Nullable Boolean useRegex,
+            @Nullable String episodeFilter,
+            @Nullable Boolean smartEpisodeFilter,
+            @Nullable List<String> feeds,
+            @Nullable Integer ignoreDays,
+            @Nullable String addPaused,
+            @Nullable String category,
+            @Nullable String savePath,
+            @Nullable String lastMatch,
+            @Nullable List<String> previouslyMatched) {
+
+        static RuleEntry of(Rule r) {
+            Instant last = r.lastMatch();
+            return new RuleEntry(
+                    r.name(),
+                    r.enabled(),
+                    r.mustContain(),
+                    r.mustNotContain(),
+                    r.useRegex(),
+                    r.episodeFilter(),
+                    r.smartEpisodeFilter(),
+                    r.feeds(),
+                    r.ignoreDays(),
+                    r.addPaused().fileWord(),
+                    r.category(),
+                    r.savePath(),
+                    last == null ? null : last.toString(),
+                    r.previouslyMatched());
+        }
+
+        Rule rule() {
+            return new Rule(
+                    text(name),
+                    !Boolean.FALSE.equals(enabled),
+                    text(mustContain),
+                    text(mustNotContain),
+                    Boolean.TRUE.equals(useRegex),
+                    text(episodeFilter),
+                    Boolean.TRUE.equals(smartEpisodeFilter),
+                    strings(feeds),
+                    ignoreDays == null ? 0 : ignoreDays,
+                    addPaused == null ? Rule.AddPaused.DEFAULT : Rule.AddPaused.parse(addPaused),
+                    text(category),
+                    text(savePath),
+                    lastMatch == null ? null : FeedParser.parseDate(lastMatch),
+                    strings(previouslyMatched));
+        }
+
+        private static String text(@Nullable String value) {
+            return value == null ? "" : value;
+        }
+
+        private static List<String> strings(@Nullable List<String> values) {
+            List<String> out = new ArrayList<>();
+            if (values != null) for (String v : values) if (v != null) out.add(v);
+            return out;
+        }
+    }
+
     /**
      * {@code [{"name":"…","enabled":true,"mustContain":"…","mustNotContain":"…","useRegex":false,
      * "episodeFilter":"…","smartEpisodeFilter":false,"feeds":[…],"ignoreDays":0,"addPaused":"default",
-     * "category":"…","savePath":"…","lastMatch":"…","previouslyMatched":[…]}, …]}, one rule per
-     * line; {@code lastMatch} is absent when the rule never matched.
+     * "category":"…","savePath":"…","lastMatch":"…","previouslyMatched":[…]}, …]}; {@code lastMatch}
+     * is absent when the rule never matched.
      */
     public static String formatRules(Collection<Rule> list) {
-        StringBuilder sb = new StringBuilder("[");
-        int i = 0;
-        for (Rule r : list) {
-            StringWriter out = new StringWriter();
-            try (JsonGenerator g = JSON.createGenerator(out)) {
-                g.writeStartObject();
-                g.writeStringField("name", r.name());
-                g.writeBooleanField("enabled", r.enabled());
-                g.writeStringField("mustContain", r.mustContain());
-                g.writeStringField("mustNotContain", r.mustNotContain());
-                g.writeBooleanField("useRegex", r.useRegex());
-                g.writeStringField("episodeFilter", r.episodeFilter());
-                g.writeBooleanField("smartEpisodeFilter", r.smartEpisodeFilter());
-                g.writeArrayFieldStart("feeds");
-                for (String f : r.feeds()) g.writeString(f);
-                g.writeEndArray();
-                g.writeNumberField("ignoreDays", r.ignoreDays());
-                g.writeStringField("addPaused", r.addPaused().fileWord());
-                g.writeStringField("category", r.category());
-                g.writeStringField("savePath", r.savePath());
-                if (r.lastMatch() != null)
-                    g.writeStringField("lastMatch", r.lastMatch().toString());
-                g.writeArrayFieldStart("previouslyMatched");
-                for (String m : r.previouslyMatched()) g.writeString(m);
-                g.writeEndArray();
-                g.writeEndObject();
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
-            }
-            sb.append(i++ == 0 ? "\n  " : ",\n  ").append(out);
-        }
-        if (!list.isEmpty()) sb.append('\n');
-        return sb.append("]\n").toString();
+        return com.torrenta.store.ConfigJson.list(
+                list.stream().map(RuleEntry::of).toList());
     }
 
     /** The inverse; a rule without a name is skipped, as is a second with the same name; unreadable throws. */
     public static List<Rule> parseRules(String text) throws IOException {
         List<Rule> out = new ArrayList<>();
         java.util.Set<String> names = new java.util.HashSet<>();
-        try (JsonParser p = JSON.createParser(text == null ? "" : text)) {
-            if (p.nextToken() != JsonToken.START_ARRAY) throw new IOException("not a list of rules");
-            JsonToken entry;
-            while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                if (entry == null) throw new IOException("the list is cut short");
-                if (entry != JsonToken.START_OBJECT) {
-                    p.skipChildren();
-                    continue;
-                }
-                Rule r = parseRule(p);
-                if (!r.name().isEmpty() && names.add(r.name())) out.add(r);
-            }
-        } catch (RuntimeException e) {
-            throw new IOException("not a list of rules: " + e.getMessage(), e);
+        for (RuleEntry e : com.torrenta.store.ConfigJson.items(text == null ? "" : text, RuleEntry.class, "rules")) {
+            Rule r = e.rule();
+            if (!r.name().isEmpty() && names.add(r.name())) out.add(r);
         }
         return out;
-    }
-
-    /** Positioned after a rule's {@code {}; returns past its {@code }}. */
-    private static Rule parseRule(JsonParser p) throws IOException {
-        String name = "";
-        boolean enabled = true;
-        String mustContain = "";
-        String mustNotContain = "";
-        boolean useRegex = false;
-        String episodeFilter = "";
-        boolean smart = false;
-        List<String> feeds = new ArrayList<>();
-        int ignoreDays = 0;
-        Rule.AddPaused addPaused = Rule.AddPaused.DEFAULT;
-        String category = "";
-        String savePath = "";
-        Instant lastMatch = null;
-        List<String> previouslyMatched = new ArrayList<>();
-        while (p.nextToken() == JsonToken.FIELD_NAME) {
-            String field = p.currentName();
-            JsonToken value = p.nextToken();
-            switch (value) {
-                case VALUE_STRING -> {
-                    switch (field) {
-                        case "name" -> name = p.getText();
-                        case "mustContain" -> mustContain = p.getText();
-                        case "mustNotContain" -> mustNotContain = p.getText();
-                        case "episodeFilter" -> episodeFilter = p.getText();
-                        case "addPaused" -> addPaused = Rule.AddPaused.parse(p.getText());
-                        case "category" -> category = p.getText();
-                        case "savePath" -> savePath = p.getText();
-                        case "lastMatch" -> lastMatch = FeedParser.parseDate(p.getText());
-                        default -> {}
-                    }
-                }
-                case VALUE_TRUE, VALUE_FALSE -> {
-                    switch (field) {
-                        case "enabled" -> enabled = p.getBooleanValue();
-                        case "useRegex" -> useRegex = p.getBooleanValue();
-                        case "smartEpisodeFilter" -> smart = p.getBooleanValue();
-                        default -> {}
-                    }
-                }
-                case VALUE_NUMBER_INT -> {
-                    if (field.equals("ignoreDays")) ignoreDays = p.getIntValue();
-                }
-                case START_ARRAY -> {
-                    List<String> into = field.equals("feeds")
-                            ? feeds
-                            : field.equals("previouslyMatched") ? previouslyMatched : null;
-                    JsonToken item;
-                    while ((item = p.nextToken()) != JsonToken.END_ARRAY) {
-                        if (item == null) throw new IOException("the list is cut short");
-                        if (item == JsonToken.VALUE_STRING && into != null) into.add(p.getText());
-                        else p.skipChildren();
-                    }
-                }
-                default -> p.skipChildren();
-            }
-        }
-        return new Rule(
-                name,
-                enabled,
-                mustContain,
-                mustNotContain,
-                useRegex,
-                episodeFilter,
-                smart,
-                feeds,
-                ignoreDays,
-                addPaused,
-                category,
-                savePath,
-                lastMatch,
-                previouslyMatched);
     }
 }

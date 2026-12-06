@@ -1,7 +1,6 @@
 package com.torrenta.store;
 
 import java.io.IOException;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -15,12 +14,9 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import com.torrenta.engine.EngineProfile;
 import com.torrenta.secrets.Secrets;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The engine profiles: {@code profiles.json} in the config folder, one entry per remote daemon.
@@ -35,7 +31,6 @@ import com.torrenta.secrets.Secrets;
 public final class ProfileStore {
 
     private static final Logger LOG = Logger.getLogger(ProfileStore.class.getName());
-    private static final JsonFactory JSON = new JsonFactory();
 
     /** The files' schema (SET-09): 1 added the version, around the same list as before. */
     public static final int SCHEMA_VERSION = 1;
@@ -168,34 +163,30 @@ public final class ProfileStore {
     // ---- the format, pure -----------------------------------------------------------------------
 
     /**
+     * One remote profile as the file holds it. {@code password} is read only: an older build wrote
+     * it, and {@link #load} moves it to the keychain; {@link #format} never fills it.
+     */
+    record Entry(
+            @Nullable String id,
+            @Nullable String name,
+            @Nullable String kind,
+            @Nullable String url,
+            @Nullable String username,
+            @Nullable String password) {
+
+        static Entry of(EngineProfile p) {
+            return new Entry(
+                    p.id(), p.name(), p.kind().name().toLowerCase(java.util.Locale.ROOT), p.url(), p.username(), null);
+        }
+    }
+
+    /**
      * {@code [{"id":"…","name":"…","kind":"remote","url":"…","username":"…"}, …]}: never the
      * password, which is the keychain's.
      */
     public static String format(Collection<EngineProfile> entries) {
-        StringBuilder sb = new StringBuilder("[");
-        int i = 0;
-        for (EngineProfile p : entries) {
-            if (p.isLocal()) continue;
-            sb.append(i++ == 0 ? "\n  " : ",\n  ").append(formatEntry(p));
-        }
-        if (i > 0) sb.append('\n');
-        return sb.append("]\n").toString();
-    }
-
-    private static String formatEntry(EngineProfile p) {
-        StringWriter out = new StringWriter();
-        try (JsonGenerator g = JSON.createGenerator(out)) {
-            g.writeStartObject();
-            g.writeStringField("id", p.id());
-            g.writeStringField("name", p.name());
-            g.writeStringField("kind", p.kind().name().toLowerCase(java.util.Locale.ROOT));
-            g.writeStringField("url", p.url());
-            g.writeStringField("username", p.username());
-            g.writeEndObject();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-        return out.toString();
+        return ConfigJson.list(
+                entries.stream().filter(p -> !p.isLocal()).map(Entry::of).toList());
     }
 
     /**
@@ -204,43 +195,18 @@ public final class ProfileStore {
      */
     public static List<EngineProfile> parse(String text) throws IOException {
         List<EngineProfile> out = new ArrayList<>();
-        try (JsonParser p = JSON.createParser(text == null ? "" : text)) {
-            if (p.nextToken() != JsonToken.START_ARRAY) throw new IOException("not a list of profiles");
-            JsonToken entry;
-            while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                if (entry == null) throw new IOException("the list is cut short");
-                if (entry != JsonToken.START_OBJECT) {
-                    p.skipChildren();
-                    continue;
-                }
-                String id = "";
-                String name = "";
-                String url = "";
-                String username = "";
-                String password = "";
-                while (p.nextToken() == JsonToken.FIELD_NAME) {
-                    String field = p.currentName();
-                    JsonToken value = p.nextToken();
-                    if (value == JsonToken.VALUE_STRING) {
-                        switch (field) {
-                            case "id" -> id = p.getText();
-                            case "name" -> name = p.getText();
-                            case "url" -> url = p.getText();
-                            case "username" -> username = p.getText();
-                            case "password" -> password = p.getText();
-                            default -> {}
-                        }
-                    } else {
-                        p.skipChildren();
-                    }
-                }
-                if (!id.isBlank() && !url.isBlank() && !id.equals(EngineProfile.LOCAL_ID)) {
-                    out.add(new EngineProfile(id, name, EngineProfile.Kind.REMOTE, url, username, password));
-                }
+        for (Entry e : ConfigJson.items(text == null ? "" : text, Entry.class, "profiles")) {
+            String id = text(e.id());
+            String url = text(e.url());
+            if (!id.isBlank() && !url.isBlank() && !id.equals(EngineProfile.LOCAL_ID)) {
+                out.add(new EngineProfile(
+                        id, text(e.name()), EngineProfile.Kind.REMOTE, url, text(e.username()), text(e.password())));
             }
-        } catch (RuntimeException e) {
-            throw new IOException("not a list of profiles: " + e.getMessage(), e);
         }
         return out;
+    }
+
+    private static String text(@Nullable String value) {
+        return value == null ? "" : value;
     }
 }

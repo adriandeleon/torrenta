@@ -58,8 +58,8 @@ bounded() {
 train() {
     local config="$work/config-$1"
     mkdir -p "$config"
-    printf 'os.handler=false\nos.badge=false\nui.tray=false\nupdates.check=false\nos.autostart=false\n' \
-        > "$config/settings.properties"
+    printf '{"schema": 2, "settings": {"os.handler": false, "os.badge": false, "ui.tray": false, "updates.check": false, "os.autostart": false}}\n' \
+        > "$config/settings.json"
     local config_arg="$config"
     command -v cygpath >/dev/null 2>&1 && config_arg="$(cygpath -w "$config")"
     local run=("$java" "-XX:AOTCacheOutput=$cache" -Xlog:aot "${opts[@]}"

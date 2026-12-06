@@ -1,7 +1,6 @@
 package com.torrenta.engine.direct;
 
 import java.io.IOException;
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -10,11 +9,9 @@ import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import com.torrenta.engine.TorrentLabels;
+import com.torrenta.store.ConfigJson;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One download from a link, as it is kept between runs: what to fetch, where it goes, how far it
@@ -55,8 +52,6 @@ public record DirectDownload(
     public static final String PART = ".part";
 
     static final String PREFIX = "url-";
-
-    private static final JsonFactory JSON = new JsonFactory();
 
     public DirectDownload {
         ownName = ownName == null ? "" : ownName.strip();
@@ -169,104 +164,69 @@ public record DirectDownload(
 
     // ---- the file, pure ---------------------------------------------------------------------------
 
-    /** {@code downloads.json}: a list, one object per line, as the watch folders' file is. */
-    public static String format(Collection<DirectDownload> downloads) {
-        StringBuilder sb = new StringBuilder("[");
-        int i = 0;
-        for (DirectDownload d : downloads)
-            sb.append(i++ == 0 ? "\n  " : ",\n  ").append(formatOne(d));
-        if (!downloads.isEmpty()) sb.append('\n');
-        return sb.append("]\n").toString();
+    /** One download as {@code downloads.json} holds it; what is at its default is left out. */
+    record Entry(
+            @Nullable String url,
+            @Nullable String file,
+            @Nullable String name,
+            @Nullable String savePath,
+            @Nullable Long added,
+            @Nullable Long completed,
+            @Nullable Long size,
+            @Nullable Boolean paused,
+            @Nullable String error,
+            @Nullable String category,
+            @Nullable List<String> tags,
+            @Nullable Long rateLimit,
+            @Nullable Boolean named) {
+
+        static Entry of(DirectDownload d) {
+            return new Entry(
+                    d.url,
+                    d.file,
+                    d.ownName.isEmpty() ? null : d.ownName,
+                    d.savePath,
+                    d.added,
+                    d.completed > 0 ? d.completed : null,
+                    d.size,
+                    d.paused ? true : null,
+                    d.error.isEmpty() ? null : d.error,
+                    d.category.isEmpty() ? null : d.category,
+                    d.tags.isEmpty() ? null : d.tags,
+                    d.rateLimit > 0 ? d.rateLimit : null,
+                    d.named ? true : null);
+        }
     }
 
-    private static String formatOne(DirectDownload d) {
-        StringWriter out = new StringWriter();
-        try (JsonGenerator g = JSON.createGenerator(out)) {
-            g.writeStartObject();
-            g.writeStringField("url", d.url);
-            g.writeStringField("file", d.file);
-            if (!d.ownName.isEmpty()) g.writeStringField("name", d.ownName);
-            g.writeStringField("savePath", d.savePath);
-            g.writeNumberField("added", d.added);
-            if (d.completed > 0) g.writeNumberField("completed", d.completed);
-            g.writeNumberField("size", d.size);
-            if (d.paused) g.writeBooleanField("paused", true);
-            if (!d.error.isEmpty()) g.writeStringField("error", d.error);
-            if (!d.category.isEmpty()) g.writeStringField("category", d.category);
-            if (!d.tags.isEmpty()) {
-                g.writeArrayFieldStart("tags");
-                for (String t : d.tags) g.writeString(t);
-                g.writeEndArray();
-            }
-            if (d.rateLimit > 0) g.writeNumberField("rateLimit", d.rateLimit);
-            if (d.named) g.writeBooleanField("named", true);
-            g.writeEndObject();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-        return out.toString();
+    /** {@code downloads.json}: a list of {@link Entry}s, through {@link ConfigJson}. */
+    public static String format(Collection<DirectDownload> downloads) {
+        return ConfigJson.list(downloads.stream().map(Entry::of).toList());
     }
 
     /** The inverse. An entry with no link or no file is skipped; the id is the link's again. */
     public static List<DirectDownload> parse(String text) throws IOException {
         List<DirectDownload> out = new ArrayList<>();
-        try (JsonParser p = JSON.createParser(text == null ? "" : text)) {
-            if (p.nextToken() != JsonToken.START_ARRAY) throw new IOException("not a list of downloads");
-            JsonToken entry;
-            while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                if (entry == null) throw new IOException("the list is cut short");
-                if (entry != JsonToken.START_OBJECT) {
-                    p.skipChildren();
-                    continue;
-                }
-                String url = "", file = "", name = "", savePath = "", error = "", category = "";
-                long added = 0, completed = 0, size = -1, rateLimit = 0;
-                boolean paused = false, named = false;
-                List<String> tags = new ArrayList<>();
-                while (p.nextToken() == JsonToken.FIELD_NAME) {
-                    String field = p.currentName();
-                    JsonToken value = p.nextToken();
-                    switch (field) {
-                        case "url" -> url = p.getValueAsString("");
-                        case "file" -> file = p.getValueAsString("");
-                        case "name" -> name = p.getValueAsString("");
-                        case "savePath" -> savePath = p.getValueAsString("");
-                        case "error" -> error = p.getValueAsString("");
-                        case "category" -> category = p.getValueAsString("");
-                        case "added" -> added = p.getValueAsLong(0);
-                        case "completed" -> completed = p.getValueAsLong(0);
-                        case "size" -> size = p.getValueAsLong(-1);
-                        case "rateLimit" -> rateLimit = p.getValueAsLong(0);
-                        case "paused" -> paused = p.getValueAsBoolean(false);
-                        case "named" -> named = p.getValueAsBoolean(false);
-                        case "tags" -> {
-                            if (value == JsonToken.START_ARRAY) {
-                                while (p.nextToken() != JsonToken.END_ARRAY) {
-                                    if (p.currentToken() == JsonToken.VALUE_STRING) tags.add(p.getText());
-                                    else p.skipChildren();
-                                }
-                            }
-                        }
-                        default -> p.skipChildren();
-                    }
-                }
-                if (url.isBlank() || file.isBlank()) continue;
-                out.add(new DirectDownload(
-                        idOf(url),
-                        url,
-                        DirectNames.safe(file),
-                        name,
-                        savePath,
-                        added,
-                        completed,
-                        size,
-                        paused,
-                        error,
-                        category,
-                        TorrentLabels.normalizeTags(tags),
-                        rateLimit,
-                        named));
-            }
+        for (Entry e : ConfigJson.items(text == null ? "" : text, Entry.class, "downloads")) {
+            String url = e.url() == null ? "" : e.url();
+            String file = e.file() == null ? "" : e.file();
+            if (url.isBlank() || file.isBlank()) continue;
+            List<String> tags = new ArrayList<>();
+            if (e.tags() != null) for (String t : e.tags()) if (t != null) tags.add(t);
+            out.add(new DirectDownload(
+                    idOf(url),
+                    url,
+                    DirectNames.safe(file),
+                    e.name() == null ? "" : e.name(),
+                    e.savePath() == null ? "" : e.savePath(),
+                    e.added() == null ? 0 : e.added(),
+                    e.completed() == null ? 0 : e.completed(),
+                    e.size() == null ? -1 : e.size(),
+                    Boolean.TRUE.equals(e.paused()),
+                    e.error() == null ? "" : e.error(),
+                    e.category() == null ? "" : e.category(),
+                    TorrentLabels.normalizeTags(tags),
+                    e.rateLimit() == null ? 0 : e.rateLimit(),
+                    Boolean.TRUE.equals(e.named())));
         }
         return out;
     }

@@ -34,10 +34,10 @@ class SearchProviderStoreTest {
         SearchProviderStore again = new SearchProviderStore(dir.resolve("cfg"));
         again.load();
         assertEquals(list, again.entries(), "in the file's order, every field back, the key from the vault");
-        assertEquals(
+        com.torrenta.store.ListFiles.assertSameJson(
                 "[\n"
                         + "  {\"type\":\"torznab\",\"name\":\"Prowlarr\",\"url\":\"http://localhost:9696/1/api\","
-                        + "\"enabled\":true,\"categories\":22,\"keyNeeded\":true},\n"
+                        + "\"enabled\":true,\"categories\":22,\"keyNeeded\" : true},\n"
                         + "  {\"type\":\"torznab\",\"name\":\"nas\","
                         + "\"url\":\"http://nas:9117/api/v2.0/indexers/all/results/torznab/api\","
                         + "\"enabled\":false,\"categories\":-1}\n"
@@ -49,7 +49,7 @@ class SearchProviderStoreTest {
 
         again.set(List.of());
         StoreWrites.flush(); // the file is written on the store-write thread
-        assertEquals("[]\n", ListFiles.items(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
+        assertEquals("[ ]\n", ListFiles.items(dir.resolve("cfg").resolve(SearchProviderStore.FILE)));
         assertEquals(
                 "",
                 Secrets.of(dir.resolve("cfg")).get(Secrets.torznab("http://localhost:9696/1/api")),
@@ -69,7 +69,7 @@ class SearchProviderStoreTest {
         assertEquals("s3cret", Secrets.of(dir).get(Secrets.torznab("http://nas:9696/1/api")));
         String file = Files.readString(dir.resolve(SearchProviderStore.FILE));
         assertFalse(file.contains("s3cret"), file);
-        assertTrue(file.contains("\"keyNeeded\":true"), "the entry still says it takes a key: " + file);
+        assertTrue(file.contains("\"keyNeeded\" : true"), "the entry still says it takes a key: " + file);
         assertEquals(List.of("http://nas:9696/1/api"), SearchProviderStore.urls(dir));
     }
 
@@ -91,7 +91,7 @@ class SearchProviderStoreTest {
         TorznabEndpoint waiting = new TorznabEndpoint("P", "http://nas:9696/1/api", "", true, -1, true);
         store.set(List.of(waiting));
         StoreWrites.flush(); // the file is written on the store-write thread
-        assertTrue(Files.readString(dir.resolve(SearchProviderStore.FILE)).contains("\"keyNeeded\":true"));
+        assertTrue(Files.readString(dir.resolve(SearchProviderStore.FILE)).contains("\"keyNeeded\" : true"));
         SearchProviderStore again = new SearchProviderStore(dir);
         again.load();
         assertEquals(List.of(waiting), again.entries());
@@ -107,7 +107,7 @@ class SearchProviderStoreTest {
 
     @Test
     void theFormatIsPureAndForgiving() throws IOException {
-        assertEquals("[]\n", SearchProviderStore.format(List.of()));
+        assertEquals("[ ]\n", SearchProviderStore.format(List.of()));
         assertEquals(List.of(), SearchProviderStore.parse("[]"));
         List<TorznabEndpoint> parsed = SearchProviderStore.parse("[\n"
                 + " {\"type\":\"torznab\",\"url\":\"http://h/api\",\"extra\":{\"deep\":[1,2]},\"categories\":\"many\"},\n"

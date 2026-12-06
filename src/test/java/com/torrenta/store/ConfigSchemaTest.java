@@ -30,7 +30,12 @@ class ConfigSchemaTest {
     void aBareListIsVersionZeroAndAWrappedOneRoundTrips() throws IOException {
         assertEquals(new ConfigSchema.Listed(0, "[1,2]"), ConfigSchema.unwrapList("[1,2]"));
         String wrapped = ConfigSchema.wrapList(1, "[\n {\"a\": [1, 2]}\n]\n");
-        assertEquals(new ConfigSchema.Listed(1, "[\n {\"a\": [1, 2]}\n]"), ConfigSchema.unwrapList(wrapped));
+        ConfigSchema.Listed listed = ConfigSchema.unwrapList(wrapped);
+        assertEquals(1, listed.version());
+        assertEquals(
+                ConfigJson.MAPPER.readTree("[{\"a\": [1, 2]}]"),
+                ConfigJson.MAPPER.readTree(listed.items()),
+                "the same entries come back");
         assertEquals(0, ConfigSchema.unwrapList("{\"schema\": 0}").version());
         assertEquals("[]", ConfigSchema.unwrapList("{\"schema\": 3}").items());
         assertThrows(IOException.class, () -> ConfigSchema.unwrapList("{\"items\": []}"), "a version is required");

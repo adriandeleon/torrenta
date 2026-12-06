@@ -41,7 +41,7 @@ class DirectDownloadTest {
         assertTrue(d.named());
         String text = DirectDownload.format(List.of(a, b, c, d));
         assertEquals(List.of(a, b, c, d), DirectDownload.parse(text));
-        assertEquals("[]\n", DirectDownload.format(List.of()));
+        assertEquals("[ ]\n", DirectDownload.format(List.of()));
     }
 
     @Test

@@ -6,16 +6,20 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The config folder's JSON (PLAT-14, Pauta 6.2.0): one {@link ObjectMapper}, which reads and writes
@@ -30,13 +34,86 @@ public final class ConfigJson {
     /** The mapper every store shares; thread-safe once configured. */
     public static final ObjectMapper MAPPER = JsonMapper.builder()
             .enable(SerializationFeature.INDENT_OUTPUT)
+            // A field a record leaves null is not written: the stores leave out what is at its default.
+            .defaultPropertyInclusion(
+                    JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.NON_NULL))
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             // A decimal read back as written (0.10 stays 0.10), which a double would not keep.
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            // Text is text: a number or a boolean where a name goes is the wrong kind, as it was to
+            // the readers before, not a name spelled with digits.
+            .withCoercionConfig(
+                    com.fasterxml.jackson.databind.type.LogicalType.Textual,
+                    c -> c.setCoercion(
+                                    com.fasterxml.jackson.databind.cfg.CoercionInputShape.Integer,
+                                    com.fasterxml.jackson.databind.cfg.CoercionAction.Fail)
+                            .setCoercion(
+                                    com.fasterxml.jackson.databind.cfg.CoercionInputShape.Float,
+                                    com.fasterxml.jackson.databind.cfg.CoercionAction.Fail)
+                            .setCoercion(
+                                    com.fasterxml.jackson.databind.cfg.CoercionInputShape.Boolean,
+                                    com.fasterxml.jackson.databind.cfg.CoercionAction.Fail))
             .build();
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(ConfigJson.class.getName());
+
     private ConfigJson() {}
+
+    /**
+     * {@code json}, a list, read as {@code type}s one at a time: an entry that does not read as one
+     * (a hand edit that put a list where a name goes) is skipped and said, and the rest are kept.
+     * Anything but a list throws, for the store to keep the file aside.
+     */
+    public static <T> List<T> items(String json, Class<T> type, String what) throws IOException {
+        JsonNode list = MAPPER.readTree(json);
+        if (list == null || !list.isArray()) throw new IOException("not a list of " + what);
+        List<T> out = new ArrayList<>();
+        for (JsonNode entry : list) {
+            T read = entry(entry, type, what);
+            if (read != null) out.add(read);
+        }
+        return out;
+    }
+
+    /**
+     * One entry as {@code type}. A field whose value is of the wrong kind (a word where a number
+     * goes) is left out, said, and the entry read again without it, so it takes its default as the
+     * hand-written readers before did; an entry that still does not read is skipped. Null for none.
+     */
+    private static <T> @Nullable T entry(JsonNode entry, Class<T> type, String what) {
+        JsonNode node = entry;
+        for (int tries = 0; tries < 16; tries++) {
+            try {
+                return MAPPER.treeToValue(node, type);
+            } catch (com.fasterxml.jackson.databind.JsonMappingException e) {
+                String field = e.getPath().isEmpty() ? null : e.getPath().get(0).getFieldName();
+                if (!(node instanceof com.fasterxml.jackson.databind.node.ObjectNode object)
+                        || field == null
+                        || !object.has(field)) {
+                    LOG.warning("Skipped one of the " + what + " that does not read: " + e.getOriginalMessage());
+                    return null;
+                }
+                LOG.warning("Left out the " + field + " of one of the " + what + ": " + e.getOriginalMessage());
+                com.fasterxml.jackson.databind.node.ObjectNode less = object.deepCopy();
+                less.remove(field);
+                node = less;
+            } catch (com.fasterxml.jackson.core.JacksonException e) {
+                LOG.warning("Skipped one of the " + what + " that does not read: " + e.getOriginalMessage());
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** {@code items} as a JSON list, the text a list file's {@code items} holds. */
+    public static String list(List<?> items) {
+        try {
+            return MAPPER.writeValueAsString(items) + "\n";
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     /** {@code file} read as {@code type}; an {@link IOException} for a file that does not parse. */
     public static <T> T read(Path file, Class<T> type) throws IOException {

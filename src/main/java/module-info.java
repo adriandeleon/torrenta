@@ -55,6 +55,10 @@ module com.torrenta {
     // Jackson builds the stores' records through their constructors.
     opens com.torrenta.store to
             com.fasterxml.jackson.databind;
+    opens com.torrenta.engine.direct to
+            com.fasterxml.jackson.databind;
+    opens com.torrenta.rss to
+            com.fasterxml.jackson.databind;
     opens com.torrenta.os to
             org.freedesktop.dbus;
 }
