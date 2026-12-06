@@ -43,7 +43,7 @@ class LabelStoreTest {
         again.removeCategory("never there");
         StoreWrites.flush(); // the file is written on the store-write thread
         assertEquals(List.of(new Category("Movies", "/elsewhere")), again.categories());
-        assertEquals(
+        ListFiles.assertSameJson(
                 "[\n  {\"name\":\"Movies\",\"savePath\":\"/elsewhere\"}\n]\n",
                 ListFiles.items(dir.resolve("cfg").resolve(LabelStore.CATEGORIES_FILE)));
         try (var files = Files.list(dir.resolve("cfg"))) {
@@ -89,7 +89,7 @@ class LabelStoreTest {
         LabelStore again = new LabelStore(dir);
         again.load();
         assertEquals(List.of("hd"), again.tags());
-        assertEquals("[\"hd\"]\n", ListFiles.items(dir.resolve(LabelStore.TAGS_FILE)));
+        assertEquals("[ \"hd\" ]\n", ListFiles.items(dir.resolve(LabelStore.TAGS_FILE)));
     }
 
     @Test
@@ -104,7 +104,7 @@ class LabelStoreTest {
 
     @Test
     void theFormatsArePure() throws IOException {
-        assertEquals("[]\n", LabelStore.formatCategories(List.of()));
+        assertEquals("[ ]\n", LabelStore.formatCategories(List.of()));
         assertEquals(List.of(), LabelStore.parseCategories("[]"));
         assertEquals(
                 List.of(new Category("a", "/p")),
@@ -115,6 +115,6 @@ class LabelStoreTest {
         assertThrows(IOException.class, () -> LabelStore.parseCategories("[1"));
         assertEquals(List.of("a", "b"), LabelStore.parseTags("[\"b\", \"a\", 7, [\"x\"]]"));
         assertThrows(IOException.class, () -> LabelStore.parseTags("\"a\""));
-        assertEquals("[\"a\",\"b\"]\n", LabelStore.formatTags(List.of("a", "b")));
+        assertEquals("[ \"a\", \"b\" ]\n", LabelStore.formatTags(List.of("a", "b")));
     }
 }

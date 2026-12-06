@@ -14,7 +14,9 @@ anything user-visible.
   `.pre-json.bak` beside the new ones, so going back to 0.5.1 means renaming them back; one that
   held the proxy's password is deleted instead, since the password is in the keychain. Settings
   sync still exchanges `settings.properties`, so machines on 0.5.1 keep syncing, and an export
-  from 0.5.1 still imports.
+  from 0.5.1 still imports. The lists (remote engines, categories and tags, watch folders, search
+  providers, downloads from links, RSS feeds and rules) are read and written the same way, in the
+  files they had: a value of the wrong kind in a hand edit costs that value, never the list.
 
 ### Fixed
 

@@ -9,9 +9,8 @@ import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The schema version every config file carries (SET-09, Pauta 6.2.0), and what a load does with
@@ -34,7 +33,6 @@ import com.fasterxml.jackson.core.JsonToken;
 public final class ConfigSchema {
 
     private static final Logger LOG = Logger.getLogger(ConfigSchema.class.getName());
-    private static final JsonFactory JSON = new JsonFactory();
 
     /** The field, or key, that holds the version. */
     public static final String FIELD = "schema";
@@ -69,32 +67,27 @@ public final class ConfigSchema {
 
     /** {@code text} as a list file: a bare list is version 0, else the object's version and items. */
     public static Listed unwrapList(String text) throws IOException {
-        try (JsonParser p = JSON.createParser(text)) {
-            JsonToken first = p.nextToken();
-            if (first == JsonToken.START_ARRAY) return new Listed(0, text);
-            if (first != JsonToken.START_OBJECT) throw new IOException("neither a list nor a versioned list");
-            int version = -1;
-            String items = null;
-            while (p.nextToken() == JsonToken.FIELD_NAME) {
-                String field = p.currentName();
-                JsonToken value = p.nextToken();
-                if (field.equals(FIELD) && value == JsonToken.VALUE_NUMBER_INT) {
-                    version = p.getIntValue();
-                } else if (field.equals(ITEMS) && value == JsonToken.START_ARRAY) {
-                    int start = (int) p.currentTokenLocation().getCharOffset();
-                    p.skipChildren();
-                    int end = (int) p.currentLocation().getCharOffset();
-                    items = text.substring(start, end);
-                } else {
-                    p.skipChildren();
-                }
-            }
-            if (version < 0) throw new IOException("a versioned list without its " + FIELD);
-            return new Listed(version, items == null ? "[]" : items);
-        } catch (RuntimeException e) {
-            throw new IOException("not a list file: " + e.getMessage(), e);
+        JsonNode node = tree(text, "not a list file");
+        if (node != null && node.isArray()) return new Listed(0, text);
+        if (node == null || !node.isObject()) throw new IOException("neither a list nor a versioned list");
+        JsonNode version = node.get(FIELD);
+        if (version == null || !version.isInt()) throw new IOException("a versioned list without its " + FIELD);
+        JsonNode items = node.get(ITEMS);
+        return new Listed(
+                version.intValue(),
+                items == null || !items.isArray() ? "[]" : ConfigJson.MAPPER.writeValueAsString(items));
+    }
+
+    private static @Nullable JsonNode tree(String text, String what) throws IOException {
+        try {
+            return ConfigJson.MAPPER.readTree(text);
+        } catch (com.fasterxml.jackson.core.JacksonException e) {
+            throw new IOException(what + ": " + e.getOriginalMessage(), e);
         }
     }
+
+    /** A list file as written: its version and its entries. */
+    record ListFile(int schema, JsonNode items) {}
 
     /** The step of a version that only added the version itself, or a field older readers skip. */
     public static final UnaryOperator<String> ADDED_A_FIELD = UnaryOperator.identity();
@@ -111,24 +104,19 @@ public final class ConfigSchema {
 
     /** {@code items}, a JSON list, as a list file of {@code version}. */
     public static String wrapList(int version, String items) {
-        String body = items.strip();
-        return "{\n  \"" + FIELD + "\": " + version + ",\n  \"" + ITEMS + "\": " + body + "\n}\n";
+        try {
+            return ConfigJson.text(new ListFile(version, ConfigJson.MAPPER.readTree(items)));
+        } catch (IOException e) {
+            throw new IllegalArgumentException("not a JSON list: " + e.getMessage(), e);
+        }
     }
 
     /** An object file's version: its top-level {@value #FIELD} field, or 0 without one. */
     public static int objectVersion(String text) throws IOException {
-        try (JsonParser p = JSON.createParser(text)) {
-            if (p.nextToken() != JsonToken.START_OBJECT) return 0;
-            while (p.nextToken() == JsonToken.FIELD_NAME) {
-                String field = p.currentName();
-                JsonToken value = p.nextToken();
-                if (field.equals(FIELD) && value == JsonToken.VALUE_NUMBER_INT) return p.getIntValue();
-                p.skipChildren();
-            }
-            return 0;
-        } catch (RuntimeException e) {
-            throw new IOException("not an object file: " + e.getMessage(), e);
-        }
+        JsonNode node = tree(text, "not an object file");
+        if (node == null || !node.isObject()) return 0;
+        JsonNode version = node.get(FIELD);
+        return version != null && version.isInt() ? version.intValue() : 0;
     }
 
     /** A properties file's version: its {@value #FIELD} key, or 0 without one (or one that does not read). */

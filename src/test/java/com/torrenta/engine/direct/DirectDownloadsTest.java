@@ -281,7 +281,7 @@ class DirectDownloadsTest {
         downloads.remove(added.id(), true);
         assertFalse(Files.exists(dir.resolve("dl/small.bin")));
         assertTrue(downloads.torrents().isEmpty());
-        assertEquals("[]\n", com.torrenta.store.ListFiles.items(dir.resolve("config/" + DirectDownloads.FILE)));
+        assertEquals("[ ]\n", com.torrenta.store.ListFiles.items(dir.resolve("config/" + DirectDownloads.FILE)));
     }
 
     @Test

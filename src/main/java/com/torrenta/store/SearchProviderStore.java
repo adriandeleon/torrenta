@@ -1,7 +1,6 @@
 package com.torrenta.store;
 
 import java.io.IOException;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -11,12 +10,9 @@ import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import com.torrenta.search.TorznabEndpoint;
 import com.torrenta.secrets.Secrets;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The search providers: {@code search-providers.json} in the config folder, one entry per
@@ -34,7 +30,6 @@ import com.torrenta.secrets.Secrets;
 public final class SearchProviderStore {
 
     private static final Logger LOG = Logger.getLogger(SearchProviderStore.class.getName());
-    private static final JsonFactory JSON = new JsonFactory();
 
     /** The files' schema (SET-09): 1 added the version, around the same list as before. */
     public static final int SCHEMA_VERSION = 1;
@@ -144,38 +139,32 @@ public final class SearchProviderStore {
     // ---- the format, pure -----------------------------------------------------------------------
 
     /**
-     * {@code [{"type":"torznab","name":"…","url":"…","enabled":true,"categories":-1}, …]}, one
-     * entry per line; {@code "keyNeeded":true} after the categories on an entry that takes a key,
-     * which the keychain holds and the file never does: one that is not there at the next start
-     * (kept for a session only) reads as still to be typed in here.
+     * One Torznab server as the file holds it. {@code apiKey} is read only: an older build wrote it,
+     * and {@link #load} moves it to the keychain. {@code keyNeeded} is written only when true.
      */
-    public static String format(Collection<TorznabEndpoint> entries) {
-        // One object per line, the comma at the line's end: each is generated on its own, since
-        // Jackson puts its comma after anything written raw before the next value.
-        StringBuilder sb = new StringBuilder("[");
-        int i = 0;
-        for (TorznabEndpoint e : entries) {
-            sb.append(i++ == 0 ? "\n  " : ",\n  ").append(formatEntry(e));
+    record Entry(
+            @Nullable String type,
+            @Nullable String name,
+            @Nullable String url,
+            @Nullable String apiKey,
+            @Nullable Boolean enabled,
+            @Nullable Integer categories,
+            @Nullable Boolean keyNeeded) {
+
+        static Entry of(TorznabEndpoint e) {
+            return new Entry(
+                    TYPE_TORZNAB, e.name(), e.url(), null, e.enabled(), e.categories(), e.takesKey() ? true : null);
         }
-        if (!entries.isEmpty()) sb.append('\n');
-        return sb.append("]\n").toString();
     }
 
-    private static String formatEntry(TorznabEndpoint e) {
-        StringWriter out = new StringWriter();
-        try (JsonGenerator g = JSON.createGenerator(out)) {
-            g.writeStartObject();
-            g.writeStringField("type", TYPE_TORZNAB);
-            g.writeStringField("name", e.name());
-            g.writeStringField("url", e.url());
-            g.writeBooleanField("enabled", e.enabled());
-            g.writeNumberField("categories", e.categories());
-            if (e.takesKey()) g.writeBooleanField("keyNeeded", true);
-            g.writeEndObject();
-        } catch (IOException ex) {
-            throw new IllegalStateException(ex);
-        }
-        return out.toString();
+    /**
+     * {@code [{"type":"torznab","name":"…","url":"…","enabled":true,"categories":-1}, …]};
+     * {@code "keyNeeded":true} on an entry that takes a key, which the keychain holds and the file
+     * never does: one that is not there at the next start (kept for a session only) reads as still to
+     * be typed in here.
+     */
+    public static String format(Collection<TorznabEndpoint> entries) {
+        return ConfigJson.list(entries.stream().map(Entry::of).toList());
     }
 
     /**
@@ -185,50 +174,17 @@ public final class SearchProviderStore {
      */
     public static List<TorznabEndpoint> parse(String text) throws IOException {
         List<TorznabEndpoint> out = new ArrayList<>();
-        try (JsonParser p = JSON.createParser(text == null ? "" : text)) {
-            if (p.nextToken() != JsonToken.START_ARRAY) throw new IOException("not a list of search providers");
-            JsonToken entry;
-            while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                if (entry == null) throw new IOException("the list is cut short");
-                if (entry != JsonToken.START_OBJECT) {
-                    p.skipChildren();
-                    continue;
-                }
-                String type = TYPE_TORZNAB;
-                String name = "";
-                String url = "";
-                String apiKey = "";
-                boolean enabled = true;
-                int categories = -1;
-                boolean keyNeeded = false;
-                while (p.nextToken() == JsonToken.FIELD_NAME) {
-                    String field = p.currentName();
-                    JsonToken value = p.nextToken();
-                    if (value == JsonToken.VALUE_STRING) {
-                        switch (field) {
-                            case "type" -> type = p.getText();
-                            case "name" -> name = p.getText();
-                            case "url" -> url = p.getText();
-                            case "apiKey" -> apiKey = p.getText();
-                            default -> {}
-                        }
-                    } else if (field.equals("enabled")
-                            && (value == JsonToken.VALUE_TRUE || value == JsonToken.VALUE_FALSE)) {
-                        enabled = p.getBooleanValue();
-                    } else if (field.equals("keyNeeded")
-                            && (value == JsonToken.VALUE_TRUE || value == JsonToken.VALUE_FALSE)) {
-                        keyNeeded = p.getBooleanValue();
-                    } else if (field.equals("categories") && value == JsonToken.VALUE_NUMBER_INT) {
-                        categories = p.getIntValue();
-                    } else {
-                        p.skipChildren();
-                    }
-                }
-                if (type.equals(TYPE_TORZNAB) && !url.isBlank())
-                    out.add(new TorznabEndpoint(name, url, apiKey, enabled, categories, keyNeeded));
-            }
-        } catch (RuntimeException e) {
-            throw new IOException("not a list of search providers: " + e.getMessage(), e);
+        for (Entry e : ConfigJson.items(text == null ? "" : text, Entry.class, "search providers")) {
+            String type = e.type() == null ? TYPE_TORZNAB : e.type();
+            String url = e.url() == null ? "" : e.url();
+            if (!type.equals(TYPE_TORZNAB) || url.isBlank()) continue;
+            out.add(new TorznabEndpoint(
+                    e.name() == null ? "" : e.name(),
+                    url,
+                    e.apiKey() == null ? "" : e.apiKey(),
+                    !Boolean.FALSE.equals(e.enabled()),
+                    e.categories() == null ? -1 : e.categories(),
+                    Boolean.TRUE.equals(e.keyNeeded())));
         }
         return out;
     }

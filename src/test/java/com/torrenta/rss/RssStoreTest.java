@@ -52,7 +52,7 @@ class RssStoreTest {
         store.setState("f1", state);
 
         Path root = dir.resolve("cfg").resolve(RssStore.DIR);
-        assertEquals(
+        com.torrenta.store.ListFiles.assertSameJson(
                 "[\n"
                         + "  {\"id\":\"f1\",\"url\":\"https://tracker.example/rss\",\"name\":\"Tracker\",\"refreshMinutes\":0},\n"
                         + "  {\"id\":\"f2\",\"url\":\"https://atom.example/feed\",\"name\":\"\",\"refreshMinutes\":15}\n"
@@ -86,7 +86,7 @@ class RssStoreTest {
         assertFalse(
                 Files.exists(root.resolve(RssStore.ARTICLES_DIR).resolve("f1.json")), "a removed feed's articles go");
         assertEquals(FeedState.EMPTY, again.state("f1"));
-        assertEquals("[]\n", RssStore.formatFeeds(List.of()));
+        assertEquals("[ ]\n", RssStore.formatFeeds(List.of()));
     }
 
     @Test
@@ -113,7 +113,7 @@ class RssStoreTest {
         store.setRules(List.of(show, everything));
         String text =
                 com.torrenta.store.ListFiles.items(dir.resolve(RssStore.DIR).resolve(RssStore.RULES_FILE));
-        assertEquals(
+        com.torrenta.store.ListFiles.assertSameJson(
                 "[\n"
                         + "  {\"name\":\"Show\",\"enabled\":true,\"mustContain\":\"show 720p|show 1080p\","
                         + "\"mustNotContain\":\"sample\",\"useRegex\":false,\"episodeFilter\":\"1x2-;2x1-4\","
@@ -130,7 +130,7 @@ class RssStoreTest {
         RssStore again = new RssStore(dir);
         again.load();
         assertEquals(List.of(show, everything), again.rules(), "every field back");
-        assertEquals("[]\n", RssStore.formatRules(List.of()));
+        assertEquals("[ ]\n", RssStore.formatRules(List.of()));
         assertThrows(IOException.class, () -> RssStore.parseRules("{}"));
         assertEquals(
                 List.of("A"),

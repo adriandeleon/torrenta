@@ -32,7 +32,7 @@ class WatchFolderStoreTest {
         WatchFolderStore again = new WatchFolderStore(dir.resolve("cfg"));
         again.load();
         assertEquals(list, again.entries(), "in the file's order, every field back");
-        assertEquals(
+        com.torrenta.store.ListFiles.assertSameJson(
                 "[\n"
                         + "  {\"folder\":\"/inbox\",\"afterAdd\":\"delete\",\"saveTo\":\"folder\",\"savePath\":\"/data\","
                         + "\"category\":\"Movies\",\"startPaused\":true},\n"
@@ -46,7 +46,7 @@ class WatchFolderStoreTest {
 
         again.set(List.of());
         StoreWrites.flush(); // the file is written on the store-write thread
-        assertEquals("[]\n", ListFiles.items(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
+        assertEquals("[ ]\n", ListFiles.items(dir.resolve("cfg").resolve(WatchFolderStore.FILE)));
     }
 
     @Test
@@ -59,7 +59,7 @@ class WatchFolderStoreTest {
 
     @Test
     void theFormatIsPureAndForgiving() throws IOException {
-        assertEquals("[]\n", WatchFolderStore.format(List.of()));
+        assertEquals("[ ]\n", WatchFolderStore.format(List.of()));
         assertEquals(List.of(), WatchFolderStore.parse("[]"));
         assertEquals(
                 List.of(new WatchFolder("/w", WatchFolder.AfterAdd.RENAME, WatchFolder.SaveTo.DEFAULT, "", "", false)),

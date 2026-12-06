@@ -17,4 +17,14 @@ public final class ListFiles {
         assertEquals(1, listed.version(), file + " carries its schema");
         return listed.items() + "\n";
     }
+
+    /** {@code expected} and {@code actual} are the same JSON, whatever their layout. */
+    public static void assertSameJson(String expected, String actual) throws IOException {
+        assertSameJson(expected, actual, "the same JSON");
+    }
+
+    /** {@code expected} and {@code actual} are the same JSON, whatever their layout. */
+    public static void assertSameJson(String expected, String actual, String message) throws IOException {
+        assertEquals(ConfigJson.MAPPER.readTree(expected), ConfigJson.MAPPER.readTree(actual), message + ": " + actual);
+    }
 }

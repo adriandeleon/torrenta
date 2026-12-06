@@ -1,7 +1,6 @@
 package com.torrenta.store;
 
 import java.io.IOException;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -14,12 +13,9 @@ import java.util.TreeSet;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import com.torrenta.engine.Category;
 import com.torrenta.engine.TorrentLabels;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The categories and tags that exist, whether or not a torrent carries them: {@code
@@ -34,7 +30,6 @@ import com.torrenta.engine.TorrentLabels;
 public final class LabelStore {
 
     private static final Logger LOG = Logger.getLogger(LabelStore.class.getName());
-    private static final JsonFactory JSON = new JsonFactory();
 
     public static final String CATEGORIES_FILE = "categories.json";
     public static final String TAGS_FILE = "tags.json";
@@ -153,84 +148,33 @@ public final class LabelStore {
 
     // ---- the two formats, pure ------------------------------------------------------------------
 
-    /** {@code [{"name":"…","savePath":"…"}, …]}, one entry per line. */
+    /** One category as the file holds it. */
+    record CategoryEntry(@Nullable String name, @Nullable String savePath) {}
+
+    /** {@code [{"name":"…","savePath":"…"}, …]}. */
     public static String formatCategories(Collection<Category> categories) {
-        StringWriter out = new StringWriter();
-        try (JsonGenerator g = JSON.createGenerator(out)) {
-            g.writeStartArray();
-            for (Category c : categories) {
-                g.writeRaw("\n  ");
-                g.writeStartObject();
-                g.writeStringField("name", c.name());
-                g.writeStringField("savePath", c.savePath());
-                g.writeEndObject();
-            }
-            if (!categories.isEmpty()) g.writeRaw("\n");
-            g.writeEndArray();
-            g.writeRaw("\n");
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-        return out.toString();
+        return ConfigJson.list(categories.stream()
+                .map(c -> new CategoryEntry(c.name(), c.savePath()))
+                .toList());
     }
 
     /** The inverse; an entry without a usable name is skipped, anything else unreadable throws. */
     public static List<Category> parseCategories(String text) throws IOException {
         List<Category> out = new ArrayList<>();
-        try (JsonParser p = JSON.createParser(text == null ? "" : text)) {
-            if (p.nextToken() != JsonToken.START_ARRAY) throw new IOException("not a list of categories");
-            JsonToken entry;
-            while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                if (entry == null) throw new IOException("the list is cut short");
-                if (entry != JsonToken.START_OBJECT) {
-                    p.skipChildren();
-                    continue;
-                }
-                String name = "";
-                String savePath = "";
-                while (p.nextToken() == JsonToken.FIELD_NAME) {
-                    String field = p.currentName();
-                    JsonToken value = p.nextToken();
-                    if (value == JsonToken.VALUE_STRING && field.equals("name")) name = p.getText();
-                    else if (value == JsonToken.VALUE_STRING && field.equals("savePath")) savePath = p.getText();
-                    else p.skipChildren();
-                }
-                if (!name.isBlank()) out.add(new Category(name, savePath));
-            }
-        } catch (RuntimeException e) {
-            throw new IOException("not a list of categories: " + e.getMessage(), e);
+        for (CategoryEntry e : ConfigJson.items(text == null ? "" : text, CategoryEntry.class, "categories")) {
+            String name = e.name() == null ? "" : e.name();
+            if (!name.isBlank()) out.add(new Category(name, e.savePath() == null ? "" : e.savePath()));
         }
         return out;
     }
 
     /** {@code ["…", …]}. */
     public static String formatTags(Collection<String> tags) {
-        StringWriter out = new StringWriter();
-        try (JsonGenerator g = JSON.createGenerator(out)) {
-            g.writeStartArray();
-            for (String tag : tags) g.writeString(tag);
-            g.writeEndArray();
-            g.writeRaw("\n");
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-        return out.toString();
+        return ConfigJson.list(List.copyOf(tags));
     }
 
-    /** The inverse, normalised; anything that is not a list of strings throws. */
+    /** The inverse, normalised; anything that is not a list throws, an entry that is not text is skipped. */
     public static List<String> parseTags(String text) throws IOException {
-        List<String> out = new ArrayList<>();
-        try (JsonParser p = JSON.createParser(text == null ? "" : text)) {
-            if (p.nextToken() != JsonToken.START_ARRAY) throw new IOException("not a list of tags");
-            JsonToken entry;
-            while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                if (entry == null) throw new IOException("the list is cut short");
-                if (entry == JsonToken.VALUE_STRING) out.add(p.getText());
-                else p.skipChildren();
-            }
-        } catch (RuntimeException e) {
-            throw new IOException("not a list of tags: " + e.getMessage(), e);
-        }
-        return TorrentLabels.normalizeTags(out);
+        return TorrentLabels.normalizeTags(ConfigJson.items(text == null ? "" : text, String.class, "tags"));
     }
 }

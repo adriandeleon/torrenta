@@ -107,4 +107,22 @@ class ConfigJsonTest {
         Path file = Files.writeString(dir.resolve("old.json"), "{\"settings\": {}}");
         assertEquals(0, ConfigJson.schemaOf(file));
     }
+
+    record Item(
+            @org.jspecify.annotations.Nullable String name,
+            @org.jspecify.annotations.Nullable Integer count) {}
+
+    /** A list file read entry by entry, as the hand-written readers did: a bad field costs that field. */
+    @Test
+    void aFieldOfTheWrongKindCostsTheFieldAndAnEntryThatIsNoneIsSkipped() throws IOException {
+        List<Item> read = ConfigJson.items(
+                "[{\"name\": \"a\", \"count\": \"many\"}, {\"name\": 7, \"count\": 2}, 42, [1],"
+                        + " {\"name\": \"c\", \"count\": 3, \"extra\": {\"deep\": [1]}}, null]",
+                Item.class,
+                "items");
+        assertEquals(List.of(new Item("a", null), new Item(null, 2), new Item("c", 3)), read);
+        assertEquals(List.of("x"), ConfigJson.items("[\"x\", 7, true, {}]", String.class, "tags"), "text only");
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IOException.class, () -> ConfigJson.items("{\"not\": \"a list\"}", Item.class, "items"));
+    }
 }
