@@ -6,6 +6,12 @@ anything user-visible.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A packaged Torrenta no longer logs a stylesheet error at every start.** The Debug Log showed
+  "could not deserialize javafx.css.converter.DurationConverter", from the tooltips' delay in the
+  precompiled stylesheet; tooltips still show after 400 ms.
+
 ## [0.5.1] - 2026-12-06
 
 ### Fixed

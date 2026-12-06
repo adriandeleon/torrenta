@@ -299,11 +299,6 @@
     -fx-border-color: transparent;
 }
 
-/* TBAR-14: one delay for every tooltip, as Tooltips.DELAY gives those the code makes. */
-.tooltip {
-    -fx-show-delay: 400ms;
-}
-
 .toolbar-button {
     -fx-background-color: transparent;
     -fx-background-insets: 0;
