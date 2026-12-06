@@ -183,6 +183,11 @@ code does about it. Read the entries for the part you are about to change before
   `time2millis`); the engine divides, the records promise seconds. The Added and Completed columns
   and the omnibox's `added<` read years in the tens of thousands until that was caught.
   `TorrentStatus.numPieces()` is how many pieces it *has*; the total is `TorrentInfo.numPieces()`.
+- **A duration in a stylesheet does not survive the `.bss`.** JavaFX 27's `Stylesheet.convertToBinary`
+  writes `javafx.css.converter.DurationConverter` for a value such as `-fx-show-delay: 400ms`, and
+  `StyleConverter.getInstance`, which names every other converter, does not name that one: the packaged
+  app logged "could not deserialize" at every start (the property's own metadata still converted the
+  value). `StyleCompiler` refuses such a sheet; put the duration in code.
 - **A CSS syntax error drops the rest of the sheet without a word to the user.** JavaFX logs one
   `CssParser` WARNING ("Expected RBRACE at [line,col]") and ignores every rule after it; a missing
   `}` in app.css hid the speed graphs', the Statistics window's and the RSS glyph's styles for a
