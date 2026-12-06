@@ -99,7 +99,13 @@ final class MenuRow {
         title.getStyleClass().add("menu-item-title");
         Label chord = new Label();
         chord.getStyleClass().add("menu-item-chord");
-        CustomMenuItem item = new CustomMenuItem(content(iconColumn(icon), title, chord));
+        HBox content = content(iconColumn(icon), title, chord);
+        // JavaFX fires a CustomMenuItem only on a click on its content node: the row's padding sits
+        // outside it, so a click there did nothing and the menu stayed open. app.css moves the
+        // padding onto the content (ROW_CONTENT), which then fills the whole row.
+        content.getStyleClass().add(ROW_CONTENT);
+        CustomMenuItem item = new CustomMenuItem(content);
+        item.getStyleClass().add(ROW);
         item.setHideOnClick(true);
         return new MenuRow(item, title, chord, checked);
     }
@@ -296,6 +302,12 @@ final class MenuRow {
         MEASURE.setText(text);
         return MEASURE.getLayoutBounds().getWidth();
     }
+
+    /** The style class of a command's row, whose container app.css leaves unpadded. */
+    static final String ROW = "menu-row";
+
+    /** The style class of a row's content, which carries the row's padding so a click anywhere lands on it. */
+    static final String ROW_CONTENT = "menu-row-content";
 
     /** The style class of a row that cannot run now (KBD-04): drawn grayed, still hovered and pressed. */
     static final String UNAVAILABLE = "unavailable";

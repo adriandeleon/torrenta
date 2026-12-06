@@ -1836,6 +1836,16 @@
     -fx-padding: 8px 12px 8px 12px;
 }
 
+/* A command's row (MenuRow) is a CustomMenuItem, which JavaFX fires only on a click on its
+   content: the padding goes on the content, so the whole row answers the first click. */
+.menu-item.menu-row {
+    -fx-padding: 0;
+}
+
+.menu-item.menu-row .menu-row-content {
+    -fx-padding: 8px 12px 8px 12px;
+}
+
 .context-menu {
     -fx-background-radius: 8px, 7px;
     -fx-effect: dropshadow(gaussian, -torrenta-shadow, 16, 0.16, 0, 16);
