@@ -16,7 +16,10 @@ anything user-visible.
   sync still exchanges `settings.properties`, so machines on 0.5.1 keep syncing, and an export
   from 0.5.1 still imports. The lists (remote engines, categories and tags, watch folders, search
   providers, downloads from links, RSS feeds and rules) are read and written the same way, in the
-  files they had: a value of the wrong kind in a hand edit costs that value, never the list.
+  files they had: a value of the wrong kind in a hand edit costs that value, never the list. So are each
+  torrent's category, tags and renamed files, the RSS articles, and the keys of the torrents you
+  publish as updatable, which become JSON the first time they are read (still `keys/<name>.key`,
+  still owner-only).
 
 ### Fixed
 

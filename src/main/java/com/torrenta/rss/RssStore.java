@@ -1,7 +1,6 @@
 package com.torrenta.rss;
 
 import java.io.IOException;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -14,10 +13,6 @@ import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -36,8 +31,6 @@ import org.jspecify.annotations.Nullable;
  * while the window reads on the FX thread.
  */
 public final class RssStore {
-
-    private static final JsonFactory JSON = new JsonFactory();
     private static final Logger LOG = Logger.getLogger(RssStore.class.getName());
 
     public static final String DIR = "rss";
@@ -255,131 +248,87 @@ public final class RssStore {
         return out;
     }
 
+    /** A feed's state as its articles file holds it; the articles are read one at a time. */
+    record StateFile(
+            int schema,
+            @Nullable String etag,
+            @Nullable String lastModified,
+            @Nullable Long refreshedEpochMs,
+            @Nullable String error,
+            com.fasterxml.jackson.databind.@Nullable JsonNode articles) {}
+
+    /** One article; {@code published} is absent when unknown, {@code downloaded} when false. */
+    record ArticleEntry(
+            @Nullable String guid,
+            @Nullable String title,
+            @Nullable String link,
+            @Nullable String torrent,
+            @Nullable String published,
+            @Nullable String description,
+            @Nullable Boolean read,
+            @Nullable Boolean downloaded) {
+
+        static ArticleEntry of(Article a) {
+            Instant published = a.published();
+            return new ArticleEntry(
+                    a.guid(),
+                    a.title(),
+                    a.link(),
+                    a.torrentLink(),
+                    published == null ? null : published.toString(),
+                    a.description(),
+                    a.read(),
+                    a.downloaded() ? true : null);
+        }
+    }
+
     /**
-     * {@code {"etag":"…","lastModified":"…","refreshedEpochMs":…,"error":"…","articles":[…]}},
-     * one article per line: guid, title, link, torrent, published (ISO, absent when unknown),
-     * description, read.
+     * {@code {"schema":1,"etag":"…","lastModified":"…","refreshedEpochMs":…,"error":"…","articles":[…]}}
+     * on one line, as small as a feed's hundreds of articles should be: guid, title, link, torrent,
+     * published (ISO, absent when unknown), description, read.
      */
     public static String formatState(FeedState state) {
-        StringWriter head = new StringWriter();
-        try (JsonGenerator g = JSON.createGenerator(head)) {
-            g.writeStartObject();
-            g.writeNumberField(com.torrenta.store.ConfigSchema.FIELD, SCHEMA_VERSION);
-            g.writeStringField("etag", state.etag());
-            g.writeStringField("lastModified", state.lastModified());
-            g.writeNumberField("refreshedEpochMs", state.refreshedEpochMs());
-            g.writeStringField("error", state.error());
-            g.writeEndObject();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-        String h = head.toString();
-        StringBuilder sb = new StringBuilder(h.substring(0, h.length() - 1)).append(",\"articles\":[");
-        int i = 0;
-        for (Article a : state.articles()) {
-            StringWriter out = new StringWriter();
-            try (JsonGenerator g = JSON.createGenerator(out)) {
-                g.writeStartObject();
-                g.writeStringField("guid", a.guid());
-                g.writeStringField("title", a.title());
-                g.writeStringField("link", a.link());
-                g.writeStringField("torrent", a.torrentLink());
-                if (a.published() != null)
-                    g.writeStringField("published", a.published().toString());
-                g.writeStringField("description", a.description());
-                g.writeBooleanField("read", a.read());
-                if (a.downloaded()) g.writeBooleanField("downloaded", true);
-                g.writeEndObject();
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
-            }
-            sb.append(i++ == 0 ? "\n  " : ",\n  ").append(out);
-        }
-        if (!state.articles().isEmpty()) sb.append('\n');
-        return sb.append("]}\n").toString();
+        com.fasterxml.jackson.databind.JsonNode articles = com.torrenta.store.ConfigJson.MAPPER.valueToTree(
+                state.articles().stream().map(ArticleEntry::of).toList());
+        return new String(
+                        com.torrenta.store.ConfigJson.bytes(new StateFile(
+                                SCHEMA_VERSION,
+                                state.etag(),
+                                state.lastModified(),
+                                state.refreshedEpochMs(),
+                                state.error(),
+                                articles)),
+                        java.nio.charset.StandardCharsets.UTF_8)
+                + "\n";
     }
 
     /** The inverse; an article with neither guid nor title nor link is skipped; unreadable throws. */
     public static FeedState parseState(String text, String feedId) throws IOException {
-        String etag = "";
-        String lastModified = "";
-        long refreshed = 0;
-        String error = "";
+        StateFile read = com.torrenta.store.ConfigJson.object(
+                text == null ? "" : text, StateFile.class, "feed's articles", SCHEMA_VERSION);
         List<Article> articles = new ArrayList<>();
-        try (JsonParser p = JSON.createParser(text == null ? "" : text)) {
-            if (p.nextToken() != JsonToken.START_OBJECT) throw new IOException("not a feed's articles");
-            while (p.nextToken() == JsonToken.FIELD_NAME) {
-                String field = p.currentName();
-                JsonToken value = p.nextToken();
-                switch (field) {
-                    case com.torrenta.store.ConfigSchema.FIELD -> {
-                        if (value == JsonToken.VALUE_NUMBER_INT && p.getIntValue() > SCHEMA_VERSION)
-                            throw new com.torrenta.store.ConfigSchema.NewerThanThisBuild(
-                                    p.getIntValue(), SCHEMA_VERSION);
-                    }
-                    case "etag" -> etag = value == JsonToken.VALUE_STRING ? p.getText() : "";
-                    case "lastModified" -> lastModified = value == JsonToken.VALUE_STRING ? p.getText() : "";
-                    case "error" -> error = value == JsonToken.VALUE_STRING ? p.getText() : "";
-                    case "refreshedEpochMs" -> refreshed = value == JsonToken.VALUE_NUMBER_INT ? p.getLongValue() : 0;
-                    case "articles" -> {
-                        if (value != JsonToken.START_ARRAY) {
-                            p.skipChildren();
-                            break;
-                        }
-                        JsonToken entry;
-                        while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                            if (entry == null) throw new IOException("the list is cut short");
-                            if (entry != JsonToken.START_OBJECT) {
-                                p.skipChildren();
-                                continue;
-                            }
-                            Article a = parseArticle(p, feedId);
-                            if (a != null) articles.add(a);
-                        }
-                    }
-                    default -> p.skipChildren();
-                }
-            }
-        } catch (RuntimeException e) {
-            throw new IOException("not a feed's articles: " + e.getMessage(), e);
+        for (ArticleEntry e : com.torrenta.store.ConfigJson.items(read.articles(), ArticleEntry.class, "articles")) {
+            String guid = e.guid() == null ? "" : e.guid();
+            String title = e.title() == null ? "" : e.title();
+            String link = e.link() == null ? "" : e.link();
+            if (guid.isBlank() && title.isBlank() && link.isBlank()) continue;
+            articles.add(new Article(
+                    feedId,
+                    guid,
+                    title,
+                    link,
+                    e.torrent() == null ? "" : e.torrent(),
+                    e.published() == null ? null : FeedParser.parseDate(e.published()),
+                    e.description() == null ? "" : e.description(),
+                    Boolean.TRUE.equals(e.read()),
+                    Boolean.TRUE.equals(e.downloaded())));
         }
-        return new FeedState(etag, lastModified, refreshed, error, articles);
-    }
-
-    /** Positioned after an article's {@code {}; returns past its {@code }}. */
-    private static @Nullable Article parseArticle(JsonParser p, String feedId) throws IOException {
-        String guid = "";
-        String title = "";
-        String link = "";
-        String torrent = "";
-        Instant published = null;
-        String description = "";
-        boolean read = false;
-        boolean downloaded = false;
-        while (p.nextToken() == JsonToken.FIELD_NAME) {
-            String field = p.currentName();
-            JsonToken value = p.nextToken();
-            if (value == JsonToken.VALUE_STRING) {
-                switch (field) {
-                    case "guid" -> guid = p.getText();
-                    case "title" -> title = p.getText();
-                    case "link" -> link = p.getText();
-                    case "torrent" -> torrent = p.getText();
-                    case "description" -> description = p.getText();
-                    case "published" -> published = FeedParser.parseDate(p.getText());
-                    default -> {}
-                }
-            } else if (field.equals("read") && (value == JsonToken.VALUE_TRUE || value == JsonToken.VALUE_FALSE)) {
-                read = p.getBooleanValue();
-            } else if (field.equals("downloaded")
-                    && (value == JsonToken.VALUE_TRUE || value == JsonToken.VALUE_FALSE)) {
-                downloaded = p.getBooleanValue();
-            } else {
-                p.skipChildren();
-            }
-        }
-        if (guid.isBlank() && title.isBlank() && link.isBlank()) return null;
-        return new Article(feedId, guid, title, link, torrent, published, description, read, downloaded);
+        return new FeedState(
+                read.etag() == null ? "" : read.etag(),
+                read.lastModified() == null ? "" : read.lastModified(),
+                read.refreshedEpochMs() == null ? 0 : read.refreshedEpochMs(),
+                read.error() == null ? "" : read.error(),
+                articles);
     }
 
     /** One rule as the file holds it; {@code lastMatch} is absent when the rule never matched. */

@@ -1,6 +1,5 @@
 package com.torrenta.engine;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -8,10 +7,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.TreeSet;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,8 +32,6 @@ public record TorrentLabels(
         @Nullable Following following) {
 
     public static final TorrentLabels NONE = new TorrentLabels("", List.of(), "");
-
-    private static final JsonFactory JSON = new JsonFactory();
 
     public TorrentLabels {
         category = normalizeName(category);
@@ -101,77 +94,54 @@ public record TorrentLabels(
     /** The sidecar's schema (SET-09): 1 added the {@code schema} field, which older readers skip. */
     public static final int SCHEMA_VERSION = 1;
 
+    /** The sidecar as written: what is at its default is left out. */
+    record LabelsFile(
+            int schema,
+            @Nullable String category,
+            @Nullable List<com.fasterxml.jackson.databind.JsonNode> tags,
+            @Nullable String name,
+            @Nullable FollowingEntry following) {}
+
+    /** {@link Following} as the sidecar holds it. */
+    record FollowingEntry(
+            @Nullable String source,
+            @Nullable Long seq,
+            @Nullable String replaces) {}
+
     /** {@code {"category":"…","tags":["…"]}}, with {@code "name":"…"} when it was renamed. */
     public byte[] encode() {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (JsonGenerator g = JSON.createGenerator(out)) {
-            g.writeStartObject();
-            g.writeNumberField(com.torrenta.store.ConfigSchema.FIELD, SCHEMA_VERSION);
-            g.writeStringField("category", category);
-            g.writeArrayFieldStart("tags");
-            for (String tag : tags) g.writeString(tag);
-            g.writeEndArray();
-            if (!name.isEmpty()) g.writeStringField("name", name);
-            if (following != null) {
-                g.writeObjectFieldStart("following");
-                g.writeStringField("source", following.source());
-                g.writeNumberField("seq", following.seq());
-                if (!following.replaces().isEmpty()) g.writeStringField("replaces", following.replaces());
-                g.writeEndObject();
-            }
-            g.writeEndObject();
-        } catch (IOException e) {
-            throw new IllegalStateException(e); // a byte array does not fail
-        }
-        return out.toByteArray();
+        Following f = following;
+        List<com.fasterxml.jackson.databind.JsonNode> tagNodes = new ArrayList<>();
+        for (String tag : tags) tagNodes.add(com.fasterxml.jackson.databind.node.TextNode.valueOf(tag));
+        return com.torrenta.store.ConfigJson.bytes(new LabelsFile(
+                SCHEMA_VERSION,
+                category,
+                tagNodes,
+                name.isEmpty() ? null : name,
+                f == null
+                        ? null
+                        : new FollowingEntry(f.source(), f.seq(), f.replaces().isEmpty() ? null : f.replaces())));
     }
 
-    /** The inverse of {@link #encode()}; fields it does not know are skipped. */
+    /** The inverse of {@link #encode()}; fields it does not know are skipped, a tag that is not text too. */
     public static TorrentLabels decode(byte[] bytes) throws IOException {
-        String category = "";
-        String name = "";
+        LabelsFile read = com.torrenta.store.ConfigJson.object(
+                new String(bytes, StandardCharsets.UTF_8), LabelsFile.class, "labels object", SCHEMA_VERSION);
         List<String> tags = new ArrayList<>();
-        Following following = null;
-        try (JsonParser p = JSON.createParser(new String(bytes, StandardCharsets.UTF_8))) {
-            if (p.nextToken() != JsonToken.START_OBJECT) throw new IOException("not a labels object");
-            while (p.nextToken() == JsonToken.FIELD_NAME) {
-                String field = p.currentName();
-                JsonToken value = p.nextToken();
-                if (field.equals(com.torrenta.store.ConfigSchema.FIELD)
-                        && value == JsonToken.VALUE_NUMBER_INT
-                        && p.getIntValue() > SCHEMA_VERSION) {
-                    throw new com.torrenta.store.ConfigSchema.NewerThanThisBuild(p.getIntValue(), SCHEMA_VERSION);
-                } else if (field.equals("category") && value == JsonToken.VALUE_STRING) {
-                    category = p.getText();
-                } else if (field.equals("name") && value == JsonToken.VALUE_STRING) {
-                    name = p.getText();
-                } else if (field.equals("following") && value == JsonToken.START_OBJECT) {
-                    String source = "";
-                    long seq = 0;
-                    String replaces = "";
-                    while (p.nextToken() == JsonToken.FIELD_NAME) {
-                        String key = p.currentName();
-                        JsonToken v = p.nextToken();
-                        if (key.equals("source") && v == JsonToken.VALUE_STRING) source = p.getText();
-                        else if (key.equals("seq") && v == JsonToken.VALUE_NUMBER_INT) seq = p.getLongValue();
-                        else if (key.equals("replaces") && v == JsonToken.VALUE_STRING) replaces = p.getText();
-                        else p.skipChildren();
-                    }
-                    following = new Following(source, seq, replaces);
-                } else if (field.equals("tags") && value == JsonToken.START_ARRAY) {
-                    JsonToken entry;
-                    while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                        if (entry == null) throw new IOException("the tags are cut short");
-                        if (entry == JsonToken.VALUE_STRING) tags.add(p.getText());
-                        else p.skipChildren();
-                    }
-                } else {
-                    p.skipChildren();
-                }
-            }
-        } catch (RuntimeException e) {
-            throw new IOException("not a labels object: " + e.getMessage(), e);
-        }
-        return new TorrentLabels(category, tags, name, following);
+        if (read.tags() != null)
+            for (com.fasterxml.jackson.databind.JsonNode t : read.tags())
+                if (t != null && t.isTextual()) tags.add(t.textValue());
+        FollowingEntry f = read.following();
+        Following following = f == null
+                ? null
+                : new Following(
+                        f.source() == null ? "" : f.source(),
+                        f.seq() == null ? 0 : f.seq(),
+                        f.replaces() == null ? "" : f.replaces());
+        return new TorrentLabels(
+                read.category() == null ? "" : read.category(),
+                tags,
+                read.name() == null ? "" : read.name(),
+                following);
     }
 }

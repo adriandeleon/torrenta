@@ -1,7 +1,6 @@
 package com.torrenta.sync;
 
 import java.io.IOException;
-import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -11,10 +10,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
 import com.torrenta.search.Definition;
 import com.torrenta.search.TorznabEndpoint;
+import com.torrenta.store.ConfigJson;
 import com.torrenta.store.SearchProviderStore;
 import org.jspecify.annotations.Nullable;
 
@@ -44,7 +42,6 @@ public final class SyncSearch {
     static final String TORZNAB = "torznab.";
     static final String DEFINITION = "definition.";
     private static final String SUFFIX = ".json";
-    private static final JsonFactory JSON = new JsonFactory();
 
     /**
      * What a sync changes in this machine's definition folder.
@@ -86,20 +83,20 @@ public final class SyncSearch {
     }
 
     /** One endpoint as the repository holds it: no key, no count. */
+    record Line(String type, String name, String url, boolean enabled, boolean keyNeeded) {}
+
+    /** One endpoint as the repository holds it: no key, no count; compact, one to a line of the file. */
     static String line(TorznabEndpoint e) {
-        StringWriter out = new StringWriter();
-        try (JsonGenerator g = JSON.createGenerator(out)) {
-            g.writeStartObject();
-            g.writeStringField("type", "torznab");
-            g.writeStringField("name", e.name());
-            g.writeStringField("url", e.url());
-            g.writeBooleanField("enabled", e.enabled());
-            g.writeBooleanField("keyNeeded", e.takesKey());
-            g.writeEndObject();
-        } catch (IOException ex) {
-            throw new IllegalStateException(ex);
-        }
-        return out.toString();
+        return new String(
+                ConfigJson.bytes(new Line("torznab", e.name(), e.url(), e.enabled(), e.takesKey())),
+                java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** The endpoints in {@code entries}' values, each one endpoint's JSON, as a list the store reads. */
+    private static List<TorznabEndpoint> parseLines(java.util.Collection<String> lines) throws IOException {
+        com.fasterxml.jackson.databind.node.ArrayNode list = ConfigJson.MAPPER.createArrayNode();
+        for (String line : lines) list.add(ConfigJson.MAPPER.readTree(line));
+        return SearchProviderStore.parse(ConfigJson.MAPPER.writeValueAsString(list));
     }
 
     /**
@@ -114,7 +111,7 @@ public final class SyncSearch {
         Map<String, TorznabEndpoint> theirs = new LinkedHashMap<>();
         for (var entry : new TreeMap<>(merged).entrySet()) {
             if (!entry.getKey().startsWith(TORZNAB)) continue;
-            for (TorznabEndpoint e : SearchProviderStore.parse("[" + entry.getValue() + "]")) {
+            for (TorznabEndpoint e : parseLines(List.of(entry.getValue()))) {
                 theirs.putIfAbsent(e.url(), e);
             }
         }
@@ -188,15 +185,15 @@ public final class SyncSearch {
         return out;
     }
 
-    /** The repository's endpoints file for {@code entries}: one endpoint per line, by URL; null when there are none. */
-    static @Nullable String torznabFile(Map<String, String> entries) {
-        StringBuilder sb = new StringBuilder("[");
-        int i = 0;
-        for (var entry : new TreeMap<>(entries).entrySet()) {
-            if (!entry.getKey().startsWith(TORZNAB)) continue;
-            sb.append(i++ == 0 ? "\n  " : ",\n  ").append(entry.getValue());
-        }
-        return i == 0 ? null : sb.append("\n]\n").toString();
+    /** The repository's endpoints file for {@code entries}: the endpoints by URL; null when there are none. */
+    static @Nullable String torznabFile(Map<String, String> entries) throws IOException {
+        List<String> lines = new ArrayList<>();
+        for (var entry : new TreeMap<>(entries).entrySet())
+            if (entry.getKey().startsWith(TORZNAB)) lines.add(entry.getValue());
+        if (lines.isEmpty()) return null;
+        com.fasterxml.jackson.databind.node.ArrayNode list = ConfigJson.MAPPER.createArrayNode();
+        for (String line : lines) list.add(ConfigJson.MAPPER.readTree(line));
+        return ConfigJson.text(list);
     }
 
     /** The definition files for {@code entries}, by file name. */

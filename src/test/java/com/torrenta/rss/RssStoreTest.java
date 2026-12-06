@@ -62,7 +62,7 @@ class RssStoreTest {
         assertTrue(
                 articles.startsWith(
                         "{\"schema\":1,\"etag\":\"\\\"v1\\\"\",\"lastModified\":\"Sun, 18 Oct 2026 09:12:00 GMT\","
-                                + "\"refreshedEpochMs\":1760000000000,\"error\":\"\",\"articles\":[\n"),
+                                + "\"refreshedEpochMs\":1760000000000,\"error\":\"\",\"articles\":["),
                 articles);
         assertTrue(articles.contains("\"published\":\"2026-10-18T00:00:00Z\""), articles);
         assertTrue(

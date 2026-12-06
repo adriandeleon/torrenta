@@ -6,17 +6,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.core.StreamReadConstraints;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A JSON answer as a tree a definition's paths walk: objects as {@link Map}s, arrays as
  * {@link List}s, strings, numbers ({@link Long} or {@link Double}), booleans and
- * {@link #NULL}. Read once with Jackson's streaming parser, which is the only JSON library here.
+ * {@link #NULL}. Read once by Jackson's {@code ObjectMapper} (a definition file is config, PLAT-14),
+ * whose tree is then turned into these.
  *
  * <p>A path is JSON Pointer's shape: {@code /response/docs/0/title}, with {@code ~1} for a slash
  * and {@code ~0} for a tilde in a key; the leading slash is optional and the empty path is the
@@ -32,57 +28,46 @@ public final class JsonExtractor {
         }
     };
 
-    private static final JsonFactory JSON = JsonFactory.builder()
-            .streamReadConstraints(
-                    StreamReadConstraints.builder().maxNestingDepth(200).build())
-            .build();
+    /** A mapper of its own: an answer from the network is held to a nesting depth. */
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
+            com.fasterxml.jackson.databind.json.JsonMapper.builder(com.fasterxml.jackson.core.JsonFactory.builder()
+                            .streamReadConstraints(com.fasterxml.jackson.core.StreamReadConstraints.builder()
+                                    .maxNestingDepth(200)
+                                    .build())
+                            .build())
+                    .build();
 
     private JsonExtractor() {}
 
     /** The whole document; malformed JSON throws. */
     public static Object read(String text) throws IOException {
-        try (JsonParser p = JSON.createParser(text == null ? "" : text)) {
-            JsonToken first = p.nextToken();
-            if (first == null) throw new IOException("the answer is empty");
-            return value(p, first);
-        } catch (JsonProcessingException | RuntimeException e) {
+        com.fasterxml.jackson.databind.JsonNode root;
+        try {
+            root = JSON.readTree(text == null ? "" : text);
+        } catch (com.fasterxml.jackson.core.JacksonException | RuntimeException e) {
             throw new IOException("not JSON: " + e.getMessage(), e);
         }
+        if (root == null || root.isMissingNode()) throw new IOException("the answer is empty");
+        return value(root);
     }
 
-    private static Object value(JsonParser p, JsonToken token) throws IOException {
-        return switch (token) {
-            case START_OBJECT -> {
-                Map<String, Object> map = new LinkedHashMap<>();
-                while (p.nextToken() == JsonToken.FIELD_NAME) {
-                    String name = p.currentName();
-                    map.put(name, value(p, p.nextToken()));
-                }
-                yield map;
-            }
-            case START_ARRAY -> {
-                List<Object> list = new ArrayList<>();
-                JsonToken t;
-                while ((t = p.nextToken()) != JsonToken.END_ARRAY) {
-                    if (t == null) throw new IOException("the list is cut short");
-                    list.add(value(p, t));
-                }
-                yield list;
-            }
-            case VALUE_STRING -> p.getText();
-            case VALUE_NUMBER_INT -> {
-                try {
-                    yield p.getLongValue();
-                } catch (IOException e) {
-                    yield p.getDoubleValue();
-                }
-            }
-            case VALUE_NUMBER_FLOAT -> p.getDoubleValue();
-            case VALUE_TRUE -> Boolean.TRUE;
-            case VALUE_FALSE -> Boolean.FALSE;
-            case VALUE_NULL -> NULL;
-            default -> throw new IOException("unexpected " + token);
-        };
+    private static Object value(com.fasterxml.jackson.databind.JsonNode node) {
+        if (node.isObject()) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            for (Map.Entry<String, com.fasterxml.jackson.databind.JsonNode> e : node.properties())
+                map.put(e.getKey(), value(e.getValue()));
+            return map;
+        }
+        if (node.isArray()) {
+            List<Object> list = new ArrayList<>();
+            for (com.fasterxml.jackson.databind.JsonNode item : node) list.add(value(item));
+            return list;
+        }
+        if (node.isTextual()) return node.textValue();
+        if (node.isIntegralNumber()) return node.canConvertToLong() ? (Object) node.longValue() : node.doubleValue();
+        if (node.isNumber()) return node.doubleValue();
+        if (node.isBoolean()) return node.booleanValue();
+        return NULL;
     }
 
     /**

@@ -16,6 +16,7 @@ import java.util.logging.Logger;
 
 import com.torrenta.engine.MutableKey;
 import com.torrenta.engine.Publication;
+import org.jspecify.annotations.Nullable;
 
 import static com.torrenta.i18n.Messages.tr;
 
@@ -71,7 +72,7 @@ public final class KeyStore {
                 String file = f.getFileName().toString();
                 String name = file.substring(0, file.length() - SUFFIX.length());
                 try {
-                    out.add(decode(name, Files.readString(f)));
+                    out.add(read(name, f));
                 } catch (IOException | IllegalArgumentException e) {
                     LOG.log(Level.WARNING, "Cannot read the key " + f + ": " + e.getMessage());
                     keepIfNewer(f);
@@ -88,12 +89,27 @@ public final class KeyStore {
         Path f = file(name);
         if (!Files.isRegularFile(f)) return Optional.empty();
         try {
-            return Optional.of(decode(name, Files.readString(f)));
+            return Optional.of(read(name, f));
         } catch (IOException | IllegalArgumentException e) {
             LOG.log(Level.WARNING, "Cannot read the key " + f + ": " + e.getMessage());
             keepIfNewer(f);
             return Optional.empty();
         }
+    }
+
+    /**
+     * The publication in {@code f}; one an older build wrote as {@code key=value} lines is written
+     * again as JSON at once (PLAT-14), the same file replaced in one move, so a crash leaves one or
+     * the other and never neither.
+     */
+    private Publication read(String name, Path f) throws IOException {
+        String text = Files.readString(f);
+        Publication p = decode(name, text);
+        if (!isJson(text)) {
+            save(p);
+            LOG.info("The key " + f.getFileName() + " moved to JSON");
+        }
+        return p;
     }
 
     /** The publication whose current version is torrent {@code id}. */
@@ -125,8 +141,11 @@ public final class KeyStore {
         }
     }
 
-    /** A key file's schema is its {@code format} line (SET-09): 1, the only one so far. */
-    public static final int SCHEMA_VERSION = 1;
+    /**
+     * A key file's schema (SET-09): 1 was the {@code format} line of the {@code key=value} file before
+     * 0.5.2, 2 is the JSON file (PLAT-14), the same values.
+     */
+    public static final int SCHEMA_VERSION = 2;
 
     /** A key a newer Torrenta wrote, which this build cannot read, is kept aside before any save (SET-10). */
     private static void keepIfNewer(Path f) {
@@ -138,8 +157,15 @@ public final class KeyStore {
         }
     }
 
-    /** Pure: the {@code format} line's number, or 0 without one. */
+    /** Pure: the file's schema, the JSON's {@code schema} or the older file's {@code format} line; 0 without one. */
     static int formatOf(String text) {
+        if (isJson(text)) {
+            try {
+                return ConfigSchema.objectVersion(text);
+            } catch (IOException e) {
+                return 0;
+            }
+        }
         for (String line : text.split("\\R")) {
             if (line.startsWith("format=")) {
                 try {
@@ -152,24 +178,74 @@ public final class KeyStore {
         return 0;
     }
 
-    // ---- the format, pure -----------------------------------------------------------------------
-
-    /** Lines of {@code key=value}, hex for bytes, with a warning on top for whoever opens it. */
-    public static String encode(Publication p) {
-        HexFormat hex = HexFormat.of();
-        return "# Torrenta: the key of an updatable torrent. Anyone with this file can publish its versions;\n"
-                + "# without it no new version can be published. Keep a copy somewhere safe.\n"
-                + "format=" + SCHEMA_VERSION + "\n"
-                + "public=" + hex.formatHex(p.key().publicKey()) + "\n"
-                + "secret=" + hex.formatHex(p.key().secretKey()) + "\n"
-                + "salt=" + hex.formatHex(p.salt()) + "\n"
-                + "infoHash=" + p.infoHash() + "\n"
-                + "seq=" + p.seq() + "\n"
-                + "torrent=" + p.torrentId() + "\n";
+    private static boolean isJson(String text) {
+        return text.stripLeading().startsWith("{");
     }
 
-    /** The publication in {@code text}; an unknown format, a missing key or bad hex is refused. */
+    // ---- the format, pure -----------------------------------------------------------------------
+
+    /** What a key file says to whoever opens it, since JSON has no comments. */
+    static final String NOTE = "Torrenta: the key of an updatable torrent. Anyone with this file can publish its"
+            + " versions; without it no new version can be published. Keep a copy somewhere safe.";
+
+    /** A key file: the pair, the salt and the torrent's current version, bytes in hex. */
+    record KeyFile(
+            int schema,
+            @Nullable String note,
+            @Nullable String publicKey,
+            @Nullable String secretKey,
+            @Nullable String salt,
+            @Nullable String infoHash,
+            @Nullable Long seq,
+            @Nullable String torrent) {}
+
+    /** The file's JSON, hex for bytes, with a note on top for whoever opens it. */
+    public static String encode(Publication p) {
+        HexFormat hex = HexFormat.of();
+        try {
+            return ConfigJson.text(new KeyFile(
+                    SCHEMA_VERSION,
+                    NOTE,
+                    hex.formatHex(p.key().publicKey()),
+                    hex.formatHex(p.key().secretKey()),
+                    hex.formatHex(p.salt()),
+                    p.infoHash(),
+                    p.seq(),
+                    p.torrentId()));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * The publication in {@code text}, the JSON or an older build's {@code key=value} lines; a newer
+     * or unknown format, a missing key or bad hex is refused.
+     */
     public static Publication decode(String name, String text) {
+        if (!isJson(text)) return decodeLines(name, text);
+        // Strict, unlike the lists: a key's number must never be guessed, so a field of the wrong
+        // kind refuses the file rather than taking a default.
+        KeyFile f;
+        try {
+            int version = ConfigSchema.objectVersion(text);
+            if (version > SCHEMA_VERSION) throw new IllegalArgumentException("schema " + version + " is newer");
+            f = ConfigJson.parse(text, KeyFile.class);
+        } catch (IOException e) {
+            throw new IllegalArgumentException(e.getMessage(), e);
+        }
+        if (f.publicKey() == null || f.secretKey() == null) throw new IllegalArgumentException("no key pair");
+        HexFormat hex = HexFormat.of();
+        return new Publication(
+                name,
+                new MutableKey(hex.parseHex(f.publicKey()), hex.parseHex(f.secretKey())),
+                hex.parseHex(f.salt() == null ? "" : f.salt()),
+                f.infoHash() == null ? "" : f.infoHash(),
+                f.seq() == null ? 0 : f.seq(),
+                f.torrent() == null ? "" : f.torrent());
+    }
+
+    /** An older build's file: lines of {@code key=value}, {@code format=1}, hex for bytes. */
+    static Publication decodeLines(String name, String text) {
         java.util.Map<String, String> values = new java.util.HashMap<>();
         for (String line : text.split("\\R")) {
             String l = line.strip();
