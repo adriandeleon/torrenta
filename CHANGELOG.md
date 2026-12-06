@@ -6,6 +6,8 @@ anything user-visible.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-06
+
 ### Fixed
 
 - **A menu row answers the first click anywhere on it.** A click near a row's edge, in the space
