@@ -8,6 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
+import javafx.css.CssParser;
+import javafx.css.Declaration;
+import javafx.css.Rule;
 import javafx.css.Stylesheet;
 
 import org.jspecify.annotations.Nullable;
@@ -29,7 +32,12 @@ public final class StyleCompiler {
         System.out.println("[style-compiler] " + done.size() + " stylesheets precompiled to .bss");
     }
 
-    /** Writes a {@code .bss} beside every {@code .css} in {@code folder}; returns the files written. */
+    /**
+     * Writes a {@code .bss} beside every {@code .css} in {@code folder}; returns the files written.
+     * A sheet whose {@code .bss} does not read back whole is refused, its {@code .bss} deleted: JavaFX
+     * 27 writes a duration ({@code 400ms}) it cannot read, and the packaged app then logged "could
+     * not deserialize javafx.css.converter.DurationConverter" at every start.
+     */
     static List<Path> compile(Path folder) throws IOException {
         List<Path> written = new ArrayList<>();
         try (Stream<Path> files = Files.list(folder)) {
@@ -37,10 +45,39 @@ public final class StyleCompiler {
                     files.filter(f -> f.toString().endsWith(".css")).sorted().toList()) {
                 Path bss = css.resolveSibling(binaryName(css.getFileName().toString()));
                 Stylesheet.convertToBinary(css.toFile(), new File(bss.toString()));
+                List<String> lost = lostInBinary(css, bss);
+                if (!lost.isEmpty()) {
+                    Files.delete(bss);
+                    throw new IOException(css.getFileName() + " does not survive as .bss (JavaFX cannot read"
+                            + " back the value of " + String.join(", ", lost)
+                            + "); set it in code or leave it out of the stylesheets");
+                }
                 written.add(bss);
             }
         }
         return written;
+    }
+
+    /**
+     * The declarations ({@code selector property}) whose value has a converter in {@code css} and
+     * none once {@code bss} is read back.
+     */
+    static List<String> lostInBinary(Path css, Path bss) throws IOException {
+        Stylesheet text = new CssParser().parse(css.toUri().toURL());
+        Stylesheet binary = Stylesheet.loadBinary(bss.toUri().toURL());
+        List<String> lost = new ArrayList<>();
+        List<Rule> rules = text.getRules();
+        for (int r = 0; r < rules.size() && r < binary.getRules().size(); r++) {
+            List<Declaration> before = rules.get(r).getDeclarations();
+            List<Declaration> after = binary.getRules().get(r).getDeclarations();
+            for (int d = 0; d < before.size() && d < after.size(); d++) {
+                if (before.get(d).getParsedValue().getConverter() != null
+                        && after.get(d).getParsedValue().getConverter() == null) {
+                    lost.add(rules.get(r).getSelectors() + " " + before.get(d).getProperty());
+                }
+            }
+        }
+        return lost;
     }
 
     /** {@code app.css} → {@code app.bss}; a name that is no stylesheet as it is. Pure. */

@@ -138,7 +138,8 @@ class ToolbarFxTest {
             }
         }
         assertEquals(List.of(), elsewhere, "a tooltip made outside Tooltips");
-        assertTrue(css().contains(".tooltip {\n    -fx-show-delay: 400ms;"));
+        // Not in the stylesheets too: a duration does not survive the packaged app's .bss (StyleCompiler).
+        assertFalse(css().contains("-fx-show-delay"));
     }
 
     /** TBAR-04 and TBAR-06: no rule between a toolbar's groups, and none inside the top band. */

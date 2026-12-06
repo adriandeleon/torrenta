@@ -45,11 +45,18 @@ What the image carries, and why it is laid out so:
   after the first frame) with `-XX:AOTCacheOutput`, and the launcher loads `$APPDIR/torrenta.aot`
   with `-XX:AOTCache`; a missing or stale cache only means an uncached start. Measured on Linux: the
   first frame at 2.3 s rather than 4.4 s (`scripts/measure-startup.sh`). `-Dskip.aot=true` skips it;
-  the release sets `TORRENTA_REQUIRE_AOT=1` so a release cannot ship without it.
+  the release sets `TORRENTA_REQUIRE_AOT=1` so a release cannot ship without it. A run that leaves
+  no cache is tried once more on a fresh folder, with `-Xlog:aot` in its log: the 0.5.1 release's
+  Windows leg once ended with exit 127 and nothing written, after the training JVM's last lines and
+  before anything from the second JVM the JDK starts at exit to assemble the cache (JEP 514).
 - **Precompiled stylesheets** (PERF-17): `-Pdist` runs `ui.StyleCompiler` at `process-classes`, which
   writes a `.bss` beside each `.css` under `com/torrenta/styles/` before jlink takes the classes; the
   app loads the `.bss` at 100 % zoom and scales the `.css` at any other. A plain `./mvnw verify` makes
   none, so the tests run on the `.css`.
+  `StyleCompiler` reads each `.bss` back and refuses one that lost a value's converter, deleting it:
+  JavaFX 27 writes a duration (`400ms`) that its own reader cannot name, which the packaged app logged
+  as "could not deserialize javafx.css.converter.DurationConverter" at every start. A duration goes in
+  code (`Tooltips.DELAY`), never in a stylesheet.
 - **Start-up time** (PERF-19): `scripts/measure-startup.sh [launcher] [runs]` starts the image
   several times on fresh config folders and prints the median of each phase mark (`main`,
   `prepared`, `window`, `first-paint`). A change to the start-up path quotes it in its pull request.
