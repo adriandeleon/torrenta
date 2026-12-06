@@ -28,9 +28,9 @@
         <javafx.plugin.version>0.0.8</javafx.plugin.version>
         <junit.version>6.1.3</junit.version>
         <junit.platform.version>6.1.3</junit.platform.version>
-        <!-- The update check reads a GitHub release payload: a large JSON document with
-             user-authored text in it, so it gets a real parser. jackson-core only — no databind —
-             and it is a proper JPMS module, so jlink links it without moditect. -->
+        <!-- JSON: jackson-core for the streams (the update check's release payload, Transmission's
+             RPC, the web API) and jackson-databind for the config folder's files, read and written
+             as records (PLAT-14). Both are proper JPMS modules, so jlink links them without moditect. -->
         <jackson.version>2.23.0</jackson.version>
         <!-- Null checking (AGENTS.md, "Null annotations"): NullAway, an Error Prone plugin,
              checks every @NullMarked package of the main compile and fails the build on a null it
@@ -118,6 +118,12 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-core</artifactId>
+            <version>${jackson.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
             <version>${jackson.version}</version>
         </dependency>
 

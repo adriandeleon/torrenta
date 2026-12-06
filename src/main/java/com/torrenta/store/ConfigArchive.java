@@ -126,7 +126,8 @@ public final class ConfigArchive {
                         out.write(buffer, 0, n);
                     }
                 }
-                if (name.equals(Settings.FILE_NAME)) settings = true;
+                // An export from a build before 0.5.2 carries the settings as .properties.
+                if (name.equals(Settings.FILE_NAME) || name.equals(Settings.LEGACY_FILE_NAME)) settings = true;
                 count++;
             }
             if (!settings) throw new IOException("no " + Settings.FILE_NAME + " in it: not a Torrenta configuration");
@@ -153,6 +154,12 @@ public final class ConfigArchive {
         List<Path> files = new ArrayList<>();
         try (var walk = Files.walk(pending)) {
             walk.filter(Files::isRegularFile).forEach(files::add);
+        }
+        // An older export's .properties settings replace these: the JSON goes, so the next load
+        // reads them and writes them as JSON again.
+        if (Files.isRegularFile(pending.resolve(Settings.LEGACY_FILE_NAME))) {
+            Files.deleteIfExists(configDir.resolve(Settings.FILE_NAME));
+            Files.deleteIfExists(configDir.resolve(Settings.SESSION_FILE_NAME));
         }
         for (Path file : files) {
             String rel = relative(pending, file);

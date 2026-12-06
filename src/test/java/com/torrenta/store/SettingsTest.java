@@ -18,6 +18,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettingsTest {
 
+    /** Where an older build kept the preferences, beside {@code file}: what these tests write by hand. */
+    private static Path legacy(Path file) {
+        return file.resolveSibling(Settings.LEGACY_FILE_NAME);
+    }
+
+    /**
+     * {@code text} as an older build's file beside {@code file}, the JSON a load made of the last one
+     * gone, so the next load reads this.
+     */
+    private static void writeOld(Path file, String text) throws IOException {
+        Files.deleteIfExists(file);
+        Files.deleteIfExists(file.resolveSibling(Settings.SESSION_FILE_NAME));
+        Files.createDirectories(file.toAbsolutePath().getParent());
+        Files.writeString(legacy(file), text);
+    }
+
     @Test
     void missingFileMeansDefaults(@TempDir Path dir) {
         Settings settings = new Settings(dir.resolve("none").resolve(Settings.FILE_NAME));
@@ -31,21 +47,21 @@ class SettingsTest {
      */
     @Test
     void aMalformedEscapeNoLongerStopsTheStartAndTheFileIsKept(@TempDir Path dir) throws IOException {
-        Path file = dir.resolve("settings.properties");
+        Path file = dir.resolve(Settings.FILE_NAME);
         String text = "download.dir=/data\nui.theme=\\u12\n";
-        Files.writeString(file, text);
+        writeOld(file, text);
         Settings settings = new Settings(file);
 
         settings.load();
 
         assertEquals(Settings.defaultDownloadDir(), settings.downloadDir());
-        assertEquals(text, Files.readString(ConfigBackup.backupOf(file)));
+        assertEquals(text, Files.readString(ConfigBackup.backupOf(legacy(file))));
     }
 
     /** Off the caller's thread (the FX thread, a keystroke at a time), and all there after a flush. */
     @Test
     void aQuietSaveIsWrittenByItsOwnThreadAndFlushWaitsForIt(@TempDir Path dir) throws IOException {
-        Path file = dir.resolve("settings.properties");
+        Path file = dir.resolve(Settings.FILE_NAME);
         Settings settings = new Settings(file);
         java.util.concurrent.atomic.AtomicReference<String> savedOn =
                 new java.util.concurrent.atomic.AtomicReference<>();
@@ -75,8 +91,8 @@ class SettingsTest {
         String session = Files.readString(dir.resolve(Settings.SESSION_FILE_NAME));
         assertFalse(preferences.contains(Settings.WINDOW_BOUNDS), preferences);
         assertFalse(preferences.contains(Settings.WINDOW_MAXIMIZED), preferences);
-        assertTrue(preferences.contains("ui.density=compact"), preferences);
-        assertTrue(session.contains(Settings.WINDOW_BOUNDS + "=10,20,800,600"), session);
+        assertTrue(preferences.contains("\"ui.density\" : \"compact\""), preferences);
+        assertTrue(session.contains("\"" + Settings.WINDOW_BOUNDS + "\" : \"10,20,800,600\""), session);
         assertFalse(session.contains("ui.density"), session);
 
         Settings back = new Settings(dir.resolve(Settings.FILE_NAME));
@@ -91,15 +107,13 @@ class SettingsTest {
     @Test
     void anOlderFilesGeometryMovesToTheSessionFile(@TempDir Path dir) throws IOException {
         Files.writeString(
-                dir.resolve(Settings.FILE_NAME), Settings.WINDOW_BOUNDS + "=1,2,300,400\nui.density=compact\n");
+                dir.resolve(Settings.LEGACY_FILE_NAME), Settings.WINDOW_BOUNDS + "=1,2,300,400\nui.density=compact\n");
         Settings s = new Settings(dir.resolve(Settings.FILE_NAME));
         s.load();
         assertEquals("1,2,300,400", s.windowBounds());
-        assertFalse(Files.exists(dir.resolve(Settings.SESSION_FILE_NAME)), "nothing written by a load");
-        s.save();
         assertFalse(Files.readString(dir.resolve(Settings.FILE_NAME)).contains(Settings.WINDOW_BOUNDS));
         assertTrue(Files.readString(dir.resolve(Settings.SESSION_FILE_NAME))
-                .contains(Settings.WINDOW_BOUNDS + "=1,2,300,400"));
+                .contains("\"" + Settings.WINDOW_BOUNDS + "\" : \"1,2,300,400\""));
         assertTrue(Settings.isSessionKey(Settings.DETAIL_DIVIDER));
         assertFalse(Settings.isSessionKey(Settings.UI_DENSITY));
     }
@@ -310,7 +324,7 @@ class SettingsTest {
     @Test
     void sidebarCollapsedDropsWhatIsNotASection(@TempDir Path dir) throws IOException {
         Path file = dir.resolve(Settings.FILE_NAME);
-        Files.writeString(file, "ui.sidebar.collapsed=Status, nonsense,,TAG\n");
+        writeOld(file, "ui.sidebar.collapsed=Status, nonsense,,TAG\n");
         Settings settings = new Settings(file);
         settings.load();
         assertEquals(List.of("status", "tag"), List.copyOf(settings.sidebarCollapsed()));
@@ -327,7 +341,7 @@ class SettingsTest {
         Settings read = new Settings(file);
         read.load();
         assertEquals("nord-light", read.theme());
-        Files.writeString(file, Settings.THEME + "=  cupertino-dark \n");
+        writeOld(file, Settings.THEME + "=  cupertino-dark \n");
         read.load();
         assertEquals("cupertino-dark", read.theme(), "trimmed");
     }
@@ -336,7 +350,7 @@ class SettingsTest {
     void booleansAreLenientAndResettable(@TempDir Path dir) throws IOException {
         Path file = dir.resolve(Settings.FILE_NAME);
         Files.writeString(
-                file,
+                legacy(file),
                 Settings.UPDATE_CHECK + "=False\n" + Settings.ADD_START_PAUSED + "=yes\n" + Settings.ADD_SEQUENTIAL
                         + "=\n");
         Settings settings = new Settings(file);
@@ -352,7 +366,7 @@ class SettingsTest {
     void connectionSettingsAreClamped(@TempDir Path dir) throws IOException {
         Path file = dir.resolve(Settings.FILE_NAME);
         Files.writeString(
-                file,
+                legacy(file),
                 String.join(
                         "\n",
                         Settings.CONN_PORT + "=80", // below 1024: default
@@ -382,7 +396,7 @@ class SettingsTest {
     void protocolSettingsAreRead(@TempDir Path dir) throws IOException {
         Path file = dir.resolve(Settings.FILE_NAME);
         Files.writeString(
-                file,
+                legacy(file),
                 String.join(
                         "\n",
                         Settings.PROTO_DHT + "=false",
@@ -406,7 +420,7 @@ class SettingsTest {
     void speedSettingsAreRead(@TempDir Path dir) throws IOException {
         Path file = dir.resolve(Settings.FILE_NAME);
         Files.writeString(
-                file,
+                legacy(file),
                 String.join(
                         "\n",
                         Settings.SPEED_DOWNLOAD + "=2048",
@@ -436,7 +450,7 @@ class SettingsTest {
     void queueAndShareSettingsAreReadAndClamped(@TempDir Path dir) throws IOException {
         Path file = dir.resolve(Settings.FILE_NAME);
         Files.writeString(
-                file,
+                legacy(file),
                 String.join(
                         "\n",
                         Settings.QUEUE_ACTIVE_DOWNLOADS + "=0",
@@ -458,7 +472,7 @@ class SettingsTest {
         assertEquals(
                 new com.torrenta.engine.ShareLimit(1.5, 90, com.torrenta.engine.ShareLimit.Action.REMOVE), q.share());
 
-        Files.writeString(file, Settings.SHARE_RATIO + "=lots\n" + Settings.SHARE_ACTION + "=explode\n");
+        writeOld(file, Settings.SHARE_RATIO + "=lots\n" + Settings.SHARE_ACTION + "=explode\n");
         settings.load();
         assertEquals(com.torrenta.engine.ShareLimit.NONE, settings.shareLimit(), "unreadable: none, pause");
     }
@@ -487,7 +501,7 @@ class SettingsTest {
     void theShareOverridesFollowEveryWayAShareKeyChanges(@TempDir Path dir) throws IOException {
         Path file = dir.resolve(Settings.FILE_NAME);
         var own = new com.torrenta.engine.ShareLimit(3, 0, com.torrenta.engine.ShareLimit.Action.PAUSE);
-        Files.writeString(file, "torrent.abc.share=" + own.format() + "\ntorrent.abc.pickFiles=true\n");
+        writeOld(file, "torrent.abc.share=" + own.format() + "\ntorrent.abc.pickFiles=true\n");
         Settings settings = new Settings(file);
         assertTrue(settings.shareOverrides().isEmpty(), "nothing before a load");
         settings.load();
@@ -533,7 +547,7 @@ class SettingsTest {
     @Test
     void aBlankValueFallsBackToTheDefault(@TempDir Path dir) throws IOException {
         Path file = dir.resolve(Settings.FILE_NAME);
-        Files.writeString(file, Settings.DOWNLOAD_DIR + "=\n");
+        writeOld(file, Settings.DOWNLOAD_DIR + "=\n");
         Settings settings = new Settings(file);
         settings.load();
         assertEquals(Settings.defaultDownloadDir(), settings.downloadDir());
@@ -625,7 +639,7 @@ class SettingsTest {
 
     @Test
     void aProxyPasswordAnOlderBuildWroteIsTakenOutOfTheFile(@TempDir Path dir) throws IOException {
-        Files.writeString(dir.resolve(Settings.FILE_NAME), "proxy.password=s3cret\nproxy.username=alice\n");
+        Files.writeString(dir.resolve(Settings.LEGACY_FILE_NAME), "proxy.password=s3cret\nproxy.username=alice\n");
         Settings settings = new Settings(dir.resolve(Settings.FILE_NAME));
         settings.load();
         assertTrue(settings.adoptedSecret());
@@ -633,10 +647,63 @@ class SettingsTest {
         settings.save();
         String file = Files.readString(dir.resolve(Settings.FILE_NAME));
         assertFalse(file.contains("s3cret"), file);
-        assertTrue(file.contains("proxy.username=alice"), file);
+        assertTrue(file.contains("\"proxy.username\" : \"alice\""), file);
+        assertFalse(Files.exists(dir.resolve(Settings.LEGACY_FILE_NAME)), "the old file held it: deleted");
+        assertFalse(
+                Files.exists(dir.resolve(Settings.LEGACY_FILE_NAME + Settings.LEGACY_SUFFIX)),
+                "and not kept as a backup, which would keep the password");
         Settings again = new Settings(dir.resolve(Settings.FILE_NAME));
         again.load();
         assertFalse(again.adoptedSecret());
         com.torrenta.secrets.Secrets.forget(dir);
+    }
+
+    /** PLAT-14: an older build's two .properties files are read once, written as JSON, set aside. */
+    @Test
+    void anOlderBuildsFilesMoveToJsonAndAreKeptForADowngrade(@TempDir Path dir) throws IOException {
+        Files.writeString(
+                dir.resolve(Settings.LEGACY_FILE_NAME), "schema=1\nui.theme=nord-dark\nconnection.port=6990\n");
+        Files.writeString(dir.resolve(Settings.LEGACY_SESSION_FILE_NAME), Settings.WINDOW_BOUNDS + "=1,2,3,4\n");
+        Settings s = new Settings(dir.resolve(Settings.FILE_NAME));
+        s.load();
+        assertEquals("nord-dark", s.theme());
+        assertEquals("1,2,3,4", s.windowBounds());
+
+        String json = Files.readString(dir.resolve(Settings.FILE_NAME));
+        assertTrue(json.contains("\"schema\" : 2"), json);
+        assertTrue(json.contains("\"connection.port\" : 6990"), "a number as a number: " + json);
+        assertTrue(Files.readString(dir.resolve(Settings.SESSION_FILE_NAME)).contains("1,2,3,4"));
+        for (String old : new String[] {Settings.LEGACY_FILE_NAME, Settings.LEGACY_SESSION_FILE_NAME}) {
+            assertFalse(Files.exists(dir.resolve(old)), old);
+            assertTrue(Files.isRegularFile(dir.resolve(old + Settings.LEGACY_SUFFIX)), old + " kept");
+        }
+
+        Settings again = new Settings(dir.resolve(Settings.FILE_NAME));
+        again.load();
+        assertEquals("nord-dark", again.theme(), "from the JSON now");
+        assertEquals("6990", again.get(Settings.CONN_PORT, ""));
+    }
+
+    /** A hand edit that breaks the JSON costs that start its settings, never the start; the file is kept. */
+    @Test
+    void aBrokenJsonFileIsKeptAndTheDefaultsLoad(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve(Settings.FILE_NAME);
+        String broken = "{\"schema\": 2, \"settings\": {\"ui.theme\": \"nord-dark\",}\n";
+        Files.writeString(file, broken);
+        Settings s = new Settings(file);
+        s.load();
+        assertEquals(Settings.defaultDownloadDir(), s.downloadDir());
+        assertEquals(broken, Files.readString(ConfigBackup.backupOf(file)));
+    }
+
+    /** A migration that cannot write leaves the old files, to be read again at the next start. */
+    @Test
+    void aMigrationThatCannotWriteLeavesTheOldFiles(@TempDir Path dir) throws IOException {
+        Files.writeString(dir.resolve(Settings.LEGACY_FILE_NAME), "ui.theme=nord-dark\n");
+        // A folder where the JSON goes: the write's move cannot replace it.
+        Files.createDirectories(dir.resolve(Settings.FILE_NAME).resolve("x"));
+        Settings s = new Settings(dir.resolve(Settings.FILE_NAME));
+        s.load();
+        assertTrue(Files.isRegularFile(dir.resolve(Settings.LEGACY_FILE_NAME)), "still there");
     }
 }

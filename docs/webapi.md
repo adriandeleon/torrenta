@@ -4,7 +4,7 @@ Torrenta speaks qBittorrent's WebUI API at `/api/v2`, at the level of qBittorren
 `v5.0.0` and API `2.11`). Anything written for qBittorrent connects to it as it is: Sonarr,
 Radarr, Lidarr, Readarr and Prowlarr as a download client, remote apps on a phone, and web
 interfaces such as VueTorrent served from Torrenta itself. Settings → Remote access switches it on;
-on a server, see [headless.md](headless.md) for the same keys in `settings.properties` and
+on a server, see [headless.md](headless.md) for the same keys in `settings.json` and
 `--set-remote-password`.
 
 ## The doors

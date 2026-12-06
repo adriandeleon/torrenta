@@ -21,7 +21,7 @@ class SettingsFallbackTest {
     private static Settings load(Path dir, String... keyValues) throws IOException {
         Properties p = new Properties();
         for (int i = 0; i < keyValues.length; i += 2) p.setProperty(keyValues[i], keyValues[i + 1]);
-        try (OutputStream out = Files.newOutputStream(dir.resolve(Settings.FILE_NAME))) {
+        try (OutputStream out = Files.newOutputStream(dir.resolve(Settings.LEGACY_FILE_NAME))) {
             p.store(out, null);
         }
         Settings settings = new Settings(dir.resolve(Settings.FILE_NAME));
@@ -95,7 +95,7 @@ class SettingsFallbackTest {
     @Test
     void aSessionFileThatWillNotReadLeavesThePreferences(@TempDir Path dir) throws IOException {
         Files.writeString(
-                dir.resolve(Settings.SESSION_FILE_NAME), "ui.window.x=\\u00zz\n", StandardCharsets.ISO_8859_1);
+                dir.resolve(Settings.LEGACY_SESSION_FILE_NAME), "ui.window.x=\\u00zz\n", StandardCharsets.ISO_8859_1);
         Settings s = load(dir, Settings.FOLLOW_HOURS, "12");
         assertEquals(12, s.followHours());
         assertTrue(Files.list(dir).anyMatch(p -> p.getFileName().toString().endsWith(".corrupt.bak")));

@@ -28,8 +28,10 @@ What it does differently:
 Everything else is the window's: the settings file, the watch folders, the RSS feeds and rules,
 the IP filter, the speed schedule, share limits, run-on-event commands and notifications, a remote
 profile (`engine.profile` picks a Transmission daemon). Edit the settings with the window on the
-same config folder, or by hand while Torrenta is stopped: `settings.properties` is a plain
-properties file, and hand edits are kept.
+same config folder, or by hand while Torrenta is stopped: `settings.json` is plain JSON, every
+setting a key of its `"settings"` object, and hand edits are kept. (Before 0.5.2 the file was
+`settings.properties`; the first start of a newer build reads it, writes `settings.json` and keeps
+the old file as `settings.properties.pre-json.bak`.)
 
 ## Remote access: Sonarr, Radarr and the phone apps
 
@@ -42,25 +44,37 @@ as one line from stdin. Only its salted PBKDF2 hash is kept.
 torrenta-nox --config-dir /srv/torrenta --set-remote-password
 ```
 
-Then switch it on in `settings.properties` (all `webapi.*` keys are this machine's and never sync):
+Then switch it on in `settings.json` (all `webapi.*` keys are this machine's and never sync), as
+keys of its `"settings"` object beside the ones already there:
 
-```properties
-webapi.enabled=true
-# 127.0.0.1 until you choose: this machine alone. 0.0.0.0 is every network it is on.
-webapi.address=127.0.0.1
-webapi.port=8080
-webapi.username=admin
-# Names besides addresses and localhost that requests may name, for DNS-rebinding protection.
-webapi.domains=nas.lan
-# A web UI written for qBittorrent's API (VueTorrent's release unpacked, say), served at /.
-webapi.rootFolder=/srv/torrenta/vuetorrent
-# Where the apps may put files besides the download folder and the categories' folders, one per
-# line on the Remote access page, written \n between them here; a save path anywhere else is refused.
-webapi.roots=/srv/media/tv\n/srv/media/films
-# HTTPS from a PKCS#12 file; without one, use it on 127.0.0.1 or behind a TLS proxy.
-webapi.httpsFile=/srv/torrenta/cert.p12
-webapi.httpsPassword=…
+```json
+{
+  "schema" : 2,
+  "settings" : {
+    "webapi.enabled" : true,
+    "webapi.address" : "127.0.0.1",
+    "webapi.port" : 8080,
+    "webapi.username" : "admin",
+    "webapi.domains" : "nas.lan",
+    "webapi.rootFolder" : "/srv/torrenta/vuetorrent",
+    "webapi.roots" : "/srv/media/tv\n/srv/media/films",
+    "webapi.httpsFile" : "/srv/torrenta/cert.p12",
+    "webapi.httpsPassword" : "…"
+  }
+}
 ```
+
+- `webapi.address` is `127.0.0.1` until you choose: this machine alone. `0.0.0.0` is every network
+  it is on.
+- `webapi.domains`: names besides addresses and localhost that requests may name, for DNS-rebinding
+  protection, separated by spaces.
+- `webapi.rootFolder`: a web UI written for qBittorrent's API (VueTorrent's release unpacked, say),
+  served at `/`.
+- `webapi.roots`: where the apps may put files besides the download folder and the categories'
+  folders, one per line on the Remote access page, written `\n` between them here; a save path
+  anywhere else is refused.
+- `webapi.httpsFile` and `webapi.httpsPassword`: HTTPS from a PKCS#12 file; without one, use it on
+  `127.0.0.1` or behind a TLS proxy.
 
 The start says `Remote access is on at http://127.0.0.1:8080/`, or why not (a port in use, no
 password). In Sonarr or Radarr, add a qBittorrent download client with that host, port, user and

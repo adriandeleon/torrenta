@@ -26,6 +26,8 @@ module com.torrenta {
     requires java.xml;
     // The update check's release payload gets a real parser.
     requires com.fasterxml.jackson.core;
+    // The config folder's files, read and written as records (PLAT-14).
+    requires com.fasterxml.jackson.databind;
 
     // Java2D for the tray icon and the development screen capture, the AWT system tray on
     // Windows and macOS, and on macOS the dock badge (Taskbar) and the open-file handlers
@@ -50,6 +52,9 @@ module com.torrenta {
 
     opens com.torrenta.tray to
             org.freedesktop.dbus;
+    // Jackson builds the stores' records through their constructors.
+    opens com.torrenta.store to
+            com.fasterxml.jackson.databind;
     opens com.torrenta.os to
             org.freedesktop.dbus;
 }

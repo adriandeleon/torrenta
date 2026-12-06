@@ -17,7 +17,7 @@ class SyncBackupTest {
 
     @Test
     void theRoundsFilesAreCopiedAndNothingElse(@TempDir Path dir) throws Exception {
-        Files.writeString(dir.resolve("settings.properties"), "ui.theme=nord-dark\n");
+        Files.writeString(dir.resolve(com.torrenta.store.Settings.FILE_NAME), "ui.theme=nord-dark\n");
         Files.writeString(dir.resolve("tags.json"), "[\"keep\"]");
         Files.writeString(dir.resolve("watch-folders.json"), "[]");
         Files.createDirectories(dir.resolve("search-providers"));
@@ -26,7 +26,7 @@ class SyncBackupTest {
         Path into = SyncBackup.take(dir, LocalDateTime.of(2026, 12, 3, 8, 15, 30, 123_000_000));
 
         assertEquals(dir.resolve("backups/sync-2026-12-03-081530-123"), into);
-        assertEquals("ui.theme=nord-dark\n", Files.readString(into.resolve("settings.properties")));
+        assertEquals("ui.theme=nord-dark\n", Files.readString(into.resolve(com.torrenta.store.Settings.FILE_NAME)));
         assertEquals("[\"keep\"]", Files.readString(into.resolve("tags.json")));
         assertEquals("{}", Files.readString(into.resolve("search-providers/mine.json")));
         assertFalse(Files.exists(into.resolve("categories.json")), "only what is there");
@@ -35,7 +35,7 @@ class SyncBackupTest {
 
     @Test
     void theNewestTenAreKept(@TempDir Path dir) throws Exception {
-        Files.writeString(dir.resolve("settings.properties"), "a=1\n");
+        Files.writeString(dir.resolve(com.torrenta.store.Settings.FILE_NAME), "a=1\n");
         LocalDateTime start = LocalDateTime.of(2026, 12, 3, 8, 0);
         for (int i = 0; i < 13; i++) SyncBackup.take(dir, start.plusMinutes(i));
         try (Stream<Path> kept = Files.list(dir.resolve("backups"))) {
@@ -47,7 +47,7 @@ class SyncBackupTest {
 
     @Test
     void twoInTheSameMillisecondDoNotCollide(@TempDir Path dir) throws Exception {
-        Files.writeString(dir.resolve("settings.properties"), "a=1\n");
+        Files.writeString(dir.resolve(com.torrenta.store.Settings.FILE_NAME), "a=1\n");
         LocalDateTime at = LocalDateTime.of(2026, 12, 3, 8, 0);
         Path first = SyncBackup.take(dir, at);
         Path second = SyncBackup.take(dir, at);

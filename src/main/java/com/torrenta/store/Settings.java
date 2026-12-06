@@ -2,7 +2,6 @@ package com.torrenta.store;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -21,10 +20,13 @@ import com.torrenta.webapi.WebApiConfig;
 import org.jspecify.annotations.Nullable;
 
 /**
- * User preferences, stored as a plain properties file.
+ * User preferences, stored as JSON (PLAT-14, Pauta 6.2.0): {@code settings.json}, one flat key per
+ * setting under {@code "settings"}, read and written through {@link ConfigJson}, with the window's
+ * state apart in {@code session.json} (SET-08). The keys are what they were in the properties file
+ * of the builds before 0.5.2, which a first load reads and moves; sync still exchanges them as
+ * {@code settings.properties} in its repository, so an older build on another machine follows.
  *
- * <p>Properties rather than JSON because it needs no dependency and because a settings file is one
- * someone will reasonably open in a text editor. Every getter falls back to a default, so a
+ * <p>A settings file is one someone will reasonably open in a text editor. Every getter falls back to a default, so a
  * hand-edited file with a typo degrades to the default for that one key instead of failing to load.
  * Values are checked on read as well as on write: the file is meant to be hand-edited.
  */
@@ -32,7 +34,17 @@ public final class Settings {
 
     private static final Logger LOG = Logger.getLogger(Settings.class.getName());
 
-    public static final String FILE_NAME = "settings.properties";
+    /** The preferences (PLAT-14, Pauta 6.2.0): JSON through {@link ConfigJson}, a {@link SettingsFile}. */
+    public static final String FILE_NAME = "settings.json";
+
+    /** Where builds before 0.5.2 kept the preferences; read once, then {@link #LEGACY_SUFFIX}. */
+    public static final String LEGACY_FILE_NAME = "settings.properties";
+
+    /** Where builds before 0.5.2 kept the session's state. */
+    public static final String LEGACY_SESSION_FILE_NAME = "session.properties";
+
+    /** What a migrated {@code .properties} file is renamed to, for a downgrade by hand. */
+    public static final String LEGACY_SUFFIX = ".pre-json.bak";
 
     /**
      * The session's state beside the preferences (SET-08, Pauta 6.2.0): where the window was and how
@@ -40,7 +52,7 @@ public final class Settings {
      * puts {@link #SESSION_KEYS} here and everything else in {@link #FILE_NAME}; a file an older build
      * wrote with them in the preferences is split at its next save.
      */
-    public static final String SESSION_FILE_NAME = "session.properties";
+    public static final String SESSION_FILE_NAME = "session.json";
 
     public static final String DOWNLOAD_DIR = "download.dir";
     /** Downloads start here and move to their save path when complete; the folder is this machine's. */
@@ -515,63 +527,162 @@ public final class Settings {
     }
 
     /**
-     * The file's schema (SET-09): 1 added the {@code schema} key, which older builds read as an
-     * unknown setting and ignore. The key is the file's, never a setting: read, then left out of
-     * the map, so it reaches no reader, no Reset and no sync.
+     * The file's schema (SET-09): 1 added the {@code schema} key to the properties file, 2 moved the
+     * preferences and the session's state to JSON (PLAT-14), the same keys and the same text. The
+     * version is the file's, never a setting: it reaches no reader, no Reset and no sync.
      */
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
-    /** One step per version below {@link #SCHEMA_VERSION}, {@code v → v+1}: 0 to 1 added the key alone. */
-    static final List<java.util.function.Consumer<Properties>> MIGRATIONS = List.of(p -> {});
+    /**
+     * One step per version below {@link #SCHEMA_VERSION}, {@code v → v+1}: 0 to 1 added the key alone,
+     * 1 to 2 changed the file's format and no key.
+     */
+    static final List<java.util.function.Consumer<Properties>> MIGRATIONS = List.of(p -> {}, p -> {});
+
+    /** {@link #FILE_NAME}'s content: the schema and every preference, as JSON values. */
+    record SettingsFile(int schema, java.util.SortedMap<String, Object> settings) {}
+
+    /** {@link #SESSION_FILE_NAME}'s content: the schema and the session's keys. */
+    record SessionFile(int schema, java.util.SortedMap<String, Object> session) {}
+
+    /** The {@code .properties} files this load read, which the save that follows retires. */
+    private final List<Path> legacyRead = new java.util.ArrayList<>();
 
     /**
      * Missing or unreadable file: defaults, and a line in the log. Never an exception: a file that
-     * will not decode (a malformed {@code \\uXXXX} escape from a hand edit throws
-     * {@code IllegalArgumentException}) is kept as {@code settings.properties.corrupt.bak} first.
+     * will not parse (a hand edit's stray comma) is kept as {@code settings.json.corrupt.bak} first.
+     * With no {@code settings.json} but an older build's {@code settings.properties}, that is read
+     * and written again as JSON at once, the old file kept beside it (or deleted when it held the
+     * proxy's password, which has gone to the keychain).
      */
     public void load() {
         properties.clear();
-        if (!Files.isRegularFile(file)) return;
-        try (InputStream in = Files.newInputStream(file)) {
-            properties.load(in);
-            int version = ConfigSchema.propertiesVersion(properties);
-            properties.remove(ConfigSchema.FIELD);
-            if (version > SCHEMA_VERSION) {
-                // Written by a newer Torrenta: kept aside, and the defaults load (SET-10).
-                ConfigSchema.keepNewer(file, version);
-                properties.clear();
-            } else {
-                for (int v = version; v < SCHEMA_VERSION; v++) MIGRATIONS.get(v).accept(properties);
-            }
-        } catch (IOException e) {
-            LOG.log(Level.WARNING, "Could not read " + file + "; using defaults", e);
-            properties.clear();
-        } catch (RuntimeException e) {
-            ConfigBackup.keepCorrupt(file, e);
-            properties.clear();
+        legacyRead.clear();
+        Path legacy = file.resolveSibling(LEGACY_FILE_NAME);
+        try {
+            if (Files.isRegularFile(file)) loadJson();
+            else if (Files.isRegularFile(legacy)) loadLegacy(legacy);
         } finally {
             loadSession();
             adoptProxyPassword();
             rebuildTorrentMarks();
+        }
+        if (!legacyRead.isEmpty()) retireLegacy();
+    }
+
+    private void loadJson() {
+        try {
+            int version = ConfigJson.schemaOf(file);
+            if (version > SCHEMA_VERSION) {
+                // Written by a newer Torrenta: kept aside, and the defaults load (SET-10).
+                ConfigSchema.keepNewer(file, version);
+                return;
+            }
+            SettingsFile read = ConfigJson.read(file, SettingsFile.class);
+            if (read.settings() != null) properties.putAll(ConfigJson.texts(read.settings()));
+            for (int v = version; v < SCHEMA_VERSION; v++) MIGRATIONS.get(v).accept(properties);
+        } catch (com.fasterxml.jackson.core.JacksonException e) {
+            ConfigBackup.keepCorrupt(file, e);
+            properties.clear();
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Could not read " + file + "; using defaults", e);
+            properties.clear();
+        }
+    }
+
+    /** An older build's {@code settings.properties}, with its own schema and migrations. */
+    private void loadLegacy(Path legacy) {
+        try (InputStream in = Files.newInputStream(legacy)) {
+            properties.load(in);
+            int version = ConfigSchema.propertiesVersion(properties);
+            properties.remove(ConfigSchema.FIELD);
+            if (version > SCHEMA_VERSION) {
+                ConfigSchema.keepNewer(legacy, version);
+                properties.clear();
+                return;
+            }
+            for (int v = version; v < SCHEMA_VERSION; v++) MIGRATIONS.get(v).accept(properties);
+            legacyRead.add(legacy);
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Could not read " + legacy + "; using defaults", e);
+            properties.clear();
+        } catch (RuntimeException e) {
+            // A malformed \\uXXXX escape from a hand edit throws IllegalArgumentException.
+            ConfigBackup.keepCorrupt(legacy, e);
+            properties.clear();
         }
     }
 
     /** The session file's keys over the preferences' (SET-08); a file that will not read is set aside. */
     private void loadSession() {
         Path session = sessionFile();
-        if (!Files.isRegularFile(session)) return;
-        Properties state = new Properties();
-        try (InputStream in = Files.newInputStream(session)) {
-            state.load(in);
-        } catch (IOException e) {
-            LOG.log(Level.WARNING, "Could not read " + session, e);
-            return;
-        } catch (RuntimeException e) {
-            ConfigBackup.keepCorrupt(session, e);
+        Path legacy = file.resolveSibling(LEGACY_SESSION_FILE_NAME);
+        Map<String, String> state;
+        if (Files.isRegularFile(session)) {
+            try {
+                if (ConfigJson.schemaOf(session) > SCHEMA_VERSION) {
+                    ConfigSchema.keepNewer(session, ConfigJson.schemaOf(session));
+                    return;
+                }
+                SessionFile read = ConfigJson.read(session, SessionFile.class);
+                state = read.session() == null ? Map.of() : ConfigJson.texts(read.session());
+            } catch (com.fasterxml.jackson.core.JacksonException e) {
+                ConfigBackup.keepCorrupt(session, e);
+                return;
+            } catch (IOException e) {
+                LOG.log(Level.WARNING, "Could not read " + session, e);
+                return;
+            }
+        } else if (Files.isRegularFile(legacy)) {
+            Properties old = new Properties();
+            try (InputStream in = Files.newInputStream(legacy)) {
+                old.load(in);
+            } catch (IOException e) {
+                LOG.log(Level.WARNING, "Could not read " + legacy, e);
+                return;
+            } catch (RuntimeException e) {
+                ConfigBackup.keepCorrupt(legacy, e);
+                return;
+            }
+            state = new java.util.HashMap<>();
+            for (String key : old.stringPropertyNames()) state.put(key, old.getProperty(key));
+            legacyRead.add(legacy);
+        } else {
             return;
         }
-        for (String key : state.stringPropertyNames())
-            if (isSessionKey(key)) properties.setProperty(key, state.getProperty(key));
+        for (Map.Entry<String, String> e : state.entrySet())
+            if (isSessionKey(e.getKey())) properties.setProperty(e.getKey(), e.getValue());
+    }
+
+    /**
+     * The {@code .properties} files just read, written as JSON and then set aside: renamed with
+     * {@link #LEGACY_SUFFIX}, or deleted when the preferences held the proxy's password, which must
+     * not stay on disk once the keychain has it (SET-13). A write that fails leaves them in place,
+     * to be read again at the next start.
+     */
+    private void retireLegacy() {
+        try {
+            synchronized (saving) {
+                write();
+            }
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Could not write " + file + "; the .properties files stay for the next start", e);
+            return;
+        }
+        for (Path legacy : legacyRead) {
+            try {
+                if (adoptedSecret && legacy.getFileName().toString().equals(LEGACY_FILE_NAME)) Files.delete(legacy);
+                else
+                    Files.move(
+                            legacy,
+                            legacy.resolveSibling(legacy.getFileName() + LEGACY_SUFFIX),
+                            StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                LOG.log(Level.WARNING, "Could not set aside " + legacy, e);
+            }
+        }
+        LOG.info("Settings moved to " + FILE_NAME + " from " + LEGACY_FILE_NAME);
+        legacyRead.clear();
     }
 
     /**
@@ -617,30 +728,14 @@ public final class Settings {
     }
 
     private void write() throws IOException {
-        Properties preferences = new Properties();
-        Properties session = new Properties();
+        Map<String, String> preferences = new java.util.HashMap<>();
+        Map<String, String> session = new java.util.HashMap<>();
         for (String key : properties.stringPropertyNames())
-            (isSessionKey(key) ? session : preferences).setProperty(key, properties.getProperty(key));
-        writeAtomically(file, preferences, "Torrenta settings. Edited by the app; hand edits are honoured.");
+            (isSessionKey(key) ? session : preferences).put(key, properties.getProperty(key));
+        ConfigJson.write(file, new SettingsFile(SCHEMA_VERSION, ConfigJson.values(preferences)));
         // The session's state apart (SET-08): no file at all until there is some.
         if (!session.isEmpty() || Files.exists(sessionFile()))
-            writeAtomically(sessionFile(), session, "Torrenta's window as it was left. Not synced.");
-    }
-
-    private static void writeAtomically(Path target, Properties entries, String comment) throws IOException {
-        Files.createDirectories(target.getParent());
-        Path tmp = Files.createTempFile(target.getParent(), "settings", ".part");
-        try {
-            try (OutputStream out = Files.newOutputStream(tmp)) {
-                // The schema first, then the entries (SET-09).
-                out.write((ConfigSchema.FIELD + "=" + SCHEMA_VERSION + "\n")
-                        .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
-                entries.store(out, comment);
-            }
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } finally {
-            Files.deleteIfExists(tmp);
-        }
+            ConfigJson.write(sessionFile(), new SessionFile(SCHEMA_VERSION, ConfigJson.values(session)));
     }
 
     /** Runs after every successful save, on the saving thread: settings sync listens here. */
