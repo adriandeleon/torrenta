@@ -36,8 +36,13 @@ class KeyStoreTest {
     void aPublicationRoundTripsWithItsKeyAndNumber() {
         Publication p = films();
         String text = KeyStore.encode(p);
-        assertTrue(text.startsWith("# Torrenta"), "a warning for whoever opens it");
+        assertTrue(text.contains("\"note\" : \"Torrenta: the key"), "a warning for whoever opens it");
+        assertTrue(text.contains("\"schema\" : 2"), text);
         assertEquals(p, KeyStore.decode("films", text));
+        // An older build's file still reads, the same publication.
+        String lines = "# Torrenta\nformat=1\npublic=" + "07".repeat(32) + "\nsecret=" + "08".repeat(64)
+                + "\nsalt=73\ninfoHash=" + "ab".repeat(20) + "\nseq=12\ntorrent=" + "cd".repeat(20) + "\n";
+        assertEquals(p, KeyStore.decode("films", lines));
         assertFalse(p.toString().contains("08".repeat(64)), "the secret never printed");
     }
 
@@ -47,7 +52,9 @@ class KeyStoreTest {
         assertThrows(IllegalArgumentException.class, () -> KeyStore.decode("x", "format=1\npublic=00\n"));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> KeyStore.decode("x", KeyStore.encode(films()).replace("seq=12", "seq=many")));
+                () -> KeyStore.decode("x", KeyStore.encode(films()).replace("\"seq\" : 12", "\"seq\" : \"many\"")),
+                "a key's number is never guessed");
+        assertThrows(IllegalArgumentException.class, () -> KeyStore.decode("x", "{\"schema\": 2}"), "no key pair");
         assertThrows(IllegalArgumentException.class, () -> KeyStore.decode("x", "format=1\nnot a line\n"));
     }
 
@@ -97,5 +104,20 @@ class KeyStoreTest {
         Publication next = p.withVersion("EF".repeat(20), "id");
         assertEquals("ef".repeat(20), next.infoHash());
         assertEquals(12, next.seq(), "the number is the last one published until the put");
+    }
+
+    /** PLAT-14: a key an older build wrote as key=value lines is read and written again as JSON. */
+    @Test
+    void anOlderKeyFileMovesToJsonAsItIsRead(@TempDir Path dir) throws IOException {
+        KeyStore keys = new KeyStore(dir);
+        Path file = keys.file("films");
+        Files.createDirectories(file.getParent());
+        Files.writeString(
+                file,
+                "format=1\npublic=" + "07".repeat(32) + "\nsecret=" + "08".repeat(64) + "\nsalt=73\ninfoHash="
+                        + "ab".repeat(20) + "\nseq=12\ntorrent=" + "cd".repeat(20) + "\n");
+        assertEquals(films(), keys.load("films").orElseThrow());
+        assertTrue(Files.readString(file).stripLeading().startsWith("{"), "now JSON");
+        assertEquals(films(), keys.load("films").orElseThrow(), "and the same publication from it");
     }
 }

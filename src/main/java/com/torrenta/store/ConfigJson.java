@@ -68,7 +68,13 @@ public final class ConfigJson {
     public static <T> List<T> items(String json, Class<T> type, String what) throws IOException {
         JsonNode list = MAPPER.readTree(json);
         if (list == null || !list.isArray()) throw new IOException("not a list of " + what);
+        return items(list, type, what);
+    }
+
+    /** {@code list}'s entries as {@code type}s, as {@link #items(String, Class, String)} reads them; none when it is no list. */
+    public static <T> List<T> items(@Nullable JsonNode list, Class<T> type, String what) {
         List<T> out = new ArrayList<>();
+        if (list == null || !list.isArray()) return out;
         for (JsonNode entry : list) {
             T read = entry(entry, type, what);
             if (read != null) out.add(read);
@@ -104,6 +110,32 @@ public final class ConfigJson {
             }
         }
         return null;
+    }
+
+    /**
+     * {@code json}, an object, read as {@code type} with {@link #items}' leniency: a field of the
+     * wrong kind is left out and takes its default. A {@code schema} above {@code supported} throws
+     * {@link ConfigSchema.NewerThanThisBuild}, for the store to keep the file aside; anything but an
+     * object throws too.
+     */
+    public static <T> T object(String json, Class<T> type, String what, int supported) throws IOException {
+        JsonNode node = MAPPER.readTree(json);
+        if (node == null || !node.isObject()) throw new IOException("not a " + what);
+        JsonNode schema = node.get(ConfigSchema.FIELD);
+        if (schema != null && schema.isInt() && schema.intValue() > supported)
+            throw new ConfigSchema.NewerThanThisBuild(schema.intValue(), supported);
+        T read = entry(node, type, what);
+        if (read == null) throw new IOException("not a " + what);
+        return read;
+    }
+
+    /** {@code value} as compact UTF-8 JSON: a sidecar, one line, as small as a file per torrent should be. */
+    public static byte[] bytes(Object value) {
+        try {
+            return MAPPER.writer().without(SerializationFeature.INDENT_OUTPUT).writeValueAsBytes(value);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** {@code items} as a JSON list, the text a list file's {@code items} holds. */

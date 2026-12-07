@@ -163,9 +163,10 @@ class ConfigSchemaTest {
         KeyStore keys = new KeyStore(dir);
         Path file = keys.file("later");
         Files.createDirectories(file.getParent());
-        Files.writeString(file, "format=2\npublic=00\n");
+        Files.writeString(file, "{\"schema\": 3, \"publicKey\": \"00\"}\n");
         assertTrue(keys.load("later").isEmpty());
-        assertTrue(Files.exists(ConfigSchema.backupOf(file, 2)));
-        assertEquals(2, KeyStore.formatOf("# x\nformat=2\n"));
+        assertTrue(Files.exists(ConfigSchema.backupOf(file, 3)));
+        assertEquals(3, KeyStore.formatOf("{\"schema\": 3}"));
+        assertEquals(2, KeyStore.formatOf("# x\nformat=2\n"), "an older file's format line");
     }
 }

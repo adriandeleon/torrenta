@@ -25,14 +25,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "PLAT-14",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/platform/#plat-14",
-      "kind": "pending",
-      "reason": "The settings file is still a properties file rather than JSON.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DOCS-01",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/documentation/#docs-01",

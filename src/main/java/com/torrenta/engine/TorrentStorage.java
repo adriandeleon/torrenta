@@ -1,11 +1,11 @@
 package com.torrenta.engine;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -13,10 +13,7 @@ import java.util.TreeSet;
 import java.util.function.IntFunction;
 import java.util.function.IntToLongFunction;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the engine still has to do to a torrent's files: move them to their destination when it
@@ -53,8 +50,6 @@ public record TorrentStorage(
 
     /** Transmission's choice; {@code .!qB} is qBittorrent's. One suffix, not a setting. */
     public static final String SUFFIX = ".part";
-
-    private static final JsonFactory JSON = new JsonFactory();
 
     public TorrentStorage {
         destination = destination == null ? "" : destination.trim();
@@ -169,106 +164,85 @@ public record TorrentStorage(
         return path.endsWith(SUFFIX) ? path.substring(0, path.length() - SUFFIX.length()) : path;
     }
 
+    /** The sidecar as written: what is at its default is left out. */
+    record StorageFile(
+            int schema,
+            @Nullable String destination,
+            @Nullable Boolean partSuffix,
+            @Nullable List<com.fasterxml.jackson.databind.JsonNode> suffixed,
+            @Nullable Map<String, com.fasterxml.jackson.databind.JsonNode> renamed,
+            @Nullable Map<String, com.fasterxml.jackson.databind.JsonNode> found,
+            @Nullable Boolean stopOnMetadata) {}
+
+    /** {@link FoundFile} as the sidecar holds it. */
+    record FoundEntry(String how, String from) {}
+
     public byte[] encode() {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (JsonGenerator g = JSON.createGenerator(out)) {
-            g.writeStartObject();
-            g.writeNumberField(com.torrenta.store.ConfigSchema.FIELD, SCHEMA_VERSION);
-            g.writeStringField("destination", destination);
-            g.writeBooleanField("partSuffix", partSuffix);
-            g.writeArrayFieldStart("suffixed");
-            for (int index : new TreeSet<>(suffixed)) g.writeNumber(index);
-            g.writeEndArray();
-            if (!renamed.isEmpty()) {
-                g.writeObjectFieldStart("renamed");
-                for (Map.Entry<Integer, String> e : new TreeMap<>(renamed).entrySet())
-                    g.writeStringField(Integer.toString(e.getKey()), e.getValue());
-                g.writeEndObject();
-            }
-            if (!found.isEmpty()) {
-                g.writeObjectFieldStart("found");
-                for (Map.Entry<Integer, FoundFile> e : new TreeMap<>(found).entrySet()) {
-                    g.writeObjectFieldStart(Integer.toString(e.getKey()));
-                    g.writeStringField("how", e.getValue().how().key());
-                    g.writeStringField("from", e.getValue().from());
-                    g.writeEndObject();
-                }
-                g.writeEndObject();
-            }
-            if (stopOnMetadata) g.writeBooleanField("stopOnMetadata", true);
-            g.writeEndObject();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-        return out.toByteArray();
+        List<com.fasterxml.jackson.databind.JsonNode> indices = new java.util.ArrayList<>();
+        for (int index : new TreeSet<>(suffixed))
+            indices.add(com.fasterxml.jackson.databind.node.IntNode.valueOf(index));
+        Map<String, com.fasterxml.jackson.databind.JsonNode> names = new TreeMap<>();
+        for (Map.Entry<Integer, String> e : renamed.entrySet())
+            names.put(Integer.toString(e.getKey()), com.fasterxml.jackson.databind.node.TextNode.valueOf(e.getValue()));
+        Map<String, com.fasterxml.jackson.databind.JsonNode> foundFiles = new TreeMap<>();
+        for (Map.Entry<Integer, FoundFile> e : found.entrySet())
+            foundFiles.put(
+                    Integer.toString(e.getKey()),
+                    com.torrenta.store.ConfigJson.MAPPER.valueToTree(new FoundEntry(
+                            e.getValue().how().key(), e.getValue().from())));
+        return com.torrenta.store.ConfigJson.bytes(new StorageFile(
+                SCHEMA_VERSION,
+                destination,
+                partSuffix,
+                indices,
+                names.isEmpty() ? null : names,
+                foundFiles.isEmpty() ? null : foundFiles,
+                stopOnMetadata ? true : null));
     }
 
     /** The sidecar's schema (SET-09): 1 added the {@code schema} field, which older readers skip. */
     public static final int SCHEMA_VERSION = 1;
 
-    /** The inverse of {@link #encode()}; fields it does not know are skipped. */
+    /**
+     * The inverse of {@link #encode()}; fields it does not know are skipped, as is an index that is
+     * not a number, a rename whose key is not one or whose path is not text, a found file that is not
+     * an object.
+     */
     public static TorrentStorage decode(byte[] bytes) throws IOException {
-        String destination = "";
-        boolean partSuffix = false;
+        StorageFile read = com.torrenta.store.ConfigJson.object(
+                new String(bytes, StandardCharsets.UTF_8), StorageFile.class, "storage object", SCHEMA_VERSION);
         Set<Integer> suffixed = new TreeSet<>();
+        if (read.suffixed() != null)
+            for (com.fasterxml.jackson.databind.JsonNode n : read.suffixed())
+                if (n != null && n.isInt()) suffixed.add(n.intValue());
         Map<Integer, String> renamed = new TreeMap<>();
-        Map<Integer, FoundFile> found = new TreeMap<>();
-        boolean stopOnMetadata = false;
-        try (JsonParser p = JSON.createParser(new String(bytes, StandardCharsets.UTF_8))) {
-            if (p.nextToken() != JsonToken.START_OBJECT) throw new IOException("not a storage object");
-            while (p.nextToken() == JsonToken.FIELD_NAME) {
-                String field = p.currentName();
-                JsonToken value = p.nextToken();
-                if (field.equals(com.torrenta.store.ConfigSchema.FIELD)
-                        && value == JsonToken.VALUE_NUMBER_INT
-                        && p.getIntValue() > SCHEMA_VERSION) {
-                    throw new com.torrenta.store.ConfigSchema.NewerThanThisBuild(p.getIntValue(), SCHEMA_VERSION);
-                } else if (field.equals("destination") && value == JsonToken.VALUE_STRING) {
-                    destination = p.getText();
-                } else if (field.equals("partSuffix") && value.isBoolean()) {
-                    partSuffix = p.getBooleanValue();
-                } else if (field.equals("stopOnMetadata") && value.isBoolean()) {
-                    stopOnMetadata = p.getBooleanValue();
-                } else if (field.equals("suffixed") && value == JsonToken.START_ARRAY) {
-                    JsonToken entry;
-                    while ((entry = p.nextToken()) != JsonToken.END_ARRAY) {
-                        if (entry == null) throw new IOException("the indices are cut short");
-                        if (entry == JsonToken.VALUE_NUMBER_INT) suffixed.add(p.getIntValue());
-                        else p.skipChildren();
-                    }
-                } else if (field.equals("renamed") && value == JsonToken.START_OBJECT) {
-                    while (p.nextToken() == JsonToken.FIELD_NAME) {
-                        String index = p.currentName();
-                        JsonToken path = p.nextToken();
-                        if (path == JsonToken.VALUE_STRING && index.matches("\\d{1,9}"))
-                            renamed.put(Integer.parseInt(index), p.getText());
-                        else p.skipChildren();
-                    }
-                } else if (field.equals("found") && value == JsonToken.START_OBJECT) {
-                    while (p.nextToken() == JsonToken.FIELD_NAME) {
-                        String index = p.currentName();
-                        if (p.nextToken() != JsonToken.START_OBJECT || !index.matches("\\d{1,9}")) {
-                            p.skipChildren();
-                            continue;
-                        }
-                        String how = "";
-                        String from = "";
-                        while (p.nextToken() == JsonToken.FIELD_NAME) {
-                            String key = p.currentName();
-                            JsonToken v = p.nextToken();
-                            if (key.equals("how") && v == JsonToken.VALUE_STRING) how = p.getText();
-                            else if (key.equals("from") && v == JsonToken.VALUE_STRING) from = p.getText();
-                            else p.skipChildren();
-                        }
-                        found.put(Integer.parseInt(index), new FoundFile(FoundFile.How.byKey(how), from));
-                    }
-                } else {
-                    p.skipChildren();
-                }
+        if (read.renamed() != null)
+            for (Map.Entry<String, com.fasterxml.jackson.databind.JsonNode> e :
+                    read.renamed().entrySet()) {
+                com.fasterxml.jackson.databind.JsonNode path = e.getValue();
+                if (path != null && path.isTextual() && e.getKey().matches("\\d{1,9}"))
+                    renamed.put(Integer.parseInt(e.getKey()), path.textValue());
             }
-        } catch (RuntimeException e) {
-            throw new IOException("not a storage object: " + e.getMessage(), e);
-        }
-        return new TorrentStorage(destination, partSuffix, suffixed, renamed, found, stopOnMetadata);
+        Map<Integer, FoundFile> found = new TreeMap<>();
+        if (read.found() != null)
+            for (Map.Entry<String, com.fasterxml.jackson.databind.JsonNode> e :
+                    read.found().entrySet()) {
+                com.fasterxml.jackson.databind.JsonNode f = e.getValue();
+                if (f == null || !f.isObject() || !e.getKey().matches("\\d{1,9}")) continue;
+                com.fasterxml.jackson.databind.JsonNode how = f.get("how");
+                com.fasterxml.jackson.databind.JsonNode from = f.get("from");
+                found.put(
+                        Integer.parseInt(e.getKey()),
+                        new FoundFile(
+                                FoundFile.How.byKey(how != null && how.isTextual() ? how.textValue() : ""),
+                                from != null && from.isTextual() ? from.textValue() : ""));
+            }
+        return new TorrentStorage(
+                read.destination() == null ? "" : read.destination(),
+                Boolean.TRUE.equals(read.partSuffix()),
+                suffixed,
+                renamed,
+                found,
+                Boolean.TRUE.equals(read.stopOnMetadata()));
     }
 }
