@@ -42,7 +42,7 @@ class PautaWindowTest {
     @Test
     void theWindowGroupsTheExceptionsByKindWithTheirLinks() {
         List<String> opened = new ArrayList<>();
-        PautaWindow window = Fx.call(() -> new PautaWindow(null, opened::add, SOME));
+        PautaWindow window = Fx.call(() -> new PautaWindow(null, opened::add, () -> opened.add("docs"), SOME));
         List<String> groups = new ArrayList<>();
         List<String> rules = new ArrayList<>();
         Fx.run(() -> {
@@ -66,7 +66,7 @@ class PautaWindowTest {
 
     @Test
     void noExceptionsIsOneLine() {
-        PautaWindow window = Fx.call(() -> new PautaWindow(null, url -> {}, List.of()));
+        PautaWindow window = Fx.call(() -> new PautaWindow(null, url -> {}, () -> {}, List.of()));
         String text = Fx.call(() -> ((Label) window.list().getChildren().get(0)).getText());
         assertEquals(
                 "No exceptions: " + AppInfo.NAME + " meets every MUST and SHOULD of Pauta " + AppInfo.PAUTA_EDITION
@@ -77,7 +77,7 @@ class PautaWindowTest {
 
     @Test
     void theBundledListOpens() {
-        PautaWindow window = Fx.call(() -> new PautaWindow(null, url -> {}));
+        PautaWindow window = Fx.call(() -> new PautaWindow(null, url -> {}, () -> {}));
         assertTrue(Fx.call(() -> window.list().getChildren().size())
                 > PautaConformance.exceptions().size());
     }

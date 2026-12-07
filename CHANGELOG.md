@@ -6,6 +6,12 @@ anything user-visible.
 
 ## [Unreleased]
 
+### Added
+
+- **Pauta Conformance on the Website**, a command in the palette, opens the website's page on the
+  guidelines Torrenta meets and the ones it does not yet, generated from the same list as Help →
+  Pauta Conformance; that window's "Conformance in the docs" link runs it.
+
 ### Changed
 
 - **The settings are JSON.** `settings.json` holds the preferences, `session.json` the window's

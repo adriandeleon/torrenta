@@ -1,22 +1,6 @@
 {
   "exceptions": [
     {
-      "rule": "PAUTA-13",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/conformance/#pauta-13",
-      "kind": "pending",
-      "reason": "The website has no page yet listing Torrenta's conformance and exceptions.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PAUTA-14",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/conformance/#pauta-14",
-      "kind": "pending",
-      "reason": "The website's conformance page, once it exists, is not yet generated from the app's own list.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "PLAT-01",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/platform/#plat-01",
@@ -94,14 +78,6 @@
       "url": "https://pauta-project.dev/6.2.0/templates/command-palette/#pal-08",
       "kind": "pending",
       "reason": "The palette's help key opens a command's row on the website's key list, which is not yet versioned and still names the commands as they were.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
-      "rule": "PWIN-07",
-      "level": "SHOULD",
-      "url": "https://pauta-project.dev/6.2.0/templates/pauta-window/#pwin-07",
-      "kind": "pending",
-      "reason": "The link to the conformance page in the documentation waits for that page.",
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {

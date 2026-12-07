@@ -2600,7 +2600,8 @@ public final class MainWindow {
             pautaWindow.dialog().getDialogPane().getScene().getWindow().requestFocus();
             return;
         }
-        PautaWindow window = new PautaWindow(stage, opener);
+        PautaWindow window = new PautaWindow(
+                stage, opener, () -> command("help.pautaDocs").run().run());
         pautaWindow = window;
         window.show();
     }
@@ -5172,6 +5173,8 @@ public final class MainWindow {
                 new Command("help.checkForUpdates", null, always, this::checkForUpdatesNow),
                 new Command("help.about", null, always, this::showAbout),
                 new Command("help.pauta", null, always, this::showPauta),
+                // The website's conformance page for this build (PWIN-07): the Pauta window's link runs it.
+                new Command("help.pautaDocs", null, always, () -> opener.accept(AppInfo.pautaDocsUrl())),
                 new Command("help.documentation", null, always, () -> opener.accept(AppInfo.DOCS)),
                 // The keyboard reference is the keybinding editor: Settings' Keyboard page, searchable
                 // and grouped as the menus are (DOCS-08).
