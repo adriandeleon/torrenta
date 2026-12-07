@@ -61,6 +61,7 @@ final class SimpleMode {
             "help.checkForUpdates",
             "help.reportProblem",
             "help.pauta",
+            "help.pautaDocs",
             "help.about",
             // On no menu: the way back when the engine did not start.
             "engine.retry");

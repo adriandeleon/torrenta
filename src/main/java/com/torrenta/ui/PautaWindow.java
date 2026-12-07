@@ -45,11 +45,12 @@ public final class PautaWindow {
     private final VBox list = new VBox(2);
     private final Button copy = new Button(tr("pauta.copy"));
 
-    public PautaWindow(@Nullable Window owner, Consumer<String> openUrl) {
-        this(owner, openUrl, PautaConformance.exceptions());
+    /** {@code openDocs} runs {@code help.pautaDocs}, the command for the website's conformance page (PWIN-07). */
+    public PautaWindow(@Nullable Window owner, Consumer<String> openUrl, Runnable openDocs) {
+        this(owner, openUrl, openDocs, PautaConformance.exceptions());
     }
 
-    PautaWindow(@Nullable Window owner, Consumer<String> openUrl, List<Entry> exceptions) {
+    PautaWindow(@Nullable Window owner, Consumer<String> openUrl, Runnable openDocs, List<Entry> exceptions) {
         List<Entry> sorted = PautaConformance.sorted(exceptions);
         Conformance conformance = PautaConformance.of(exceptions);
         if (owner != null) dialog.initOwner(owner);
@@ -85,7 +86,7 @@ public final class PautaWindow {
         VBox links = new VBox(
                 2,
                 link(tr("pauta.rules", AppInfo.PAUTA_EDITION), () -> openUrl.accept(AppInfo.pautaUrl())),
-                link(tr("pauta.docs"), () -> openUrl.accept(AppInfo.pautaDocsUrl())));
+                link(tr("pauta.docs"), openDocs));
         copy.setOnAction(e -> {
             ClipboardContent text = new ClipboardContent();
             text.putString(markdown(exceptions));

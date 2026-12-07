@@ -59,6 +59,16 @@ class HelpMenuTest {
         }
     }
 
+    /** PWIN-07: the command behind the Pauta window's link opens the website's conformance page. */
+    @Test
+    void pautaDocsOpensTheWebsitesConformancePage(@TempDir Path dir) {
+        try (WindowFixture f = WindowFixture.open(dir, new FakeEngine())) {
+            f.action("help.pautaDocs");
+            Fx.waitUntil("the conformance page opened", () -> f.opened.contains(AppInfo.pautaDocsUrl()));
+            assertEquals("https://torrenta-project.dev/docs/pauta/", AppInfo.pautaDocsUrl());
+        }
+    }
+
     /** ICON-20: New Torrent wears the toolbar's page glyph in the File menu too. */
     @Test
     void newTorrentWearsItsGlyphInTheFileMenu(@TempDir Path dir) {

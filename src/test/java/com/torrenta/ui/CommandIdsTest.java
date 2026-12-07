@@ -36,6 +36,7 @@ class CommandIdsTest {
                     "help.checkForUpdates", // DIAG-10
                     "help.reportProblem", // DIAG-06
                     "help.pauta", // PWIN-01
+                    "help.pautaDocs", // PWIN-07
                     "view.messageLog", // MLOG-02
                     "palette.show", // PAL-01
                     "tool.sidebar", // TABS-13
