@@ -54,7 +54,7 @@ and come back as they were when it is turned off.
 ./mvnw javafx:run
 ```
 
-Requires JDK 25 (the build refuses another and says so). Everything else — including Maven itself,
+Requires JDK 25 or newer (the build refuses an older one and says so). Everything else — including Maven itself,
 via the wrapper — is fetched on demand.
 
 ```bash
@@ -68,7 +68,8 @@ runs the tests, the coverage floor and the formatter check. `./mvnw spotless:app
 scripts/dev-run.sh -- "magnet:?xt=urn:btih:…"    # with arguments for the app
 ```
 
-Builds need a JDK 25: the formatter (Palantir 2.92) does not run on JDK 27.
+Formatting needs a JDK 25: the formatter (Palantir 2.92) does not run on JDK 27, so on 26 and up the
+build skips the format check with a warning.
 
 One Torrenta runs per settings folder. A second one started with a `.torrent` file, a magnet link
 or a URL on its command line hands them to the running one, which comes to the front (out of the

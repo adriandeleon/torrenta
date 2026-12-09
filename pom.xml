@@ -188,10 +188,9 @@
             </resource>
         </resources>
         <plugins>
-            <!-- The JDK this project is built, tested, packaged and run on. Everything else here is
-                 pinned to it (the formatter breaks on 27, the native image is cut from it), and a
-                 run under the sdkman default of 27 crashed at quit with a torrent in the list.
-                 Pass -Denforcer.skip to try another on purpose. -->
+            <!-- JDK 25 is the floor, not the ceiling (PLAT-01, Pauta 6.2.0): a newer JDK builds the app
+                 too. CI, the release and the packaged runtime stay on 25; on 26 and up the profile
+                 formatter-needs-jdk25 skips the format check, which only runs on 25. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
@@ -203,8 +202,8 @@
                         <configuration>
                             <rules>
                                 <requireJavaVersion>
-                                    <version>[25,26)</version>
-                                    <message>Torrenta builds and runs on JDK 25: set JAVA_HOME to a 25 (sdkman: 25.0.4-tem). JDK 27 breaks the formatter and crashed the app at quit.</message>
+                                    <version>[25,)</version>
+                                    <message>Torrenta builds on JDK 25 or newer: set JAVA_HOME to one (sdkman: 25.0.4-tem).</message>
                                 </requireJavaVersion>
                             </rules>
                         </configuration>
@@ -598,6 +597,44 @@
     </build>
 
     <profiles>
+        <!-- Palantir Java Format reads javac's JCCompilationUnit.endPositions, which JDK 27 removed
+             (JDK-8372948), and Spotless runs it inside Maven's own JVM. On JDK 26 and up the build does
+             not refuse the JDK (PLAT-01: a newer JDK builds the app too): it skips the format check and
+             says so, and `./mvnw spotless:apply` and the check itself still need JDK 25 (CI's Format job
+             runs on 25). Editora's. Remove once a Palantir release runs on the newer JDK
+             (palantir/palantir-java-format#1785 and #1799). -->
+        <profile>
+            <id>formatter-needs-jdk25</id>
+            <activation>
+                <jdk>[26,)</jdk>
+            </activation>
+            <properties>
+                <spotless.check.skip>true</spotless.check.skip>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.1.0</version>
+                        <executions>
+                            <execution>
+                                <id>formatter-skipped</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <echo level="warning">JDK ${java.version}: the format check is skipped, as Palantir Java Format runs only on JDK 25. Run ./mvnw spotless:apply on JDK 25 before committing.</echo>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>os-mac</id>
             <activation><os><family>mac</family></os></activation>

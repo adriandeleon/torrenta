@@ -2,9 +2,10 @@
 
 ## What you need
 
-- **A JDK 25.** The enforcer plugin refuses any other at `validate` (`-Denforcer.skip` to try one on
-  purpose): Palantir's formatter does not run on 27, and the native image is cut from the JDK that
-  builds it.
+- **A JDK 25 or newer** (PLAT-01, Pauta 6.2.0); the enforcer refuses anything older. CI, the release and
+  the runtime the installers carry are 25, since the native image is cut from the JDK that builds it.
+  On 26 and up the profile `formatter-needs-jdk25` skips the format check with a warning: Palantir's
+  formatter does not run there, so `./mvnw spotless:apply` wants a 25.
 - **Maven** through the wrapper, `./mvnw`, run from the project root.
 - Nothing else for a build: libtorrent comes as libtorrent4j's jars, its native library included.
 

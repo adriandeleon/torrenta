@@ -716,9 +716,10 @@ code does about it. Read the entries for the part you are about to change before
   `~/Library/Logs/DiagnosticReports` into the uploaded reports and prints the crashed thread
   (`.github/scripts/ips-summary.py`); surefire drops a fork's stderr once it has said goodbye, so the
   crash report is the only witness to an exit-time crash.
-- **Palantir 2.92 does not run on JDK 27.** Build with a JDK 25. The enforcer rule in the pom says so
-  at `validate`, so `mvn javafx:run` under the sdkman default of 27 stops with the reason instead of
-  running a mix the project never tests (one such run crashed at quit).
+- **Palantir 2.92 does not run on JDK 27** (it reads javac's `JCCompilationUnit.endPositions`, which 27
+  removed). The build accepts any JDK from 25 up (PLAT-01), so on 26 and up the profile
+  `formatter-needs-jdk25` skips the format check and warns at `validate`; format on a 25. CI tests and
+  packages on 25 only: a `javafx:run` on 27 is a mix CI never runs (one crashed at quit, before 0.5.0).
 - **A Torznab answer is parsed as a stream with entities and DTDs off** (`TorznabProvider.factory`):
   it comes from the network. `torznab:attr` is matched by local name, since not every server
   declares the namespace the same way; `peers` is seeders plus leechers, so leechers is the

@@ -5,7 +5,8 @@ libtorrent; the developer guides are in [docs/](docs/README.md).
 
 ## Build and run
 
-You need a **JDK 25** (the build refuses any other) and nothing else: Maven comes as `./mvnw`.
+You need a **JDK 25 or newer** and nothing else: Maven comes as `./mvnw`. Format on a 25
+(`./mvnw spotless:apply`): on newer JDKs the formatter does not run and the check is skipped.
 
 ```bash
 ./mvnw javafx:run

@@ -18,8 +18,9 @@ module `com.torrenta`). Same author, layout and conventions as Termina and Edito
   window, writes a PNG, prints `capture:` lines and exits; `-Dtorrenta.captureAction=` drives it first.
   Every action and line it knows is in [docs/testing.md](docs/testing.md#the-capture-hook).
 
-Run Maven from the project root with a JDK 25; the enforcer plugin refuses any other (`-Denforcer.skip`
-to try one on purpose).
+Run Maven from the project root with a JDK 25 or newer (PLAT-01). CI, the release and the packaged runtime
+are 25; on 26 and up the format check is skipped with a warning, since Palantir runs only on 25, so run
+`./mvnw spotless:apply` on a 25 before committing.
 
 ## Pauta
 

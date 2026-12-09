@@ -1,14 +1,6 @@
 {
   "exceptions": [
     {
-      "rule": "PLAT-01",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/platform/#plat-01",
-      "kind": "pending",
-      "reason": "The build refuses any JDK other than 25, where newer ones should be allowed.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DOCS-01",
       "level": "MUST",
       "url": "https://pauta-project.dev/6.2.0/documentation/#docs-01",
