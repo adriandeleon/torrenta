@@ -1,8 +1,9 @@
 # Developer documentation
 
-This folder is for people working on Torrenta's code. How to use Torrenta is on the website,
-[torrenta-project.dev](https://torrenta-project.dev). Where a guide here and the code disagree, the
-code wins, and the guide is fixed in the same change.
+This folder is for people working on Torrenta's code. How to install and use Torrenta is on the
+website, [torrenta-project.dev/docs](https://torrenta-project.dev/docs/), and nowhere here (Pauta
+DOCS-02): running it headless, remote access and the search definition files included. Where a
+guide here and the code disagree, the code wins, and the guide is fixed in the same change.
 
 Start with [CONTRIBUTING.md](../CONTRIBUTING.md); coding agents start with [AGENTS.md](../AGENTS.md),
 which reads the first four guides below as part of itself.
@@ -18,14 +19,11 @@ which reads the first four guides below as part of itself.
 - [decisions/](decisions/README.md): one record per choice a newcomer would question
 - [ROADMAP.md](ROADMAP.md): the milestones, and where the work stands
 
-## Formats and running
+## The Web API
 
-These describe a part of Torrenta in depth, for whoever builds on it; the website's guides are written
-from them.
-
-- [headless.md](headless.md): `torrenta --headless` and `torrenta-nox`, on a server, with a systemd unit
-- [webapi.md](webapi.md): qBittorrent's WebUI API, for Sonarr, Radarr and remote apps
-- [search-providers.md](search-providers.md): the definition files of the search providers
+- [webapi.md](webapi.md): how the qBittorrent WebUI API is held to a real qBittorrent's answers, and the
+  pass with Sonarr and Radarr. Using it is the website's
+  [Remote access](https://torrenta-project.dev/docs/remote-access/) page.
 
 ## Reference
 

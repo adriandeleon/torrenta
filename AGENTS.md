@@ -6,7 +6,7 @@ module `com.torrenta`). Same author, layout and conventions as Termina and Edito
 ## Commands
 
 - Run: `./mvnw javafx:run`; without a window, `scripts/dev-run.sh -- --headless` (stdout is the
-  log, SIGTERM stops it; `docs/headless.md`)
+  log, SIGTERM stops it; the website's [Headless](https://torrenta-project.dev/docs/headless/) page)
 - Test + format check: `./mvnw verify` (Spotless/Palantir runs at `verify`; `./mvnw spotless:apply`
   fixes formatting)
 - Native app image: **`./mvnw clean -Pdist -DskipTests package`** ⇒ `target/dist/Torrenta{.app}`;
