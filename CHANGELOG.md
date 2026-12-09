@@ -14,6 +14,10 @@ anything user-visible.
 
 ### Changed
 
+- **Torrenta builds on any JDK from 25 up** (Pauta PLAT-01), where the build refused everything but 25.
+  On 26 and newer the format check is skipped with a warning, as the formatter runs only on 25; CI,
+  the release and the installers' runtime stay on 25.
+
 - **The settings are JSON.** `settings.json` holds the preferences, `session.json` the window's
   size and layout, and `stats.json` the all-time totals, read and written through one JSON library
   (Pauta PLAT-14). The first start of this version reads the `.properties` files and keeps them as

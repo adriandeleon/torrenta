@@ -69,7 +69,7 @@ Each release says how to verify the files.
 
 ## Build
 
-You need a JDK 25; Maven comes with the project.
+You need a JDK 25 or newer; Maven comes with the project.
 
 ```bash
 ./mvnw javafx:run
