@@ -17,7 +17,7 @@ import static com.torrenta.i18n.Messages.tr;
 
 /**
  * One declarative provider: a JSON file that says where to search and how to read the answer,
- * interpreted by {@link DeclarativeProvider}. The format is in {@code docs/search-providers.md};
+ * interpreted by {@link DeclarativeProvider}. The format is on the website's Search definition files page;
  * in short:
  *
  * <pre>{@code

@@ -315,7 +315,7 @@ Everything in Settings that the engine already knows how to do.
 3. ✓ **Declarative providers**: a definition file format for sites without an API, loaded from the
    config dir; a handful of definitions for public, non-infringing indexes shipped as examples.
    (`search.Definition` + `DeclarativeProvider`, `HtmlParser`/`Selector`/`JsonExtractor`,
-   `store.DefinitionStore`, Settings → Search → Definition files; `docs/search-providers.md`.)
+   `store.DefinitionStore`, Settings → Search → Definition files; the website's [Search definition files](https://torrenta-project.dev/docs/search-definitions/).)
 
 ### 0.7 — RSS, creation, statistics
 **0.7 is feature-complete.**
@@ -493,7 +493,7 @@ so the order is extract, then serve.
    without a dialog (`add.unsafeContent` applies), events go to stdout and the session log,
    SIGTERM goes through `stop()` and its resume-data wait. A `torrenta-nox` launcher in the same
    image (jpackage `--add-launcher`), a systemd user unit in docs. Done: `Headless`, `Startup`,
-   `torrenta-nox` known by its path, `docs/headless.md`.
+   `torrenta-nox` known by its path, the website's [Headless](https://torrenta-project.dev/docs/headless/).
 3. **HTTP plumbing**: `com.torrenta.http` on `jdk.httpserver` with virtual threads: routes, form
    and multipart bodies (the *arr apps post `.torrent` files multipart), cookies, `Range` (for
    1.4's streaming), HTTPS from a PKCS#12 file. Done, with body and part caps and filters for the

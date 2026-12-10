@@ -2,7 +2,7 @@
 
 ## Context
 
-A search definition (`docs/search-providers.md`) reads a site's results page with CSS selectors.
+A search definition ([its format](https://torrenta-project.dev/docs/search-definitions/)) reads a site's results page with CSS selectors.
 jsoup does that well, but it is another dependency in the image and in the module path, for a
 narrow use: a page fetched, a few selectors, a few attributes.
 

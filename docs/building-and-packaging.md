@@ -17,7 +17,7 @@
   `-D` of its own goes through **`scripts/dev-run.sh -Dfoo=bar -- <app args>`**, which builds the module
   path itself (arguments before `--` go to the JVM, after it to the app).
 - **Headless:** `scripts/dev-run.sh -- --headless` (stdout is the log, SIGTERM stops it;
-  [headless.md](headless.md)).
+  the website's [Headless](https://torrenta-project.dev/docs/headless/) page).
 - `dev-run.sh` compiles with `mvn compile`, which can say "Nothing to compile" after an edit and run
   stale classes; delete the `.class` (or `target/classes`) when a capture does not show your change.
 

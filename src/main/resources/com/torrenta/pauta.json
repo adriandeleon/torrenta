@@ -9,14 +9,6 @@
       "link": "https://github.com/adriandeleon/torrenta/issues/194"
     },
     {
-      "rule": "DOCS-02",
-      "level": "MUST",
-      "url": "https://pauta-project.dev/6.2.0/documentation/#docs-02",
-      "kind": "pending",
-      "reason": "Some user guides still live in the source repository instead of on the website.",
-      "link": "https://github.com/adriandeleon/torrenta/issues/194"
-    },
-    {
       "rule": "DOCS-04",
       "level": "SHOULD",
       "url": "https://pauta-project.dev/6.2.0/documentation/#docs-04",

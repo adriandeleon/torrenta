@@ -17,6 +17,11 @@ anything user-visible.
 - **Torrenta builds on any JDK from 25 up** (Pauta PLAT-01), where the build refused everything but 25.
   On 26 and newer the format check is skipped with a warning, as the formatter runs only on 25; CI,
   the release and the installers' runtime stay on 25.
+- **The guides to running headless, remote access and search definition files are on the website**
+  (Pauta DOCS-02), and the repository keeps none: the format of a definition file is its own page,
+  [Search definition files](https://torrenta-project.dev/docs/search-definitions/), which Settings →
+  Search → Definition files now names; Remote access lists every endpoint. The old README kept as
+  `docs/reference/features.md` is gone too, its features all on the website.
 
 - **The settings are JSON.** `settings.json` holds the preferences, `session.json` the window's
   size and layout, and `stats.json` the all-time totals, read and written through one JSON library
