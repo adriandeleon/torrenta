@@ -54,7 +54,7 @@
         <!-- The Linux tray: a StatusNotifierItem over D-Bus (GNOME dropped the legacy AWT tray in
              3.26; Windows and macOS keep the AWT one). Both are proper JPMS modules; dbus-java logs
              through slf4j, routed into j.u.l so a tray failure is not swallowed by the no-op binding. -->
-        <dbus.version>5.1.1</dbus.version>
+        <dbus.version>5.2.2</dbus.version>
         <slf4j.version>2.0.20</slf4j.version>
 
         <!-- jpackage wants .icns on macOS, .ico on Windows, .png on Linux; the os-* profiles pick. -->
