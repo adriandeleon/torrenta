@@ -76,7 +76,7 @@
 
         <!-- dist profile only -->
         <moditect.version>1.3.0.Final</moditect.version>
-        <jpackage.plugin.version>1.6.6</jpackage.plugin.version>
+        <jpackage.plugin.version>1.8.0</jpackage.plugin.version>
 
         <!-- Prism pipeline order (-Dprism.order). Set per-OS in the os-* profiles:
              mac=mtl,es2,sw (Metal), windows=d3d,es2,sw, linux=es2,sw. This default covers
